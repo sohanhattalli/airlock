@@ -175,7 +175,7 @@ Everything stored in Firestore contains placeholders, never original values.
 | Key | Default | Purpose |
 | --- | --- | --- |
 | `cloud_model_fast` | `"gemini-3.5-flash-lite"` | Quick read cloud fallback |
-| `cloud_model_deep` | `"gemini-3.5-flash"` | Deep review and chat |
+| `cloud_model_deep` | `"gemini-4-hydrogen"` | Deep review and chat. Fallback: `"gemini-3.8-flash"` if `gemini-4-hydrogen` hits free-tier limits. |
 | `chunk_chars` | `2500` | Maximum chunk size in characters |
 | `max_doc_chars` | `60000` | Maximum document size in characters |
 | `prompt_version` | `"v1"` | Prompt set in use |
