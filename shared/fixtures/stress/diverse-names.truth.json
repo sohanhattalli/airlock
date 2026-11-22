@@ -1,0 +1,122 @@
+{
+  "entities": [
+    {
+      "value": "Ahmad Faizal bin Rahman",
+      "type": "PERSON"
+    },
+    {
+      "value": "Ingrid van der Berg-Holm",
+      "type": "PERSON"
+    },
+    {
+      "value": "Wulandari",
+      "type": "PERSON"
+    },
+    {
+      "value": "Nguyễn Thị Lan Phương",
+      "type": "PERSON"
+    },
+    {
+      "value": "José Luis Ortega de Castro",
+      "type": "PERSON"
+    },
+    {
+      "value": "Oluwaseun Adébáyò Okafor",
+      "type": "PERSON"
+    },
+    {
+      "value": "Zoë Åkesson-Lindgren",
+      "type": "PERSON"
+    },
+    {
+      "value": "Łukasz Żebrowski",
+      "type": "PERSON"
+    },
+    {
+      "value": "Park Ji-woo",
+      "type": "PERSON"
+    },
+    {
+      "value": "Siobhán Ní Bhriain",
+      "type": "PERSON"
+    },
+    {
+      "value": "Kiri Te Rangi Walker",
+      "type": "PERSON"
+    },
+    {
+      "value": "Harbour Thread Cooperative Ltd",
+      "type": "ORG"
+    },
+    {
+      "value": "12 Ropewalk Yard, Bristol BS99 1AA",
+      "type": "ADDRESS"
+    },
+    {
+      "value": "Unit 4, Kiln Street Arches, 88 Kiln Street, Bristol BS98 2ZZ",
+      "type": "ADDRESS"
+    },
+    {
+      "value": "HTC-2027-00981",
+      "type": "ID"
+    },
+    {
+      "value": "ahmad.faizal@example.com",
+      "type": "EMAIL"
+    },
+    {
+      "value": "ingrid.vdbh@example.net",
+      "type": "EMAIL"
+    },
+    {
+      "value": "wulandari.studio@example.org",
+      "type": "EMAIL"
+    },
+    {
+      "value": "lan.phuong@example.com",
+      "type": "EMAIL"
+    },
+    {
+      "value": "jl.ortega@example.net",
+      "type": "EMAIL"
+    },
+    {
+      "value": "seun.okafor@example.org",
+      "type": "EMAIL"
+    },
+    {
+      "value": "zoe.al@example.com",
+      "type": "EMAIL"
+    },
+    {
+      "value": "lukasz.z@example.net",
+      "type": "EMAIL"
+    },
+    {
+      "value": "jiwoo.park@example.org",
+      "type": "EMAIL"
+    },
+    {
+      "value": "siobhan.nb@example.com",
+      "type": "EMAIL"
+    },
+    {
+      "value": "office@harbourthread.example",
+      "type": "EMAIL"
+    },
+    {
+      "value": "0117 496 0555",
+      "type": "PHONE"
+    },
+    {
+      "value": "00-99-88",
+      "type": "ACCOUNT"
+    },
+    {
+      "value": "76543210",
+      "type": "ACCOUNT"
+    }
+  ],
+  "plantedIssues": [],
+  "missing": []
+}

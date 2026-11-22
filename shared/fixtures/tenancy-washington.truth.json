@@ -1,0 +1,89 @@
+{
+  "entities": [
+    {
+      "value": "Gregory Ashworth",
+      "type": "PERSON"
+    },
+    {
+      "value": "Jordan Ellis-Whitfield",
+      "type": "PERSON"
+    },
+    {
+      "value": "Natalie Brooks",
+      "type": "PERSON"
+    },
+    {
+      "value": "Larkspur Court Holdings LLC",
+      "type": "ORG"
+    },
+    {
+      "value": "Capitol Hearth Property Services",
+      "type": "ORG"
+    },
+    {
+      "value": "Potomac Ledger Credit Union",
+      "type": "ORG"
+    },
+    {
+      "value": "1180 Fenwick Lane, Suite 210, Washington, DC 20098",
+      "type": "ADDRESS"
+    },
+    {
+      "value": "2207 Larkspur Court NW, Apartment 3B, Washington, DC 20099",
+      "type": "ADDRESS"
+    },
+    {
+      "value": "BBL-0000-55501",
+      "type": "ID"
+    },
+    {
+      "value": "000-12-3456",
+      "type": "ID"
+    },
+    {
+      "value": "A00-000-1234",
+      "type": "ID"
+    },
+    {
+      "value": "gashworth@larkspurholdings.example",
+      "type": "EMAIL"
+    },
+    {
+      "value": "jordan.ellis.w@example.org",
+      "type": "EMAIL"
+    },
+    {
+      "value": "(202) 555-0134",
+      "type": "PHONE"
+    },
+    {
+      "value": "(202) 555-0178",
+      "type": "PHONE"
+    },
+    {
+      "value": "(202) 555-0191",
+      "type": "PHONE"
+    },
+    {
+      "value": "0001234567890",
+      "type": "ACCOUNT"
+    }
+  ],
+  "plantedIssues": [
+    {
+      "quote": "The Tenant shall be responsible for the cost of all repairs to the Premises, including structural, plumbing, electrical and heating repairs, regardless of cause.",
+      "why": "Shifts every repair cost, including structural and heating repairs the tenant did not cause, onto the tenant."
+    },
+    {
+      "quote": "The Landlord or the Landlord's agents may enter the Premises at any time without prior notice for any purpose.",
+      "why": "Unlimited entry without notice removes the tenant's privacy in the home."
+    },
+    {
+      "quote": "The Tenant waives any claim against the Landlord for injury or property damage, including damage caused by the Landlord's negligence.",
+      "why": "Broad liability waiver that covers harm caused by the landlord's own negligence."
+    }
+  ],
+  "missing": [
+    "When and how the security deposit will be returned after move-out"
+  ]
+}

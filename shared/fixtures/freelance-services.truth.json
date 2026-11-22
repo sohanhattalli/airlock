@@ -1,0 +1,85 @@
+{
+  "entities": [
+    {
+      "value": "Beatrice Osei",
+      "type": "PERSON"
+    },
+    {
+      "value": "Joaquín Ferreira",
+      "type": "PERSON"
+    },
+    {
+      "value": "Liam O'Donoghue",
+      "type": "PERSON"
+    },
+    {
+      "value": "Meridian Loop Studios Ltd",
+      "type": "ORG"
+    },
+    {
+      "value": "Ferreira Design Works",
+      "type": "ORG"
+    },
+    {
+      "value": "Unit 14, The Granary, 9 Canalside Quay, Dublin D99 X1Y2",
+      "type": "ADDRESS"
+    },
+    {
+      "value": "27 Orchard Rise, Galway H99 A2B3",
+      "type": "ADDRESS"
+    },
+    {
+      "value": "704417",
+      "type": "ID"
+    },
+    {
+      "value": "IE0000123ZZ",
+      "type": "ID"
+    },
+    {
+      "value": "beatrice.osei@meridianloop.example",
+      "type": "EMAIL"
+    },
+    {
+      "value": "hello@ferreira-design.example",
+      "type": "EMAIL"
+    },
+    {
+      "value": "accounts@meridianloop.example",
+      "type": "EMAIL"
+    },
+    {
+      "value": "+353 1 555 0142",
+      "type": "PHONE"
+    },
+    {
+      "value": "+353 91 555 0177",
+      "type": "PHONE"
+    },
+    {
+      "value": "IE00 ZZZZ 9900 0012 3456 78",
+      "type": "ACCOUNT"
+    },
+    {
+      "value": "https://ferreira-design.example/portfolio",
+      "type": "URL"
+    }
+  ],
+  "plantedIssues": [
+    {
+      "quote": "The Freelancer will make any revisions the Client requests, without limit and at no additional charge.",
+      "why": "Unlimited free revisions on a fixed fee."
+    },
+    {
+      "quote": "Payment is due within ninety (90) days after the Client, in its sole discretion, confirms that it is satisfied with the Deliverables.",
+      "why": "Payment depends on the client's subjective satisfaction, with a long 90-day term after that."
+    },
+    {
+      "quote": "The Freelancer shall indemnify the Client against all losses, of any kind and without limit, arising in any way from the Services.",
+      "why": "Uncapped, one-way indemnity for any loss connected to the work."
+    }
+  ],
+  "missing": [
+    "Payment for work already done if the Client ends the Agreement early (kill fee)"
+  ]
+}

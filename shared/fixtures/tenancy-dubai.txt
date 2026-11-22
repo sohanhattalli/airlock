@@ -1,0 +1,95 @@
+FICTIONAL SAMPLE CONTRACT. Every person, organisation, address and number in this document is invented for testing.
+
+RESIDENTIAL TENANCY AGREEMENT
+
+This Residential Tenancy Agreement (the "Agreement") is made on 3 January 2027 between the parties named below.
+
+1. PARTIES
+
+1.1 Landlord: Khalid Rashid Al Mansoori, holder of Emirates ID number 784-1979-0000001-2, of Villa 9, 44 Palm Shade Road, Al Noor Gardens, Dubai, United Arab Emirates. Email: k.almansoori@example.com. Telephone: +971 50 555 0142.
+
+1.2 Tenant: Priya Venkataraman, holder of passport number Z0000417, of the Premises described below. Email: priya.venkataraman@example.net. Telephone: +971 52 555 0187.
+
+1.3 Managing Agent: Saffron Dunes Property Management LLC, trade licence number TL-000-55512, acting through its leasing officer Elena Marchetti. Email: leasing@saffrondunes.example.
+
+2. PREMISES
+
+2.1 The Landlord agrees to let to the Tenant the residential unit known as Apartment 1402, Lantern Tower, 17 Coral Reef Street, Al Qamar District, Dubai (the "Premises"), together with one covered parking space numbered P2-118 and shared use of the building gym and pool.
+
+2.2 The Premises are let unfurnished, except for the kitchen appliances and air-conditioning units listed in the inventory attached as Schedule 1.
+
+3. TERM
+
+3.1 The tenancy begins on 15 January 2027 and ends on 14 January 2028 (the "Initial Term").
+
+3.2 This Agreement shall renew automatically for successive twelve-month terms unless the Tenant gives written notice of non-renewal no less than one hundred and eighty (180) days before the end of the then-current term. On each renewal the rent may be increased by the Landlord by any amount stated in a renewal notice.
+
+4. RENT
+
+4.1 The annual rent is AED 96,000 (ninety-six thousand dirhams), payable in four post-dated cheques of AED 24,000 each, dated 15 January, 15 April, 15 July and 15 October.
+
+4.2 If a cheque is returned unpaid or any instalment is late, the Tenant shall pay a penalty of AED 750 for each day the rent remains unpaid, with no maximum. The penalty is in addition to any bank charges and to the Landlord's other rights under this Agreement.
+
+4.3 Rent may alternatively be paid by bank transfer to the Landlord's account at Gulf Crescent Bank PJSC, IBAN AE00 0001 2345 6789 0123 456, quoting the reference "LT-1402".
+
+5. SECURITY DEPOSIT
+
+5.1 On signing, the Tenant shall pay a security deposit of AED 9,600 to the Managing Agent. The deposit is held as security for the Tenant's obligations under this Agreement.
+
+6. USE OF THE PREMISES
+
+6.1 The Tenant shall use the Premises as a private residence for the Tenant and the Tenant's immediate family only, and not for any business purpose.
+
+6.2 The Tenant shall not sublet, assign or share the Premises, or allow any other person to occupy them, without the Landlord's prior written consent.
+
+6.3 The Tenant shall not keep pets in the Premises without the Landlord's prior written consent, which may be refused.
+
+6.4 The Tenant shall comply with the building rules issued by the owners' association from time to time, including rules on noise, waste disposal and the use of common areas.
+
+7. UTILITIES AND SERVICE CHARGES
+
+7.1 The Tenant shall register for, and pay all charges for, electricity, water, district cooling, gas, internet and television services used at the Premises during the tenancy.
+
+7.2 Building service charges are payable by the Landlord.
+
+8. ALTERATIONS
+
+8.1 The Tenant shall not make any structural alteration, drill into external walls, or change the locks of the Premises without the Landlord's prior written consent.
+
+8.2 At the end of the tenancy the Tenant shall, if the Landlord asks, remove any alteration made by the Tenant and restore the Premises to their original condition.
+
+9. ACCESS
+
+9.1 The Landlord or the Managing Agent may enter the Premises at reasonable times, on giving the Tenant at least twenty-four hours' notice, to inspect the Premises or to show them to prospective tenants or buyers during the last sixty days of the tenancy.
+
+10. TERMINATION
+
+10.1 The Landlord may terminate this Agreement at any time for any reason by giving the Tenant fourteen (14) days' written notice.
+
+10.2 The Tenant may terminate this Agreement before the end of the Initial Term only by paying the Landlord a sum equal to three months' rent and by giving sixty (60) days' written notice.
+
+10.3 On termination the Tenant shall return all keys and access cards to the Managing Agent and leave the Premises clean and free of the Tenant's belongings.
+
+11. NOTICES
+
+11.1 Notices under this Agreement must be in writing and may be delivered by hand, by courier to the addresses in clause 1, or by email to the email addresses in clause 1.
+
+11.2 Notices to the Managing Agent must be sent to Saffron Dunes Property Management LLC, Office 305, Dune Gate Business Centre, 2 Falcon Way, Dubai, or by email to leasing@saffrondunes.example, with a copy by telephone to +971 4 555 0163.
+
+12. GENERAL
+
+12.1 This Agreement, together with its Schedules, is the entire agreement between the parties about the tenancy.
+
+12.2 No change to this Agreement is valid unless it is in writing and signed by both the Landlord and the Tenant.
+
+12.3 If any provision of this Agreement is found to be unenforceable, the remaining provisions continue in full effect.
+
+SIGNED by the Landlord: Khalid Rashid Al Mansoori
+
+SIGNED by the Tenant: Priya Venkataraman
+
+WITNESSED by: Omar Haddad, of Saffron Dunes Property Management LLC
+
+SCHEDULE 1: INVENTORY
+
+Kitchen: one four-burner gas hob, one electric oven, one extractor hood, one refrigerator with freezer, one washing machine. Living and bedrooms: four split air-conditioning units with remote controls, curtain rails in every room. Bathrooms: two mirrored cabinets, two towel rails. All items are recorded as in good working order at the start of the tenancy.

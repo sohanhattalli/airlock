@@ -1,0 +1,85 @@
+{
+  "entities": [
+    {
+      "value": "Mei Lin Tan",
+      "type": "PERSON"
+    },
+    {
+      "value": "Rafael Gutierrez",
+      "type": "PERSON"
+    },
+    {
+      "value": "Hannah Lindqvist",
+      "type": "PERSON"
+    },
+    {
+      "value": "Grace Whitaker",
+      "type": "PERSON"
+    },
+    {
+      "value": "Brightwater Analytics Inc.",
+      "type": "ORG"
+    },
+    {
+      "value": "Northgate Payroll Services Ltd",
+      "type": "ORG"
+    },
+    {
+      "value": "Lonestar Verify Partners",
+      "type": "ORG"
+    },
+    {
+      "value": "4100 Quarry Hill Avenue, Suite 600, Austin, TX 78799",
+      "type": "ADDRESS"
+    },
+    {
+      "value": "88 Willow Bend Lane, Apt 12, Austin, TX 78798",
+      "type": "ADDRESS"
+    },
+    {
+      "value": "BWA-EMP-000417",
+      "type": "ID"
+    },
+    {
+      "value": "X0000123",
+      "type": "ID"
+    },
+    {
+      "value": "mei.lin.tan@example.com",
+      "type": "EMAIL"
+    },
+    {
+      "value": "hannah.lindqvist@brightwater.example",
+      "type": "EMAIL"
+    },
+    {
+      "value": "(512) 555-0156",
+      "type": "PHONE"
+    },
+    {
+      "value": "(512) 555-0119",
+      "type": "PHONE"
+    },
+    {
+      "value": "000987654321",
+      "type": "ACCOUNT"
+    }
+  ],
+  "plantedIssues": [
+    {
+      "quote": "If your employment ends for any reason within twenty-four (24) months of your start date, you must repay the full signing bonus of $15,000 within ten (10) days.",
+      "why": "Full clawback of the signing bonus for any departure within two years, even if the company ends the employment."
+    },
+    {
+      "quote": "All inventions, works and ideas you create during your employment, whether or not created during working hours or using Company resources, belong exclusively to the Company.",
+      "why": "Claims ownership of personal projects made on the employee's own time and equipment."
+    },
+    {
+      "quote": "For a period of thirty-six (36) months after the end of your employment, you will not work for, advise or invest in any business anywhere in the world that competes with the Company.",
+      "why": "Very broad non-compete: three years, worldwide, and covers working, advising and investing."
+    }
+  ],
+  "missing": [
+    "Paid time off: vacation and sick leave entitlement"
+  ]
+}

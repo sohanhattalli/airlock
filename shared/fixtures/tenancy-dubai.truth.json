@@ -1,0 +1,98 @@
+{
+  "entities": [
+    {
+      "value": "Khalid Rashid Al Mansoori",
+      "type": "PERSON"
+    },
+    {
+      "value": "Priya Venkataraman",
+      "type": "PERSON"
+    },
+    {
+      "value": "Elena Marchetti",
+      "type": "PERSON"
+    },
+    {
+      "value": "Omar Haddad",
+      "type": "PERSON"
+    },
+    {
+      "value": "Saffron Dunes Property Management LLC",
+      "type": "ORG"
+    },
+    {
+      "value": "Gulf Crescent Bank PJSC",
+      "type": "ORG"
+    },
+    {
+      "value": "Villa 9, 44 Palm Shade Road, Al Noor Gardens, Dubai",
+      "type": "ADDRESS"
+    },
+    {
+      "value": "Apartment 1402, Lantern Tower, 17 Coral Reef Street, Al Qamar District, Dubai",
+      "type": "ADDRESS"
+    },
+    {
+      "value": "Office 305, Dune Gate Business Centre, 2 Falcon Way, Dubai",
+      "type": "ADDRESS"
+    },
+    {
+      "value": "784-1979-0000001-2",
+      "type": "ID"
+    },
+    {
+      "value": "Z0000417",
+      "type": "ID"
+    },
+    {
+      "value": "TL-000-55512",
+      "type": "ID"
+    },
+    {
+      "value": "k.almansoori@example.com",
+      "type": "EMAIL"
+    },
+    {
+      "value": "priya.venkataraman@example.net",
+      "type": "EMAIL"
+    },
+    {
+      "value": "leasing@saffrondunes.example",
+      "type": "EMAIL"
+    },
+    {
+      "value": "+971 50 555 0142",
+      "type": "PHONE"
+    },
+    {
+      "value": "+971 52 555 0187",
+      "type": "PHONE"
+    },
+    {
+      "value": "+971 4 555 0163",
+      "type": "PHONE"
+    },
+    {
+      "value": "AE00 0001 2345 6789 0123 456",
+      "type": "ACCOUNT"
+    }
+  ],
+  "plantedIssues": [
+    {
+      "quote": "the Tenant shall pay a penalty of AED 750 for each day the rent remains unpaid, with no maximum",
+      "why": "Uncapped daily late penalty: the amount owed can grow without any limit."
+    },
+    {
+      "quote": "The Landlord may terminate this Agreement at any time for any reason by giving the Tenant fourteen (14) days' written notice.",
+      "why": "One-sided termination: the landlord can end the tenancy on 14 days' notice for any reason, while the tenant must pay three months' rent to leave early."
+    },
+    {
+      "quote": "This Agreement shall renew automatically for successive twelve-month terms unless the Tenant gives written notice of non-renewal no less than one hundred and eighty (180) days before the end of the then-current term.",
+      "why": "Automatic renewal with a very long 180-day notice window, combined with an unlimited rent increase on renewal."
+    }
+  ],
+  "missing": [
+    "Landlord's responsibility for maintenance and repairs of the Premises",
+    "When and how the security deposit is returned at the end of the tenancy"
+  ]
+}

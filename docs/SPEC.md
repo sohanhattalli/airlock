@@ -1,0 +1,207 @@
+# Airlock product specification
+
+This is the source of truth for scope. If a feature is not described here, it is not built (AGENTS.md R9).
+
+## 1. Product
+
+Airlock helps a person understand a contract before signing, without the contract leaving the device.
+
+- **Audience:** renters, new hires and freelancers.
+- **Moment of use:** the day they are handed a tenancy contract, job offer or services agreement.
+
+## 2. Pipeline
+
+### Step 1: Ingest
+
+Sources:
+
+- pasted text;
+- a `.txt` file;
+- a text-based `.pdf`: text is extracted in the browser with `pdfjs-dist`, with no AI;
+- one photo of a page (prompt 7, later).
+
+Documents longer than `max_doc_chars` are rejected with a friendly message.
+
+### Step 2: Chunk
+
+Split on paragraph boundaries into chunks of at most `chunk_chars` characters. Never split inside a sentence, unless a single paragraph exceeds the limit; then split that paragraph on sentence ends.
+
+### Step 3: Mask
+
+**3a. Detectors** (deterministic, always run):
+
+- email addresses;
+- phone numbers;
+- IBANs;
+- payment card numbers;
+- national ID patterns;
+- passport numbers near the word "passport";
+- URLs;
+- any run of 8 or more digits.
+
+**3b. Model extraction** (on-device only). Per chunk, extract people, organisations, street addresses and other identifying numbers as exact text spans, using structured output.
+
+**3c. Merge** into an entity map with stable placeholders:
+
+| Placeholder | Entity |
+| --- | --- |
+| `[PERSON_1]` | person |
+| `[ORG_1]` | organisation |
+| `[ADDRESS_1]` | street address |
+| `[ID_1]` | ID or registration number |
+| `[EMAIL_1]` | email address |
+| `[PHONE_1]` | phone number |
+| `[ACCOUNT_1]` | bank account, IBAN or card |
+| `[URL_1]` | URL |
+
+The same value always gets the same placeholder across the whole document. Dates and money are detected but not masked by default, because the review needs them. The user can switch masking on for either type.
+
+**3d. Shield level:**
+
+- `full`: 3b ran on-device for every chunk;
+- `basic`: the on-device model was unavailable and only 3a ran.
+
+**3e. Review.** The user reviews the masked document and can unmask an item, or mask a new selection, before continuing.
+
+### Step 4: Quick read
+
+Per chunk, mode `PREFER_ON_DEVICE`, structured output, then a deterministic merge in code. Input is masked text only.
+
+### Step 5: Deep review
+
+Runs only after the user confirms a screen that shows what will be sent. Mode `PREFER_IN_CLOUD` on the whole masked document, structured output.
+
+If the route used is `ON_DEVICE` (offline), discard that result, rerun per chunk with a lighter prompt, and label it **"Lite review (offline)"**.
+
+### Step 6: Follow-up chat
+
+Multi-turn, mode `ONLY_IN_CLOUD`. Context: the masked document plus the deep review. User messages are masked with the existing entity map before sending. Unavailable offline, with a clear reason.
+
+### Step 7: Unmask
+
+Replace placeholders with the original values in the browser before display.
+
+### Step 8: Receipt
+
+Built from the ledger and the entity map.
+
+## 3. Inference modes and why
+
+This table goes in the README later.
+
+| Step | Mode | Why |
+| --- | --- | --- |
+| mask | `ONLY_ON_DEVICE` | Raw text must never reach the cloud. |
+| transcribe (photo) | `ONLY_ON_DEVICE` | The image must never reach the cloud. |
+| quickRead | `PREFER_ON_DEVICE` | Instant, free and offline where possible; cloud fallback reaches every device. |
+| deepReview | `PREFER_IN_CLOUD` | Needs whole-document reasoning; degrades to a lite on-device review offline. |
+| chat | `ONLY_IN_CLOUD` | Multi-turn is not supported on-device. |
+
+## 4. Data types
+
+Defined in `web/src/core/types.ts`.
+
+```ts
+EntityType = PERSON | ORG | ADDRESS | ID | EMAIL | PHONE | ACCOUNT | URL | DATE | MONEY
+
+Entity {
+  id, type, placeholder, value,
+  variants: string[],
+  source: detector | model | user,
+  enabled: boolean
+}
+
+EntityMap { docId, entities: Entity[], shieldLevel: full | basic }
+
+Chunk { index, text, start, end }
+
+Step  = transcribe | mask | quickRead | deepReview | liteReview | chat
+Route = ON_DEVICE | IN_CLOUD
+
+LedgerEntry {
+  id, docId, step, modeRequested, routeUsed,
+  charsIn, charsOut, payload, ms, at, promptVersion, ok, error?
+}
+
+QuickRead {
+  docType,
+  parties: string[],
+  keyDates: { label, date }[],
+  money: { label, amount }[],
+  obligations: string[]   // max 5
+  watchOuts: string[]     // max 3
+  routes: Route[]
+}
+
+Flag {
+  clauseQuote,
+  severity: low | medium | high,
+  why, askBeforeSigning,
+  quoteVerified: boolean
+}
+
+DeepReview {
+  summary, flags: Flag[], missingClauses: string[],
+  negotiationPoints: string[], lite: boolean, route: Route
+}
+
+Receipt {
+  shieldLevel, withheldByType, charsDocument, charsSentToCloud,
+  routes: { step, route, count }[],
+  entries: LedgerEntry[]
+}
+```
+
+## 5. Storage
+
+**Browser only** (IndexedDB, via the `idb` package): raw text, photos, the `EntityMap` and full ledger payloads.
+
+**Firestore:** `users/{uid}/reviews/{reviewId}` with these fields:
+
+- `title`
+- `createdAt`
+- `updatedAt`
+- `shieldLevel`
+- `maskedText`
+- `quickRead`
+- `deepReview`
+- `receiptSummary` (counts only)
+- `promptVersion`
+
+Everything stored in Firestore contains placeholders, never original values.
+
+## 6. Remote Config keys and in-code defaults
+
+| Key | Default | Purpose |
+| --- | --- | --- |
+| `cloud_model_fast` | `"gemini-3.5-flash-lite"` | Quick read cloud fallback |
+| `cloud_model_deep` | `"gemini-3.5-flash"` | Deep review and chat |
+| `chunk_chars` | `2500` | Maximum chunk size in characters |
+| `max_doc_chars` | `60000` | Maximum document size in characters |
+| `prompt_version` | `"v1"` | Prompt set in use |
+| `cloud_enabled` | `true` | Kill switch for every cloud call |
+| `max_chat_turns` | `10` | Follow-up chat limit |
+| `temp_extract` | `0` | Temperature for mask, transcribe and quick read |
+| `temp_review` | `0.2` | Temperature for deep review, lite review and chat |
+| `ondevice_max_input_tokens` | `6000` | Safety budget below the documented on-device input limit |
+
+## 7. Screens and routes
+
+| Route | Screen |
+| --- | --- |
+| `/` | Home |
+| `/shield/:id` | Shield |
+| `/review/:id` | Results: quick read, deep review and chat. The receipt is a drawer on this screen. |
+| `/history` | History |
+| `/lab`, `/lab/eval` | Diagnostics, not linked from the UI |
+
+## 8. Non-goals
+
+- Accounts beyond anonymous sign-in
+- Payments
+- Team sharing
+- Legal advice
+- Audio
+- Scanned PDFs
+- More than one photo per call
+- Any language other than English in v1

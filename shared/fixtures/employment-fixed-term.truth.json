@@ -1,0 +1,86 @@
+{
+  "entities": [
+    {
+      "value": "Aisling Brennan",
+      "type": "PERSON"
+    },
+    {
+      "value": "Gareth Pryce-Jones",
+      "type": "PERSON"
+    },
+    {
+      "value": "Sunita Mehra",
+      "type": "PERSON"
+    },
+    {
+      "value": "Halden & Rowe Engineering Ltd",
+      "type": "ORG"
+    },
+    {
+      "value": "Kestrel Recruitment Partners Ltd",
+      "type": "ORG"
+    },
+    {
+      "value": "Unit 7, Millbrook Trading Estate, 3 Ferrier Way, Leeds LS99 4ZZ",
+      "type": "ADDRESS"
+    },
+    {
+      "value": "Flat 2, 61 Rosebay Terrace, Leeds LS98 7QQ",
+      "type": "ADDRESS"
+    },
+    {
+      "value": "00012345",
+      "type": "ID"
+    },
+    {
+      "value": "QQ 12 34 56 C",
+      "type": "ID"
+    },
+    {
+      "value": "aisling.brennan@example.co.uk",
+      "type": "EMAIL"
+    },
+    {
+      "value": "sunita.mehra@haldenrowe.example",
+      "type": "EMAIL"
+    },
+    {
+      "value": "07700 900461",
+      "type": "PHONE"
+    },
+    {
+      "value": "0113 496 0123",
+      "type": "PHONE"
+    },
+    {
+      "value": "0113 496 0789",
+      "type": "PHONE"
+    },
+    {
+      "value": "00-11-22",
+      "type": "ACCOUNT"
+    },
+    {
+      "value": "01234567",
+      "type": "ACCOUNT"
+    }
+  ],
+  "plantedIssues": [
+    {
+      "quote": "You agree to work such additional hours as the Company requires, without additional pay and without limit.",
+      "why": "Unlimited unpaid overtime."
+    },
+    {
+      "quote": "If you leave before the end of the Fixed Term for any reason, you must repay the full cost of all training provided to you, whatever that cost may be.",
+      "why": "Uncapped training-cost repayment with no tapering, triggered by leaving for any reason."
+    },
+    {
+      "quote": "The Company may change any term of this contract, including your salary, hours and place of work, at its sole discretion by notifying you in writing.",
+      "why": "Lets the employer change pay, hours and location on its own."
+    }
+  ],
+  "missing": [
+    "Sick pay and sickness absence arrangements",
+    "Notice period for either side to end the contract before the Fixed Term ends"
+  ]
+}

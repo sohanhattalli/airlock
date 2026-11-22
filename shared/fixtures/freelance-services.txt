@@ -1,0 +1,91 @@
+FICTIONAL SAMPLE CONTRACT. Every person, organisation, address and number in this document is invented for testing.
+
+FREELANCE SERVICES AGREEMENT
+
+This Freelance Services Agreement (the "Agreement") is dated 6 September 2027.
+
+PARTIES
+
+(1) Meridian Loop Studios Ltd, company number 704417, VAT number IE0000123ZZ, of Unit 14, The Granary, 9 Canalside Quay, Dublin D99 X1Y2, Ireland (the "Client"), represented by Beatrice Osei, Head of Production. Email: beatrice.osei@meridianloop.example. Telephone: +353 1 555 0142.
+
+(2) Joaquín Ferreira, trading as Ferreira Design Works, of 27 Orchard Rise, Galway H99 A2B3, Ireland (the "Freelancer"). Email: hello@ferreira-design.example. Telephone: +353 91 555 0177. Portfolio: https://ferreira-design.example/portfolio.
+
+BACKGROUND
+
+The Client produces animated content for broadcasters and streaming platforms. The Client wishes to engage the Freelancer to design characters and backgrounds for a children's animated series with the working title "Lighthouse Lane" (the "Project"), and the Freelancer agrees to provide those services on the terms below.
+
+1. SERVICES
+
+1.1 The Freelancer will provide the design services described in Schedule 1 (the "Services") and deliver the items listed there (the "Deliverables").
+
+1.2 The Freelancer will perform the Services with reasonable skill and care, and will decide the method, place and hours of work.
+
+1.3 The Freelancer will make any revisions the Client requests, without limit and at no additional charge.
+
+2. TIMETABLE
+
+2.1 The Freelancer will deliver first drafts of the Deliverables by 15 October 2027 and final versions within ten working days of receiving the Client's consolidated comments.
+
+2.2 The Client will provide the series bible, scripts and style references by 13 September 2027. If the Client is late, the delivery dates move by the same number of days.
+
+3. FEES AND PAYMENT
+
+3.1 The Client will pay the Freelancer a fixed fee of €9,800 for the Services, plus VAT where applicable.
+
+3.2 The Freelancer will invoice the full fee on delivery of the final Deliverables.
+
+3.3 Payment is due within ninety (90) days after the Client, in its sole discretion, confirms that it is satisfied with the Deliverables.
+
+3.4 Payment will be made by bank transfer to the Freelancer's account, IBAN IE00 ZZZZ 9900 0012 3456 78. Invoices should be sent to the Client's finance contact, Liam O'Donoghue, at accounts@meridianloop.example.
+
+4. EXPENSES
+
+The Freelancer will bear the Freelancer's own expenses, including software licences and equipment, unless the Client agrees in writing in advance to reimburse a specific expense.
+
+5. INTELLECTUAL PROPERTY
+
+5.1 On payment of the fee in full, the Freelancer assigns to the Client all copyright in the final Deliverables.
+
+5.2 The Freelancer keeps ownership of the Freelancer's pre-existing tools, templates and sketches, and grants the Client a licence to use them only as part of the Deliverables.
+
+5.3 The Freelancer may show the final Deliverables in the Freelancer's portfolio once the Project has been publicly released.
+
+6. CONFIDENTIALITY
+
+Each party will keep confidential any non-public information it receives from the other party about the Project or the other party's business, and use it only for the purposes of this Agreement.
+
+7. INDEMNITY
+
+The Freelancer shall indemnify the Client against all losses, of any kind and without limit, arising in any way from the Services.
+
+8. INDEPENDENT CONTRACTOR
+
+8.1 The Freelancer is an independent contractor and not an employee of the Client. The Freelancer is responsible for the Freelancer's own tax and social insurance contributions.
+
+8.2 The Freelancer may work for other clients during the term of this Agreement, provided this does not delay the Services.
+
+9. TERMINATION
+
+9.1 Either party may end this Agreement by written notice if the other party commits a serious breach and does not remedy it within fourteen days of being asked to do so.
+
+9.2 The Client may end this Agreement at any time by written notice to the Freelancer.
+
+9.3 On termination, the Freelancer will deliver to the Client all work completed up to the date of termination.
+
+10. GENERAL
+
+10.1 This Agreement is the entire agreement between the parties about the Project.
+
+10.2 Any change to this Agreement must be in writing and signed by both parties.
+
+10.3 Neither party may assign this Agreement without the written consent of the other party.
+
+10.4 This Agreement is governed by the law of Ireland.
+
+SIGNED for Meridian Loop Studios Ltd by Beatrice Osei, Head of Production
+
+SIGNED by Joaquín Ferreira, trading as Ferreira Design Works
+
+SCHEDULE 1: SERVICES AND DELIVERABLES
+
+Character designs: six main characters, each with a turnaround sheet (front, three-quarter, side and back views), an expression sheet of twelve expressions, and a colour model. Background designs: eight key locations, including the lighthouse exterior and interior, the harbour, the school and the market square, each supplied as a layered file at broadcast resolution. Style guide: a short document describing line weight, colour palette and lighting rules so that other artists can match the designs. All files are to be delivered through the Client's shared project folder, in the formats specified in the series bible.
