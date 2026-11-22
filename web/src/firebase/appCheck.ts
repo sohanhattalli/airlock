@@ -1,0 +1,25 @@
+import { initializeAppCheck, ReCaptchaEnterpriseProvider } from 'firebase/app-check';
+import { app } from './app';
+import { readRecaptchaKey } from './env';
+
+// Every other Firebase module imports this file first, so App Check is initialised before any
+// AI, Auth, Firestore or Remote Config call.
+if (import.meta.env.DEV) {
+  // Development only: the SDK prints a debug token to the browser console. Register it in the
+  // Firebase console under Security > App Check > Apps > (overflow menu) > Manage debug tokens.
+  // Never commit a token string here (AGENTS.md R5).
+  self.FIREBASE_APPCHECK_DEBUG_TOKEN = true;
+}
+
+// The site key is required in production. In development it may be empty: in debug mode the SDK
+// gets every token, including limited-use tokens, from the debug-token exchange, not from reCAPTCHA.
+const siteKey = readRecaptchaKey(import.meta.env, !import.meta.env.DEV);
+
+/** True when a reCAPTCHA Enterprise site key is configured. */
+export const recaptchaKeyConfigured = siteKey !== null;
+
+/** The App Check instance, using reCAPTCHA Enterprise with token auto-refresh. */
+export const appCheck = initializeAppCheck(app, {
+  provider: new ReCaptchaEnterpriseProvider(siteKey ?? 'development-without-site-key'),
+  isTokenAutoRefreshEnabled: true,
+});

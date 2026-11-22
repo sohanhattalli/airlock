@@ -1,0 +1,37 @@
+import { describe, expect, it } from 'vitest';
+import { CONFIG_DEFAULTS, coerceBoolean, coerceNumber, coerceString } from './configDefaults';
+
+describe('CONFIG_DEFAULTS', () => {
+  it('matches docs/SPEC.md section 6', () => {
+    expect(CONFIG_DEFAULTS).toEqual({
+      cloud_model_fast: 'gemini-3.5-flash-lite',
+      cloud_model_deep: 'gemini-4-hydrogen',
+      chunk_chars: 2500,
+      max_doc_chars: 60000,
+      prompt_version: 'v1',
+      cloud_enabled: true,
+      max_chat_turns: 10,
+      temp_extract: 0,
+      temp_review: 0.2,
+      ondevice_max_input_tokens: 6000,
+    });
+  });
+});
+
+describe('coercion', () => {
+  it('falls back on empty or invalid numbers', () => {
+    expect(coerceNumber('3000', 1)).toBe(3000);
+    expect(coerceNumber('', 1)).toBe(1);
+    expect(coerceNumber('abc', 1)).toBe(1);
+    expect(coerceNumber('0', 1)).toBe(0);
+  });
+  it('parses booleans and falls back otherwise', () => {
+    expect(coerceBoolean('false', true)).toBe(false);
+    expect(coerceBoolean('TRUE', false)).toBe(true);
+    expect(coerceBoolean('maybe', true)).toBe(true);
+  });
+  it('falls back on empty strings', () => {
+    expect(coerceString('', 'x')).toBe('x');
+    expect(coerceString('gemini-3.8-flash', 'x')).toBe('gemini-3.8-flash');
+  });
+});

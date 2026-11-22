@@ -20,7 +20,8 @@ export default tseslint.config(
   {
     // R4b: only the gateway may create model instances.
     files: ['src/**/*.{ts,tsx}'],
-    ignores: ['src/core/gateway.ts'],
+    // src/lab/labModels.ts is a temporary exception for prompt 2; it moves into the gateway in prompt 3.
+    ignores: ['src/core/gateway.ts', 'src/lab/labModels.ts'],
     rules: {
       'no-restricted-imports': [
         'error',
