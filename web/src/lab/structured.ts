@@ -1,4 +1,17 @@
-// The structured-output diagnostic: fixed fictional input and a strict validator. Pure.
+// The structured-output diagnostic: fixed fictional input, its schema and a strict validator. Pure.
+import type { NamedSchema } from '@shared/schemas/def';
+
+/** { people: string[], organisations: string[] } */
+export const PEOPLE_ORGS_SCHEMA: NamedSchema = {
+  name: 'lab.peopleOrgs',
+  def: {
+    kind: 'object',
+    properties: {
+      people: { kind: 'array', items: { kind: 'string' } },
+      organisations: { kind: 'array', items: { kind: 'string' } },
+    },
+  },
+};
 
 /** Fixed two-sentence input. Every name here is fictional (shared/fixtures/tenancy-dubai.txt). */
 export const STRUCTURED_INPUT =

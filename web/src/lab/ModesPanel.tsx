@@ -1,10 +1,10 @@
-import { useMemo, useState } from 'react';
-import { InferenceMode, type GenerativeModel } from 'firebase/ai';
+import { useState } from 'react';
+import { InferenceMode } from 'firebase/ai';
+import type { Gateway } from '../core/gateway';
 import type { Route } from '../core/types';
 import type { FirebaseServices } from '../firebase/boot';
-import { createTextModel, modeName, MODES, type Mode } from './labModels';
+import { modeName, MODES, type Mode } from './modes';
 import { ErrorView, Panel } from './Panel';
-import { toRoute } from './route';
 
 const DEFAULT_PROMPT = 'Summarise in two sentences why contracts have termination clauses.';
 
@@ -14,18 +14,12 @@ type Run =
   | { state: 'done'; text: string; route: Route | null; ms: number }
   | { state: 'error'; error: unknown; ms: number };
 
-/** Sends the prompt through one model and times it; never throws. */
-async function runOnce(model: GenerativeModel, prompt: string): Promise<Run> {
+/** Sends the prompt through the gateway in one mode; never throws. */
+async function runOnce(gateway: Gateway, mode: Mode, prompt: string): Promise<Run> {
   const started = performance.now();
   try {
-    const result = await model.generateContent(prompt);
-    const text = result.response.text();
-    return {
-      state: 'done',
-      text,
-      route: toRoute(result.response.inferenceSource),
-      ms: Math.round(performance.now() - started),
-    };
+    const r = await gateway.runDiagnostic({ mode, prompt });
+    return { state: 'done', text: r.text, route: r.route, ms: r.ms };
   } catch (error) {
     return { state: 'error', error, ms: Math.round(performance.now() - started) };
   }
@@ -35,13 +29,6 @@ async function runOnce(model: GenerativeModel, prompt: string): Promise<Run> {
 export function ModesPanel({ services, online }: { services: FirebaseServices; online: boolean }) {
   const cloudModel = services.config.getCloudModelFast();
   const cloudEnabled = services.config.isCloudEnabled();
-  const models = useMemo(
-    () =>
-      Object.fromEntries(
-        MODES.map((m) => [m, createTextModel(services.ai, m, cloudModel)]),
-      ) as Record<Mode, GenerativeModel>,
-    [services, cloudModel],
-  );
   const [prompt, setPrompt] = useState(DEFAULT_PROMPT);
   const [runs, setRuns] = useState<Record<Mode, Run>>(
     () => Object.fromEntries(MODES.map((m) => [m, { state: 'idle' }])) as Record<Mode, Run>,
@@ -49,7 +36,7 @@ export function ModesPanel({ services, online }: { services: FirebaseServices; o
 
   const run = async (mode: Mode) => {
     setRuns((r) => ({ ...r, [mode]: { state: 'running' } }));
-    const result = await runOnce(models[mode], prompt);
+    const result = await runOnce(services.gateway, mode, prompt);
     setRuns((r) => ({ ...r, [mode]: result }));
   };
 

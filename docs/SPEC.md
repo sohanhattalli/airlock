@@ -115,12 +115,16 @@ EntityMap { docId, entities: Entity[], shieldLevel: full | basic }
 
 Chunk { index, text, start, end }
 
-Step  = transcribe | mask | quickRead | deepReview | liteReview | chat
+Step  = transcribe | mask | quickRead | deepReview | liteReview | chat | diagnostic   // diagnostic: /lab only
 Route = ON_DEVICE | IN_CLOUD
 
 LedgerEntry {
-  id, docId, step, modeRequested, routeUsed,
-  charsIn, charsOut, payload, ms, at, promptVersion, ok, error?
+  id, docId,
+  kind: call | blocked | event,   // blocked: refused before sending; event: e.g. a re-chunk
+  step, modeRequested, routeUsed,
+  charsIn, charsOut, payload, ms, at, promptVersion,
+  settings: { cloudModel, maxOutputTokens, schema },   // AGENTS.md R11
+  attempt, ok, error?, note?
 }
 
 QuickRead {

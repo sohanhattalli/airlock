@@ -1,6 +1,7 @@
 import { useFirebase } from '../ui/firebaseContext';
 import { DevicePanel } from './DevicePanel';
 import { EnvironmentPanel } from './EnvironmentPanel';
+import { MaskEvalPanel } from './MaskEvalPanel';
 import { ModesPanel } from './ModesPanel';
 import { ErrorView } from './Panel';
 import { StructuredPanel } from './StructuredPanel';
@@ -32,6 +33,7 @@ export default function LabPage() {
           <DevicePanel services={firebase.services} online={online} />
           <ModesPanel services={firebase.services} online={online} />
           <StructuredPanel services={firebase.services} online={online} />
+          <MaskEvalPanel services={firebase.services} online={online} />
         </>
       )}
     </main>

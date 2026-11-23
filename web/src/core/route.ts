@@ -1,5 +1,5 @@
 import { InferenceSource } from 'firebase/ai';
-import type { Route } from '../core/types';
+import type { Route } from './types';
 
 /** Maps the SDK's inferenceSource ("on_device" / "in_cloud") to a Route, or null if absent or unknown. */
 export function toRoute(source: string | undefined): Route | null {

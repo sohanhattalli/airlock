@@ -2,3 +2,5 @@ dist
 coverage
 node_modules
 package-lock.json
+# Fixtures and truth files are test data; never reformat them.
+../shared/fixtures

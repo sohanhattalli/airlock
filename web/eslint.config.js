@@ -5,6 +5,19 @@ import reactRefresh from 'eslint-plugin-react-refresh';
 import tseslint from 'typescript-eslint';
 import prettier from 'eslint-config-prettier';
 
+const MODEL_MESSAGE = 'Only web/src/core/gateway.ts may create models (AGENTS.md R4b).';
+const MODEL_IMPORTS = ['firebase/ai', '@firebase/ai'].map((name) => ({
+  name,
+  importNames: ['getGenerativeModel', 'GenerativeModel'],
+  message: MODEL_MESSAGE,
+}));
+const NO_REACT = [
+  {
+    group: ['react', 'react-*', 'react/*'],
+    message: 'web/src/core must not import React (AGENTS.md R6).',
+  },
+];
+
 export default tseslint.config(
   { ignores: ['dist', 'coverage', 'node_modules'] },
   {
@@ -18,48 +31,20 @@ export default tseslint.config(
     },
   },
   {
-    // R4b: only the gateway may create model instances.
+    // R4b: only the gateway may create or construct models. R6: core has no React.
+    // These share one rule, so they are configured per file group (a later block replaces an earlier one).
     files: ['src/**/*.{ts,tsx}'],
-    // src/lab/labModels.ts is a temporary exception for prompt 2; it moves into the gateway in prompt 3.
-    ignores: ['src/core/gateway.ts', 'src/lab/labModels.ts'],
-    rules: {
-      'no-restricted-imports': [
-        'error',
-        {
-          paths: [
-            {
-              name: 'firebase/ai',
-              importNames: ['getGenerativeModel'],
-              message: 'Only web/src/core/gateway.ts may call getGenerativeModel (AGENTS.md R4b).',
-            },
-          ],
-        },
-      ],
-    },
+    ignores: ['src/core/**'],
+    rules: { 'no-restricted-imports': ['error', { paths: MODEL_IMPORTS }] },
   },
   {
-    // Core stays framework-free so it can be unit tested (AGENTS.md R6).
     files: ['src/core/**/*.ts'],
-    rules: {
-      'no-restricted-imports': [
-        'error',
-        {
-          patterns: [
-            {
-              group: ['react', 'react-*', 'react/*'],
-              message: 'web/src/core must not import React (AGENTS.md R6).',
-            },
-          ],
-          paths: [
-            {
-              name: 'firebase/ai',
-              importNames: ['getGenerativeModel'],
-              message: 'Only web/src/core/gateway.ts may call getGenerativeModel (AGENTS.md R4b).',
-            },
-          ],
-        },
-      ],
-    },
+    ignores: ['src/core/gateway.ts'],
+    rules: { 'no-restricted-imports': ['error', { paths: MODEL_IMPORTS, patterns: NO_REACT }] },
+  },
+  {
+    files: ['src/core/gateway.ts'],
+    rules: { 'no-restricted-imports': ['error', { patterns: NO_REACT }] },
   },
   {
     // R1: only core/deviceStatus.ts (and its test) may touch Chrome's LanguageModel API.
@@ -93,6 +78,11 @@ export default tseslint.config(
         },
       ],
     },
+  },
+  {
+    // Tests may assert that an element exists with `!`.
+    files: ['**/*.test.{ts,tsx}'],
+    rules: { '@typescript-eslint/no-non-null-assertion': 'off' },
   },
   {
     files: ['vite.config.ts', 'eslint.config.js', 'tests/**/*.ts'],

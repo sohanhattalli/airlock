@@ -1,9 +1,7 @@
-import { useEffect, useMemo, useState } from 'react';
-import { InferenceMode } from 'firebase/ai';
-import { readDeviceStatus, type DeviceAvailability, type DeviceStatus } from '../core/deviceStatus';
+import { useEffect, useState } from 'react';
+import type { DeviceAvailability, DeviceStatus } from '../core/deviceStatus';
 import type { FirebaseServices } from '../firebase/boot';
 import { chromeMajor, MIN_CHROME } from './chrome';
-import { createTextModel } from './labModels';
 import { ErrorView, Panel } from './Panel';
 
 type PrepState =
@@ -22,37 +20,29 @@ const AVAILABILITY_TEXT: Record<DeviceAvailability, string> = {
 
 /** Panel 2: shows on-device availability, prepares the model after a click and shows download progress. */
 export function DevicePanel({ services, online }: { services: FirebaseServices; online: boolean }) {
-  const model = useMemo(
-    () =>
-      createTextModel(
-        services.ai,
-        InferenceMode.PREFER_ON_DEVICE,
-        services.config.getCloudModelFast(),
-      ),
-    [services],
-  );
+  const { gateway } = services;
   const [status, setStatus] = useState<DeviceStatus | null>(null);
   const [s, setS] = useState<PrepState>({ state: 'idle' });
 
   useEffect(() => {
-    void readDeviceStatus().then(setStatus);
-  }, []);
+    void gateway.deviceModelStatus().then(setStatus);
+  }, [gateway]);
 
   const recheck = () => {
     setStatus(null);
-    void readDeviceStatus().then(setStatus);
+    void gateway.deviceModelStatus().then(setStatus);
   };
 
   const prepare = () => {
     const started = performance.now();
     setS({ state: 'preparing', progress: 0 });
-    model
-      .initializeDeviceModel((p) => setS({ state: 'preparing', progress: p }))
+    gateway
+      .prepareDeviceModel((p) => setS({ state: 'preparing', progress: p }))
       .then(
         () => setS({ state: 'ready', ms: Math.round(performance.now() - started) }),
         (error: unknown) => setS({ state: 'failed', error }),
       )
-      .finally(() => void readDeviceStatus().then(setStatus));
+      .finally(() => void gateway.deviceModelStatus().then(setStatus));
   };
 
   const pct =

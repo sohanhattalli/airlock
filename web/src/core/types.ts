@@ -41,8 +41,9 @@ export interface Chunk {
   end: number;
 }
 
-/** A pipeline step that calls a model. */
-export type Step = 'transcribe' | 'mask' | 'quickRead' | 'deepReview' | 'liteReview' | 'chat';
+/** A pipeline step that calls a model. "diagnostic" is used only by the hidden /lab page. */
+export type Step =
+  'transcribe' | 'mask' | 'quickRead' | 'deepReview' | 'liteReview' | 'chat' | 'diagnostic';
 
 /** The route a model call actually took. */
 export type Route = 'ON_DEVICE' | 'IN_CLOUD';
@@ -51,24 +52,45 @@ export type Route = 'ON_DEVICE' | 'IN_CLOUD';
 export type ModeRequested =
   'PREFER_ON_DEVICE' | 'ONLY_ON_DEVICE' | 'PREFER_IN_CLOUD' | 'ONLY_IN_CLOUD';
 
-/** One record in the outbound ledger: written for every model call. */
+/**
+ * "call": a model was called. "blocked": the gateway refused before calling (nothing was sent).
+ * "event": a pipeline note with no model call, such as a re-chunk.
+ */
+export type LedgerKind = 'call' | 'blocked' | 'event';
+
+/** Explicit settings for a model instance (AGENTS.md R11). */
+export interface ModelSettings {
+  /** Cloud model name; null when the step can only run on-device. */
+  cloudModel: string | null;
+  /** Cloud-side output limit; null when the step can only run on-device (no on-device option exists). */
+  maxOutputTokens: number | null;
+  /** Name of the response schema, or null for free text. */
+  schema: string | null;
+}
+
+/** One record in the outbound ledger: written for every model call, refusal and pipeline event. */
 export interface LedgerEntry {
   id: string;
   docId: string;
+  kind: LedgerKind;
   step: Step;
   modeRequested: ModeRequested;
-  /** Null when the call failed before a route was chosen. */
+  /** Null when no model answered. */
   routeUsed: Route | null;
   charsIn: number;
   charsOut: number;
-  /** The exact prompt payload sent. */
+  /** The exact prompt sent. Empty for blocked entries and events, because nothing was sent. */
   payload: string;
   ms: number;
   /** ISO 8601 timestamp. */
   at: string;
   promptVersion: string;
+  settings: ModelSettings;
+  /** 1 for the first try; higher for retries. */
+  attempt: number;
   ok: boolean;
   error?: string;
+  note?: string;
 }
 
 /** Result of the quick read step, merged across chunks. */

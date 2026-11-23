@@ -6,6 +6,23 @@ import { ai } from './ai';
 import { auth, uidReady } from './auth';
 import { db } from './db';
 import * as config from './config';
+import { createGateway } from '../core/gateway';
+import { createLedger } from '../core/ledger';
+import { idbLedgerStore } from '../core/ledgerStore';
+
+const ledger = createLedger(idbLedgerStore());
+
+/** The one gateway instance; every model call in the app goes through it. */
+const gateway = createGateway({
+  ai,
+  ledger,
+  config: {
+    cloudEnabled: config.isCloudEnabled,
+    cloudModelFast: config.getCloudModelFast,
+    cloudModelDeep: config.getCloudModelDeep,
+    ondeviceMaxInputTokens: config.getOndeviceMaxInputTokens,
+  },
+});
 
 /** All started Firebase services; importing this module starts them. */
 export const services = {
@@ -13,6 +30,8 @@ export const services = {
   appCheck,
   recaptchaKeyConfigured,
   ai,
+  gateway,
+  ledger,
   auth,
   uidReady,
   db,

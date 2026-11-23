@@ -1,12 +1,13 @@
-import { useMemo, useState } from 'react';
-import { InferenceMode, type GenerativeModel } from 'firebase/ai';
+import { useState } from 'react';
+import { InferenceMode } from 'firebase/ai';
+import type { Gateway } from '../core/gateway';
 import type { Route } from '../core/types';
 import type { FirebaseServices } from '../firebase/boot';
-import { createStructuredModel, modeName, type Mode } from './labModels';
+import { modeName, type Mode } from './modes';
 import { ErrorView, Panel } from './Panel';
-import { toRoute } from './route';
 import {
   buildStructuredPrompt,
+  PEOPLE_ORGS_SCHEMA,
   STRUCTURED_INPUT,
   validatePeopleOrgs,
   type Validation,
@@ -21,18 +22,17 @@ type Run =
   | { state: 'done'; raw: string; route: Route | null; ms: number; validation: Validation }
   | { state: 'error'; error: unknown; ms: number };
 
-/** Sends the structured prompt, times it and validates the result; never throws. */
-async function runStructured(model: GenerativeModel, prompt: string): Promise<Run> {
+/** Sends the structured prompt through the gateway and validates the result; never throws. */
+async function runStructured(gateway: Gateway, mode: Mode, prompt: string): Promise<Run> {
   const started = performance.now();
   try {
-    const result = await model.generateContent(prompt);
-    const raw = result.response.text();
+    const r = await gateway.runDiagnostic({ mode, prompt, schema: PEOPLE_ORGS_SCHEMA });
     return {
       state: 'done',
-      raw,
-      route: toRoute(result.response.inferenceSource),
-      ms: Math.round(performance.now() - started),
-      validation: validatePeopleOrgs(raw),
+      raw: r.text,
+      route: r.route,
+      ms: r.ms,
+      validation: validatePeopleOrgs(r.text),
     };
   } catch (error) {
     return { state: 'error', error, ms: Math.round(performance.now() - started) };
@@ -47,20 +47,12 @@ export function StructuredPanel({
   services: FirebaseServices;
   online: boolean;
 }) {
-  const cloudModel = services.config.getCloudModelFast();
-  const models = useMemo(
-    () =>
-      Object.fromEntries(
-        STRUCTURED_MODES.map((m) => [m, createStructuredModel(services.ai, m, cloudModel)]),
-      ) as Record<(typeof STRUCTURED_MODES)[number], GenerativeModel>,
-    [services, cloudModel],
-  );
   const [runs, setRuns] = useState<Partial<Record<Mode, Run>>>({});
   const prompt = buildStructuredPrompt(STRUCTURED_INPUT);
 
   const run = async (mode: (typeof STRUCTURED_MODES)[number]) => {
     setRuns((r) => ({ ...r, [mode]: { state: 'running' } }));
-    const next = await runStructured(models[mode], prompt);
+    const next = await runStructured(services.gateway, mode, prompt);
     setRuns((r) => ({ ...r, [mode]: next }));
   };
 

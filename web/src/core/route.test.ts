@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { InferenceSource } from 'firebase/ai';
 import { toRoute } from './route';
-import { chromeMajor } from './chrome';
+import { chromeMajor } from '../lab/chrome';
 
 describe('toRoute', () => {
   it('maps the SDK constants', () => {
