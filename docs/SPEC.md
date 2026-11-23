@@ -181,8 +181,6 @@ Everything stored in Firestore contains placeholders, never original values.
 | `prompt_version` | `"v1"` | Prompt set in use |
 | `cloud_enabled` | `true` | Kill switch for every cloud call |
 | `max_chat_turns` | `10` | Follow-up chat limit |
-| `temp_extract` | `0` | Temperature for mask, transcribe and quick read |
-| `temp_review` | `0.2` | Temperature for deep review, lite review and chat |
 | `ondevice_max_input_tokens` | `6000` | Safety budget below the documented on-device input limit |
 
 ## 7. Screens and routes

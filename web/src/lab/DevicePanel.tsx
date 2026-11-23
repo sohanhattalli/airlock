@@ -1,17 +1,26 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { InferenceMode } from 'firebase/ai';
+import { readDeviceStatus, type DeviceAvailability, type DeviceStatus } from '../core/deviceStatus';
 import type { FirebaseServices } from '../firebase/boot';
 import { chromeMajor, MIN_CHROME } from './chrome';
 import { createTextModel } from './labModels';
 import { ErrorView, Panel } from './Panel';
 
-type DeviceState =
-  | { state: 'unknown' }
+type PrepState =
+  | { state: 'idle' }
   | { state: 'preparing'; progress: number }
   | { state: 'ready'; ms: number }
   | { state: 'failed'; error: unknown };
 
-/** Panel 2: prepares the on-device model after a click and shows download progress. */
+const AVAILABILITY_TEXT: Record<DeviceAvailability, string> = {
+  available: 'available: the model is downloaded and ready.',
+  downloadable: 'downloadable: click Prepare to download it.',
+  downloading: 'downloading: click Prepare to follow progress.',
+  unavailable: 'unavailable: this device or browser cannot run the on-device model.',
+  unsupported: 'unsupported: this browser has no on-device Prompt API.',
+};
+
+/** Panel 2: shows on-device availability, prepares the model after a click and shows download progress. */
 export function DevicePanel({ services, online }: { services: FirebaseServices; online: boolean }) {
   const model = useMemo(
     () =>
@@ -22,7 +31,17 @@ export function DevicePanel({ services, online }: { services: FirebaseServices; 
       ),
     [services],
   );
-  const [s, setS] = useState<DeviceState>({ state: 'unknown' });
+  const [status, setStatus] = useState<DeviceStatus | null>(null);
+  const [s, setS] = useState<PrepState>({ state: 'idle' });
+
+  useEffect(() => {
+    void readDeviceStatus().then(setStatus);
+  }, []);
+
+  const recheck = () => {
+    setStatus(null);
+    void readDeviceStatus().then(setStatus);
+  };
 
   const prepare = () => {
     const started = performance.now();
@@ -32,24 +51,37 @@ export function DevicePanel({ services, online }: { services: FirebaseServices; 
       .then(
         () => setS({ state: 'ready', ms: Math.round(performance.now() - started) }),
         (error: unknown) => setS({ state: 'failed', error }),
-      );
+      )
+      .finally(() => void readDeviceStatus().then(setStatus));
   };
 
   const pct =
     s.state === 'preparing' ? Math.round(s.progress * 10000) / 100 : s.state === 'ready' ? 100 : 0;
   const chrome = chromeMajor(navigator.userAgent);
+  const notAvailable =
+    s.state === 'failed' ||
+    (status?.ok === true &&
+      (status.availability === 'unavailable' || status.availability === 'unsupported'));
 
   return (
     <Panel title="2. On-device model">
       <p className="text-sm">
         <span className="font-semibold">Availability: </span>
-        {s.state === 'unknown' &&
-          'not checked yet. The Firebase SDK has no public availability check, and Airlock does not call ' +
-            "Chrome's LanguageModel API directly (AGENTS.md R1). Click Prepare to find out."}
+        {status === null && 'checking…'}
+        {status?.ok === true && AVAILABILITY_TEXT[status.availability]}
+        {status?.ok === false && 'could not be read (see below).'}{' '}
+        <button type="button" className="ml-2 rounded border px-2 text-xs" onClick={recheck}>
+          Check again
+        </button>
+      </p>
+      {status?.ok === false && <ErrorView error={status.error} online={online} />}
+      <p className="mt-1 text-sm">
+        <span className="font-semibold">Prepare: </span>
+        {s.state === 'idle' && 'not run yet.'}
         {s.state === 'preparing' && `preparing… ${pct}%`}
         {s.state === 'ready' &&
-          `prepared in ${s.ms} ms. Run ONLY_ON_DEVICE in panel 3 to confirm the route is ON_DEVICE.`}
-        {s.state === 'failed' && 'unavailable on this device (see below).'}
+          `finished in ${s.ms} ms. Run ONLY_ON_DEVICE in panel 3 to confirm the route is ON_DEVICE.`}
+        {s.state === 'failed' && 'failed (see below).'}
       </p>
 
       <button
@@ -73,9 +105,9 @@ export function DevicePanel({ services, online }: { services: FirebaseServices; 
       </div>
       <p className="mt-1 text-xs text-slate-500">{pct}%</p>
 
-      {s.state === 'failed' && (
+      {notAvailable && (
         <>
-          <ErrorView error={s.error} online={online} />
+          {s.state === 'failed' && <ErrorView error={s.error} online={online} />}
           <div className="mt-3 text-sm">
             <p className="font-semibold">The on-device model is not available. Things to check:</p>
             <ul className="mt-1 list-disc space-y-1 pl-5">

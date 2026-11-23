@@ -9,8 +9,6 @@ export const CONFIG_DEFAULTS = {
   prompt_version: 'v1',
   cloud_enabled: true,
   max_chat_turns: 10,
-  temp_extract: 0,
-  temp_review: 0.2,
   ondevice_max_input_tokens: 6000,
 } as const;
 

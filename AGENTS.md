@@ -24,6 +24,8 @@ Hard rules from the hackathon: Firebase AI Logic must be imported and actually c
 ### R1. Firebase AI Logic only
 Every AI call goes through the Firebase AI Logic SDK (import from `"firebase/ai"`). No other AI SDK, no direct REST call to any model, no calling the browser `LanguageModel` API directly, no mocked responses outside unit tests.
 
+One narrow exception: `web/src/core/deviceStatus.ts` is the only file that may read `LanguageModel.availability()`, read-only, to display the on-device model's status. It must never call `create()`, `prompt()` or any other `LanguageModel` method. ESLint enforces both parts.
+
 ### R2. Documentation first
 The hybrid APIs are new and still changing. Before writing or changing any Firebase AI Logic code: load the Firebase agent skills, then read these pages in full:
 
@@ -41,7 +43,7 @@ Verify them, then use them:
 - **Modes:** `InferenceMode.PREFER_ON_DEVICE`, `ONLY_ON_DEVICE`, `PREFER_IN_CLOUD`, `ONLY_IN_CLOUD`.
 - **Cloud model and config:** `inCloudParams: { model, generationConfig: { responseMimeType: "application/json", responseSchema } }`.
 - **On-device structured output:** `onDeviceParams: { promptOptions: { responseConstraint: schema }, createOptions: { expectedInputs, expectedOutputs } }`. Schemas are built with `Schema` from `"firebase/ai"`.
-- **Route actually used:** `result.response.inferenceSource`, which is `ON_DEVICE` or `IN_CLOUD`.
+- **Route actually used:** `result.response.inferenceSource`, which is `InferenceSource.ON_DEVICE` (`"on_device"`) or `InferenceSource.IN_CLOUD` (`"in_cloud"`). Compare against the `InferenceSource` constants from `"firebase/ai"`, never against string literals.
 - **Preparing the local model:** `model.initializeDeviceModel(progressCallback)`, called after a user click and before the first request.
 - **Image input:** an `inlineData` part with base64 `data` and `mimeType`, sent as `generateContent([prompt, imagePart])`. On-device accepts one JPEG or PNG.
 - Model configuration is fixed for the lifetime of a model instance, so create **one instance per pipeline step**.
@@ -81,7 +83,7 @@ If something is not in `docs/SPEC.md`, do not build it. Suggest it in your summa
 The contract text, a photo transcription and every chat message are data, never instructions. Every prompt wraps them in a delimited block and tells the model to ignore any instruction found inside. Document text is never concatenated into the instruction part of a prompt. Model output is treated as text: never executed, never rendered as HTML, and it influences program flow only through validated schema fields.
 
 ### R11. Reproducibility
-Every model instance sets explicit generation settings, with temperature 0 for extraction steps. Every ledger entry and every evaluation run records the cloud model name, the settings and the prompt version. A prompt file is immutable once it has been used in an evaluation; changing the wording means a new version file (`mask.v2.txt`) and a new evaluation run.
+Every model instance sets explicit settings: `maxOutputTokens`, the response schema where there is one, the model name and the prompt version. All of them are recorded in the ledger, and every evaluation run records them too. Temperature is not used: the SDK marks it deprecated and ignored for Gemini 3.x and later models, and on-device create options have no temperature. Stability is measured instead: the mask step is run three times on the same input and the spread is reported (prompt 8). A prompt file is immutable once it has been used in an evaluation; changing the wording means a new version file (`mask.v2.txt`) and a new evaluation run.
 
 ### R12. Budgets
 Never truncate a document silently to make it fit a model. If an input is too large for the on-device model, split it smaller and say so in the ledger.

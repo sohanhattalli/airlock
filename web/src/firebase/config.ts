@@ -74,14 +74,6 @@ export function isCloudEnabled(): boolean {
 export function getMaxChatTurns(): number {
   return num('max_chat_turns');
 }
-/** Temperature for mask, transcribe and quick read. */
-export function getTempExtract(): number {
-  return num('temp_extract');
-}
-/** Temperature for deep review, lite review and chat. */
-export function getTempReview(): number {
-  return num('temp_review');
-}
 /** Safety budget for on-device input tokens. */
 export function getOndeviceMaxInputTokens(): number {
   return num('ondevice_max_input_tokens');

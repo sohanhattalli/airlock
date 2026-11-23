@@ -62,6 +62,39 @@ export default tseslint.config(
     },
   },
   {
+    // R1: only core/deviceStatus.ts (and its test) may touch Chrome's LanguageModel API.
+    // Matches any identifier or string named LanguageModel, so casts and local declarations are caught too.
+    files: ['src/**/*.{ts,tsx}'],
+    ignores: ['src/core/deviceStatus.ts', 'src/core/deviceStatus.test.ts'],
+    rules: {
+      'no-restricted-syntax': [
+        'error',
+        {
+          selector: "Identifier[name='LanguageModel']",
+          message: 'Only web/src/core/deviceStatus.ts may read LanguageModel (AGENTS.md R1).',
+        },
+        {
+          selector: "Literal[value='LanguageModel']",
+          message: 'Only web/src/core/deviceStatus.ts may read LanguageModel (AGENTS.md R1).',
+        },
+      ],
+    },
+  },
+  {
+    // R1: deviceStatus.ts is read-only. It may call availability() and nothing else.
+    files: ['src/core/deviceStatus.ts'],
+    rules: {
+      'no-restricted-syntax': [
+        'error',
+        {
+          selector:
+            'MemberExpression[property.name=/^(create|prompt|promptStreaming|append|measureInputUsage|measureContextUsage|clone|destroy|params)$/]',
+          message: 'deviceStatus.ts may only call LanguageModel.availability() (AGENTS.md R1).',
+        },
+      ],
+    },
+  },
+  {
     files: ['vite.config.ts', 'eslint.config.js', 'tests/**/*.ts'],
     languageOptions: { globals: globals.node },
   },

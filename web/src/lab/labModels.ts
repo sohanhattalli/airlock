@@ -25,8 +25,8 @@ export function modeName(mode: Mode): string {
 
 const ENGLISH_TEXT: LanguageModelExpected[] = [{ type: 'text', languages: ['en'] }];
 
-// Explicit settings (AGENTS.md R11). temperature is not set: the installed SDK marks it deprecated
-// and says Gemini 3.x and later models ignore it, and on-device create options have no temperature.
+// Explicit settings (AGENTS.md R11): maxOutputTokens, schema where there is one, and the model name.
+// Temperature is deliberately not set; see R11.
 const MAX_OUTPUT_TOKENS = 512;
 
 /** A plain-text model for one inference mode; one instance per mode because config is fixed per instance. */
