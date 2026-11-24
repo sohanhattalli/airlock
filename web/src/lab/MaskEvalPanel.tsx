@@ -49,6 +49,7 @@ async function evaluate(
     hallucinatedSpans: extraction.hallucinated,
     filtered: extraction.filtered.length,
     filteredSpans: extraction.filtered,
+    placeholderSpans: extraction.placeholderSpans,
     chunkMs: extraction.chunks.filter((c) => c.error === undefined).map((c) => c.ms),
     totalMs: Math.round(performance.now() - started),
     shieldLevel: map.shieldLevel,
@@ -249,6 +250,15 @@ export function MaskEvalPanel({
                 <li key={i}>
                   "{f.text}": {f.reason}
                 </li>
+              ))}
+            </ul>
+
+            <p className="mt-2 font-semibold">
+              Spans dropped for containing a placeholder ({r.placeholderSpans.length})
+            </p>
+            <ul className="list-disc pl-5 font-mono">
+              {r.placeholderSpans.map((p, i) => (
+                <li key={i}>{p}</li>
               ))}
             </ul>
 

@@ -160,6 +160,7 @@ describe('report helpers', () => {
         chunkErrors: 0,
         hallucinatedSpans: ['Omar'],
         filteredSpans: [{ text: 'Tenant', reason: 'role word' }],
+        placeholderSpans: ['[ID_1], of 3 Bellfounder Close'],
       },
     ]);
     expect(report).toContain('## x (mask.v2)');
@@ -168,5 +169,6 @@ describe('report helpers', () => {
     expect(report).toContain('- ORG\n  - REVIEW: "Acme Widgets"');
     expect(report).toContain('- "Tenant": role word');
     expect(report).toContain('- "Omar"');
+    expect(report).toContain('- "[ID_1], of 3 Bellfounder Close"');
   });
 });

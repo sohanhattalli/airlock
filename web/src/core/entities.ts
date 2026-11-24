@@ -17,8 +17,12 @@ export const MASK_PROMPTS = { 'mask.v1': maskV1, 'mask.v2': maskV2 } as const;
 
 export type MaskPromptVersion = keyof typeof MASK_PROMPTS;
 
-/** The version the app uses. Stays v1 until v2 is measured on a real device (see the lab). */
-export const DEFAULT_MASK_PROMPT_VERSION: MaskPromptVersion = 'mask.v1';
+/**
+ * The version the app uses. v2 since 2026-11-24: on a MacBook Air M3 (Chrome 158), all fixtures at
+ * 2,500 characters, v2 recalled 96.5% (v1 95.8%) at 15.2 s per chunk (v1 16.8 s), with 4 false
+ * positives (v1 7). One run each; see the lab for reruns.
+ */
+export const DEFAULT_MASK_PROMPT_VERSION: MaskPromptVersion = 'mask.v2';
 
 /** Smallest chunk the re-chunking will go down to before giving up. */
 export const MIN_RECHUNK_CHARS = 200;
@@ -31,7 +35,10 @@ const EMPTY_MAP = (docId: string): EntityMap => ({ docId, entities: [], shieldLe
  * Fills a mask prompt. The chunk only ever goes inside the <<< >>> data block; any delimiter in
  * the chunk is broken up so the text cannot close the block early (AGENTS.md R10).
  */
-export function buildMaskPrompt(chunkText: string, version: MaskPromptVersion = 'mask.v1'): string {
+export function buildMaskPrompt(
+  chunkText: string,
+  version: MaskPromptVersion = DEFAULT_MASK_PROMPT_VERSION,
+): string {
   const safe = chunkText.replace(/<<</g, '< < <').replace(/>>>/g, '> > >');
   return MASK_PROMPTS[version].split('{{chunk}}').join(safe);
 }

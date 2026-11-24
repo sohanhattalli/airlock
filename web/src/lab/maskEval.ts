@@ -244,6 +244,8 @@ export function summaryTable(rows: EvalRow[]): string {
 export interface DetailInput extends EvalRow {
   hallucinatedSpans: string[];
   filteredSpans: { text: string; reason: string }[];
+  /** mask.v2 only: spans dropped because they contain a placeholder. */
+  placeholderSpans: string[];
 }
 
 const cell = (s: string) => s.replace(/\|/g, '\\|').replace(/\s+/g, ' ');
@@ -271,6 +273,8 @@ export function detailReport(rows: DetailInput[]): string {
     }
     out.push('', `### Filtered spans (${r.filteredSpans.length})`);
     for (const f of r.filteredSpans) out.push(`- "${f.text}": ${f.reason}`);
+    out.push('', `### Spans dropped for containing a placeholder (${r.placeholderSpans.length})`);
+    for (const p of r.placeholderSpans) out.push(`- "${p}"`);
     out.push('', `### Hallucinated spans (${r.hallucinatedSpans.length})`);
     for (const h of r.hallucinatedSpans) out.push(`- "${h}"`);
     out.push('');
