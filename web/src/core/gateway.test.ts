@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { InferenceMode, InferenceSource } from 'firebase/ai';
 import { buildMaskPrompt, extractDocument } from './entities';
+import { runShield } from './shield';
 import { buildEntityMap } from './entityMap';
 import {
   BACKOFF_MS,
@@ -276,7 +277,7 @@ describe('gateway after calling', () => {
       charsIn: 1,
       charsOut: MASK_JSON.length,
       promptVersion: 'mask.v1',
-      settings: { cloudModel: null, maxOutputTokens: null, schema: 'mask.v1' },
+      settings: { cloudModel: null, maxOutputTokens: null, schema: 'maskEntities.v1' },
       attempt: 1,
       ok: true,
     });
@@ -467,5 +468,65 @@ describe('lab and device helpers', () => {
       promptVersion: 'mask.v1',
     });
     expect(created).toHaveLength(1);
+  });
+});
+
+describe('runShield with mask.v2', () => {
+  const text =
+    'Landlord: Khalid Rashid Al Mansoori, email k.almansoori@example.com, phone +971 50 555 0142, on 3 January 2027.\n\n' +
+    'Tenant: Priya Venkataraman, passport number Z0000417, pays AED 96,000.';
+
+  it('replaces detector hits before the model sees the chunk, and reports progress per chunk', async () => {
+    const reply = JSON.stringify({
+      entities: [
+        { text: 'Khalid Rashid Al Mansoori', type: 'PERSON' },
+        { text: 'Priya Venkataraman', type: 'PERSON' },
+        { text: '[EMAIL_1]', type: 'ID' },
+      ],
+    });
+    const { gateway, calls } = setup([{ text: reply }, { text: reply }]);
+    const progress: [number, number][] = [];
+    const { map, extraction } = await runShield(text, 'doc', gateway, 120, {
+      promptVersion: 'mask.v2',
+      onProgress: (p) => progress.push([p.done, p.total]),
+    });
+    expect(calls).toHaveLength(2);
+    for (const value of [
+      'k.almansoori@example.com',
+      '+971 50 555 0142',
+      '3 January 2027',
+      'Z0000417',
+      'AED 96,000',
+    ]) {
+      expect(calls.join('\n')).not.toContain(value);
+    }
+    expect(calls[0]).toContain('[EMAIL_1]');
+    expect(calls[0]).toMatch(/Ignore them: do not list a placeholder/);
+    expect(progress).toEqual([
+      [1, 2],
+      [2, 2],
+    ]);
+    expect(extraction.placeholderSpans).toEqual(['[EMAIL_1]', '[EMAIL_1]']);
+    expect(extraction.chunks.map((c) => c.hits.map((h) => h.text))).toEqual([
+      ['Khalid Rashid Al Mansoori'],
+      ['Priya Venkataraman'],
+    ]);
+    expect(extraction.hallucinated).toEqual(['Priya Venkataraman', 'Khalid Rashid Al Mansoori']);
+    // The final map still contains the detector values and the model names.
+    expect(map.entities.map((e) => e.value)).toEqual(
+      expect.arrayContaining([
+        'k.almansoori@example.com',
+        'Z0000417',
+        'Khalid Rashid Al Mansoori',
+        'Priya Venkataraman',
+      ]),
+    );
+    expect(map.shieldLevel).toBe('full');
+  });
+
+  it('v1 sends the raw chunk', async () => {
+    const { gateway, calls } = setup([{ text: '{"entities":[]}' }]);
+    await runShield(text, 'doc', gateway, 5000, { promptVersion: 'mask.v1' });
+    expect(calls[0]).toContain('k.almansoori@example.com');
   });
 });

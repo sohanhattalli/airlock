@@ -40,7 +40,7 @@ Split on paragraph boundaries into chunks of at most `chunk_chars` characters. N
 - URLs;
 - any run of 8 or more digits.
 
-**3b. Model extraction** (on-device only). Per chunk, extract people, organisations, street addresses and other identifying numbers as exact text spans, using structured output.
+**3b. Model extraction** (on-device only). Per chunk, extract people, organisations, street addresses and other identifying numbers as exact text spans, using structured output. Spans that do not occur in the chunk are dropped (hallucinated). Spans the prompt forbids are dropped by code too: role words, defined terms, a place on its own, job titles, dates, amounts and common words. With prompt `mask.v2`, detector hits (including dates and amounts) are replaced with placeholders before the chunk is sent, and spans containing a placeholder are dropped. Progress is reported after each chunk so the Shield screen can show sections as they finish.
 
 **3c. Merge** into an entity map with stable placeholders:
 

@@ -41,3 +41,32 @@ describe('checkSpans', () => {
     expect(r.hallucinated).toEqual(['Omar Haddad']);
   });
 });
+
+describe('mask.v2 and filters', () => {
+  it('v2 differs from v1 only by the placeholder rule', () => {
+    const v1 = buildMaskPrompt('X', 'mask.v1').split('\n');
+    const v2 = buildMaskPrompt('X', 'mask.v2').split('\n');
+    expect(v2.filter((l) => !v1.includes(l))).toEqual([
+      expect.stringMatching(/^- Some details have already been replaced with placeholders/),
+    ]);
+    expect(v1.every((l) => v2.includes(l))).toBe(true);
+  });
+
+  it('drops placeholder spans and forbidden spans, keeping the reason', () => {
+    const chunk = 'The Landlord, Layla Haddad, emails [EMAIL_1] from Dubai on [DATE_1].';
+    const r = checkSpans(chunk, {
+      entities: [
+        { text: 'Layla Haddad', type: 'PERSON' },
+        { text: '[EMAIL_1]', type: 'ID' },
+        { text: 'Landlord', type: 'PERSON' },
+        { text: 'Dubai', type: 'ADDRESS' },
+      ],
+    });
+    expect(r.hits).toEqual([{ text: 'Layla Haddad', type: 'PERSON' }]);
+    expect(r.placeholderSpans).toEqual(['[EMAIL_1]']);
+    expect(r.filtered).toEqual([
+      { text: 'Landlord', reason: 'role word' },
+      { text: 'Dubai', reason: 'place on its own' },
+    ]);
+  });
+});

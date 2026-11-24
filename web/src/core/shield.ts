@@ -1,6 +1,12 @@
 // Step 3 end to end: detectors, on-device extraction, entity map. Raw text stays on this device.
 import { detect } from './detectors';
-import { extractDocument, type DocumentExtraction } from './entities';
+import {
+  DEFAULT_MASK_PROMPT_VERSION,
+  extractDocument,
+  type DocumentExtraction,
+  type ExtractionProgress,
+  type MaskPromptVersion,
+} from './entities';
 import { buildEntityMap } from './entityMap';
 import type { Gateway } from './gateway';
 import type { EntityMap } from './types';
@@ -10,19 +16,41 @@ export interface ShieldResult {
   extraction: DocumentExtraction;
 }
 
-/** Builds the entity map; the shield is "full" only when on-device extraction succeeded for every chunk. */
+export interface ShieldOptions {
+  promptVersion?: MaskPromptVersion;
+  /** Called after each section finishes, in document order. */
+  onProgress?: (p: ExtractionProgress) => void;
+}
+
+/**
+ * Builds the entity map; the shield is "full" only when on-device extraction succeeded for every
+ * chunk. With mask.v2, detector hits (including dates and amounts) are replaced before the model
+ * sees each chunk, so it only has to find names, organisations, addresses and other identifiers.
+ */
 export async function runShield(
   text: string,
   docId: string,
   gateway: Gateway,
   chunkChars: number,
+  options: ShieldOptions = {},
 ): Promise<ShieldResult> {
   const source = text.normalize('NFC');
-  const extraction = await extractDocument(source, docId, gateway, chunkChars);
+  const version = options.promptVersion ?? DEFAULT_MASK_PROMPT_VERSION;
+  const hits = detect(source);
+  const detectorMap = buildEntityMap(docId, source, hits, [], 'basic');
+  const premask =
+    version === 'mask.v2'
+      ? { ...detectorMap, entities: detectorMap.entities.map((e) => ({ ...e, enabled: true })) }
+      : undefined;
+  const extraction = await extractDocument(source, docId, gateway, chunkChars, {
+    promptVersion: version,
+    ...(premask ? { premask } : {}),
+    ...(options.onProgress ? { onProgress: options.onProgress } : {}),
+  });
   const map = buildEntityMap(
     docId,
     source,
-    detect(source),
+    hits,
     extraction.hits,
     extraction.complete ? 'full' : 'basic',
   );

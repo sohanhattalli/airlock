@@ -15,7 +15,7 @@ function entry(docId: string, note: string): NewLedgerEntry {
     payload: '',
     ms: 0,
     promptVersion: 'mask.v1',
-    settings: { cloudModel: null, maxOutputTokens: null, schema: 'mask.v1' },
+    settings: { cloudModel: null, maxOutputTokens: null, schema: 'maskEntities.v1' },
     attempt: 0,
     ok: true,
     note,

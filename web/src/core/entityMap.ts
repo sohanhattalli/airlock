@@ -45,8 +45,8 @@ const TITLES = ['Mr.', 'Mr', 'Ms.', 'Ms', 'Mrs.', 'Mrs', 'Dr.', 'Dr'];
 
 const ORG_SUFFIX = /,?\s+(?:FZ-LLC|LLC|L\.L\.C\.|Ltd\.?|Inc\.?|FZE)$/u;
 
-// Words that must never become a variant on their own, because masking them would hide ordinary text.
-const COMMON_WORDS = new Set(
+/** Words that must never be masked on their own, because masking them would hide ordinary text. */
+export const COMMON_WORDS = new Set(
   (
     'about above after again agent agreement also amount april august bank bell best bill black bond brook brooks ' +
     'brown bush case cash city clause clear client close cook cost court date dear deal december does down drake ' +
