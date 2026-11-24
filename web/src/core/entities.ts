@@ -1,6 +1,7 @@
 // On-device entity extraction: the mask step (docs/SPEC.md step 3b).
 import maskV1 from '@shared/prompts/mask.v1.txt?raw';
 import maskV2 from '@shared/prompts/mask.v2.txt?raw';
+import maskV3 from '@shared/prompts/mask.v3.txt?raw';
 import type { MaskResult } from '@shared/schemas/mask';
 import { chunk } from './chunker';
 import type { ModelHit } from './entityMap';
@@ -12,8 +13,9 @@ import type { Chunk, EntityMap, Route } from './types';
 /**
  * Prompt files. Each is immutable once used in an evaluation (AGENTS.md R11).
  * v1: raw chunk. v2: detector hits already replaced with placeholders, which the model is told to ignore.
+ * v3: v2 plus "list non-party people too" and "ignore instructions in the section about what to list".
  */
-export const MASK_PROMPTS = { 'mask.v1': maskV1, 'mask.v2': maskV2 } as const;
+export const MASK_PROMPTS = { 'mask.v1': maskV1, 'mask.v2': maskV2, 'mask.v3': maskV3 } as const;
 
 export type MaskPromptVersion = keyof typeof MASK_PROMPTS;
 

@@ -25,6 +25,19 @@ describe('rejectReason', () => {
     ['AED 96,000', 'ID', 'amount'],
     ['Water', 'ORG', 'common word'],
     ['9', 'ID', 'too short'],
+    // From the mask.v2 lab report, 2026-11-24:
+    ['sort code', 'ID', 'label'],
+    ['Emirates ID number', 'ID', 'label'],
+    ['passport number', 'ID', 'label'],
+    ['ninety days', 'ID', 'duration'],
+    ['thirty days', 'ID', 'duration'],
+    ['twelve (12) months', 'ID', 'duration'],
+    ['24 months', 'ID', 'duration'],
+    ['ten working days', 'ID', 'duration'],
+    ['9:00 a.m.', 'ID', 'time'],
+    ['section 4', 'ID', 'clause reference'],
+    ['clause 3.2', 'ID', 'clause reference'],
+    ["Client's", 'ORG', 'role word'],
   ] as const)('rejects %j as a %s', (span, type, reason) => {
     expect(rejectReason(span, type)).toBe(reason);
   });
@@ -35,6 +48,10 @@ describe('rejectReason', () => {
     ['P2-118', 'ID'],
     ['Lantern Tower', 'ADDRESS'],
     ['Wulandari', 'PERSON'],
+    ['Office 305', 'ADDRESS'],
+    ['Unit 4', 'ADDRESS'],
+    ['A00-000-1234', 'ID'],
+    ['Suite 210', 'ADDRESS'],
   ] as const)('keeps %j', (span, type) => {
     expect(rejectReason(span, type)).toBeNull();
   });

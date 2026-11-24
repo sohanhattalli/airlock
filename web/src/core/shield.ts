@@ -24,7 +24,7 @@ export interface ShieldOptions {
 
 /**
  * Builds the entity map; the shield is "full" only when on-device extraction succeeded for every
- * chunk. With mask.v2, detector hits (including dates and amounts) are replaced before the model
+ * chunk. From mask.v2 on, detector hits (including dates and amounts) are replaced before the model
  * sees each chunk, so it only has to find names, organisations, addresses and other identifiers.
  */
 export async function runShield(
@@ -39,7 +39,7 @@ export async function runShield(
   const hits = detect(source);
   const detectorMap = buildEntityMap(docId, source, hits, [], 'basic');
   const premask =
-    version === 'mask.v2'
+    version !== 'mask.v1'
       ? { ...detectorMap, entities: detectorMap.entities.map((e) => ({ ...e, enabled: true })) }
       : undefined;
   const extraction = await extractDocument(source, docId, gateway, chunkChars, {

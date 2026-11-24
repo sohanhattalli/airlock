@@ -12,6 +12,10 @@ export type RejectReason =
   | 'job title'
   | 'date'
   | 'amount'
+  | 'duration'
+  | 'time'
+  | 'clause reference'
+  | 'label'
   | 'common word'
   | 'too short';
 
@@ -88,20 +92,40 @@ const TITLE_WORDS = new Set(
 const TITLE_HEADS =
   /\b(director|manager|officer|analyst|engineer|designer|coordinator|secretary|partner|executive|president|ceo|cfo|coo|cto|head|lead)\b/;
 
+const NUMBER_WORDS =
+  'one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|fourteen|fifteen|twenty|thirty|forty|fifty|sixty|ninety|hundred';
+// "thirty days", "twelve (12) months", "24 months", "ten working days"
+const DURATION = new RegExp(
+  `^(?:\\d+|(?:${NUMBER_WORDS})(?:[- ](?:${NUMBER_WORDS}))*(?: and (?:${NUMBER_WORDS})(?:[- ](?:${NUMBER_WORDS}))*)?)(?:\\s*\\(\\d+\\))?\\s+(?:working\\s+|calendar\\s+|consecutive\\s+)?(?:days?|weeks?|months?|years?|hours?|minutes?|nights?)$`,
+);
+// "9:00 a.m.", "17.30", "9 am"
+const TIME = /^\d{1,2}(?:[:.]\d{2})?\s*(?:a\.?m\.?|p\.?m\.?)?$/;
+// "section 4", "clause 3.2", "Schedule 1", "Attachment A"
+const CLAUSE_REF =
+  /^(?:section|clause|schedule|article|paragraph|part|attachment|annex|appendix|exhibit)\s+[\da-z]{1,3}(?:\.\d+)*$/;
+// A label without its value: "sort code", "passport number", "Emirates ID number", "account no."
+const LABEL = /^(?:[\p{L}'’-]+\s+){0,3}(?:number|no\.?|code|reference|ref\.?|id)$/u;
+
 /**
- * Returns why a model span must not be masked, or null when it may be. Never rejects a value that
- * contains a digit and a letter (an identifier) or an email-like string.
+ * Returns why a model span must not be masked, or null when it may be. Apart from dates, amounts,
+ * durations, times and clause references, never rejects a value that contains a digit and a letter
+ * (an identifier) or an email-like string.
  */
 export function rejectReason(span: string, type: EntityType): RejectReason | null {
   const key = normKey(span)
     .replace(/^the\s+/, '')
-    .replace(/[.,;:]+$/, '');
+    .replace(/['’]s$/, '')
+    .replace(/[,;:]+$/, '');
   if (key.replace(/[^\p{L}\p{N}]/gu, '').length < 3) return 'too short';
   const trimmed = span.trim();
   const covers = (hits: { start: number; end: number }[]) =>
     hits.some((h) => h.start === 0 && h.end === trimmed.length);
   if (covers(detectDates(trimmed))) return 'date';
   if (covers(detectMoney(trimmed))) return 'amount';
+  if (DURATION.test(key)) return 'duration';
+  if (TIME.test(key) && /[:.]|m$/.test(key)) return 'time';
+  if (CLAUSE_REF.test(key)) return 'clause reference';
+  if (LABEL.test(key)) return 'label';
   if (/\d/.test(key) && /\p{L}/u.test(key)) return null;
   if (key.includes('@')) return null;
   if (ROLE_WORDS.has(key)) return 'role word';
