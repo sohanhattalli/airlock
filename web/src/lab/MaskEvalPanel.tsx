@@ -8,6 +8,8 @@ import { ErrorView, Panel } from './Panel';
 
 interface Result extends EvalRow {
   hallucinatedSpans: string[];
+  /** IBAN-shaped values the detector masked, with the mod-97 result (lab report only). */
+  ibans: { value: string; checksumValid: boolean }[];
   errors: unknown[];
 }
 
@@ -26,6 +28,9 @@ async function evaluate(f: Fixture, gateway: Gateway, chunkChars: number): Promi
     totalMs: Math.round(performance.now() - started),
     shieldLevel: map.shieldLevel,
     chunkErrors: errors.length,
+    ibans: map.entities.flatMap((e) =>
+      e.checksumValid === undefined ? [] : [{ value: e.value, checksumValid: e.checksumValid }],
+    ),
     errors,
   };
 }
@@ -151,6 +156,14 @@ export function MaskEvalPanel({
             {r.score.falsePositives.map((m) => (
               <li key={m.type + m.value}>
                 {m.type}: {m.value} ({m.source})
+              </li>
+            ))}
+          </ul>
+          <p className="mt-2 font-semibold">IBAN checksums ({r.ibans.length})</p>
+          <ul className="list-disc pl-5 font-mono">
+            {r.ibans.map((b) => (
+              <li key={b.value}>
+                {b.value}: mod-97 {b.checksumValid ? 'passed' : 'failed (masked anyway)'}
               </li>
             ))}
           </ul>

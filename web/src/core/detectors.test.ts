@@ -10,6 +10,7 @@ import {
   detectMoney,
   detectPassports,
   detectPhones,
+  detectSortCodes,
   detectSsns,
   detectUrls,
   ibanChecksumValid,
@@ -83,11 +84,46 @@ suite(
     ['NL91ABNA0417164300', 'NL91ABNA0417164300'],
   ],
   [
-    'GB00 WEST 1234 5698 7654 32',
-    'AE00 0001 2345 6789 0123 456',
     'GB82 WEST',
     'ABCDEFGHIJKLMNOP',
     'gb82 west 1234 5698 7654 32',
+    'G182 WEST 1234 5698 7654 32',
+    'postcode LS99 4ZZ (the Company)',
+  ],
+);
+
+describe('detectIbans with a failing checksum', () => {
+  it('still finds IBAN-shaped strings and records whether the checksum passed', () => {
+    const hits = detectIbans('Pay AE00 0001 2345 6789 0123 456 or GB82 WEST 1234 5698 7654 32.');
+    expect(hits.map((h) => [h.value, h.checksumValid])).toEqual([
+      ['AE00 0001 2345 6789 0123 456', false],
+      ['GB82 WEST 1234 5698 7654 32', true],
+    ]);
+  });
+
+  it('wins over the phone detector on the digit tail', () => {
+    expect(detect('IBAN IE00 ZZZZ 9900 0012 3456 78.').map((h) => [h.type, h.value])).toEqual([
+      ['ACCOUNT', 'IE00 ZZZZ 9900 0012 3456 78'],
+    ]);
+  });
+});
+
+suite(
+  'detectSortCodes',
+  detectSortCodes,
+  [
+    ['sort code 00-11-22, account number 01234567', '00-11-22'],
+    ['Sort Code: 20-00-00', '20-00-00'],
+    ['SORT CODE 40-47-84.', '40-47-84'],
+    ['sortcode 12-34-56', '12-34-56'],
+    ["the client account's sort code is 00-44-55", '00-44-55'],
+  ],
+  [
+    '00-11-22 without the words',
+    'sort code pending',
+    'sort code and a great many other words before 00-11-22',
+    'sort code 001-11-22',
+    'sort code 00-11-223',
   ],
 );
 

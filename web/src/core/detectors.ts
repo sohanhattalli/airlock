@@ -6,6 +6,8 @@ export interface Hit {
   type: EntityType;
   start: number;
   end: number;
+  /** IBAN hits only: whether the mod-97 check passed. Reported in the lab; masking ignores it. */
+  checksumValid?: boolean;
 }
 
 const NOT_ALNUM_BEFORE = '(?<![\\p{L}\\p{N}])';
@@ -83,9 +85,40 @@ export function ibanChecksumValid(iban: string): boolean {
   return remainder === 1;
 }
 
-/** Finds IBANs that pass the mod-97 check. */
+/**
+ * Finds every IBAN-shaped string (two letters, two digits, 11 to 30 letters or digits, single
+ * spaces allowed), whether or not the mod-97 check passes: a mistyped IBAN still identifies
+ * someone. The check result is recorded on the hit.
+ */
 export function detectIbans(text: string): Hit[] {
-  return collect(text, IBAN, 'ACCOUNT', ibanChecksumValid);
+  return collect(text, IBAN, 'ACCOUNT').map((h) => ({
+    ...h,
+    checksumValid: ibanChecksumValid(h.value),
+  }));
+}
+
+// ---------- ACCOUNT: UK sort code ----------
+
+const SORT_CODE_WORDS = /sort\s*code/giu;
+const SORT_CODE = /(?<![\p{N}-])\d{2}-\d{2}-\d{2}(?![\p{N}-])/gu;
+
+/** Finds an NN-NN-NN sort code that starts within 20 characters after the words "sort code" (any case). */
+export function detectSortCodes(text: string): Hit[] {
+  const out: Hit[] = [];
+  for (const w of text.matchAll(SORT_CODE_WORDS)) {
+    const from = w.index + w[0].length;
+    for (const m of text.slice(from, from + 20 + 8).matchAll(SORT_CODE)) {
+      if (m.index > 20) break;
+      out.push({
+        value: m[0],
+        type: 'ACCOUNT',
+        start: from + m.index,
+        end: from + m.index + m[0].length,
+      });
+      break;
+    }
+  }
+  return out;
 }
 
 // ---------- ACCOUNT: payment card ----------
@@ -220,6 +253,7 @@ export function detectMoney(text: string): Hit[] {
 const DETECTORS: ((text: string) => Hit[])[] = [
   detectIbans,
   detectCards,
+  detectSortCodes,
   detectEmiratesIds,
   detectSsns,
   detectPassports,

@@ -26,12 +26,12 @@ export class GatewayError extends Error {
   }
 }
 
-/** The kill switch (cloud_enabled) is off and the step could reach the cloud. */
+/** The kill switch (cloud_enabled) is off and the step can only be answered through the cloud route. */
 export class CloudDisabledError extends GatewayError {
   constructor(step: Step) {
     super(
       'CloudDisabledError',
-      `Cloud calls are switched off (cloud_enabled = false); step "${step}" can reach the cloud.`,
+      `Cloud processing is switched off (cloud_enabled = false), and step "${step}" needs the cloud. Nothing was sent.`,
     );
   }
 }
@@ -180,6 +180,19 @@ function modeName(mode: InferenceMode): ModeRequested {
 }
 
 const canReachCloud = (mode: InferenceMode) => mode !== InferenceMode.ONLY_ON_DEVICE;
+
+const DOWNGRADE_NOTE = 'cloud_enabled is false: PREFER_ON_DEVICE ran as ONLY_ON_DEVICE.';
+
+/**
+ * The mode actually used. With the kill switch off, PREFER_ON_DEVICE becomes ONLY_ON_DEVICE so it
+ * can never fall back to the cloud; modes that need or prefer the cloud stay as they are and are
+ * then refused before any call.
+ */
+export function effectiveMode(mode: InferenceMode, cloudEnabled: boolean): InferenceMode {
+  return !cloudEnabled && mode === InferenceMode.PREFER_ON_DEVICE
+    ? InferenceMode.ONLY_ON_DEVICE
+    : mode;
+}
 const canRunOnDevice = (mode: InferenceMode) => mode !== InferenceMode.ONLY_IN_CLOUD;
 
 /** Converts an SDK-independent schema description into a Firebase AI Logic Schema. */
@@ -494,17 +507,19 @@ export function createGateway(deps: GatewayDeps): Gateway {
     async runModel(req) {
       const spec = STEP_SPECS[req.step];
       const schema = schemas[req.step];
-      const cloudModel = cloudModelFor(spec.cloudModel);
-      const maxOutputTokens = canReachCloud(spec.mode) ? spec.maxOutputTokens : null;
+      const mode = effectiveMode(spec.mode, config.cloudEnabled());
+      const cloudModel = canReachCloud(mode) ? cloudModelFor(spec.cloudModel) : null;
+      const maxOutputTokens = canReachCloud(mode) ? spec.maxOutputTokens : null;
       const ctx: CallContext = {
         base: {
           docId: req.docId,
           step: req.step,
-          modeRequested: modeName(spec.mode),
+          modeRequested: modeName(mode),
           promptVersion: req.promptVersion,
           settings: settings(cloudModel, maxOutputTokens, schema),
+          ...(mode !== spec.mode ? { note: DOWNGRADE_NOTE } : {}),
         },
-        mode: spec.mode,
+        mode,
         entityMap: req.entityMap,
         allowRaw: req.allowRaw === true,
         raw: spec.raw,
@@ -523,24 +538,26 @@ export function createGateway(deps: GatewayDeps): Gateway {
         refuse(ctx, new GatewayMisuseError(`No schema is registered for step "${req.step}" yet.`));
       }
       return execute(ctx, req.prompt, () =>
-        model(`${req.step}|${cloudModel ?? ''}|${schema?.name ?? ''}`, () =>
-          hybridParams(spec.mode, cloudModel, maxOutputTokens, schema, spec.inputs),
+        model(`${req.step}|${mode}|${cloudModel ?? ''}|${schema?.name ?? ''}`, () =>
+          hybridParams(mode, cloudModel, maxOutputTokens, schema, spec.inputs),
         ),
       );
     },
 
     async runDiagnostic(req) {
-      const cloudModel = canReachCloud(req.mode) ? config.cloudModelFast() : null;
-      const maxOutputTokens = canReachCloud(req.mode) ? DIAGNOSTIC_MAX_OUTPUT_TOKENS : null;
+      const mode = effectiveMode(req.mode, config.cloudEnabled());
+      const cloudModel = canReachCloud(mode) ? config.cloudModelFast() : null;
+      const maxOutputTokens = canReachCloud(mode) ? DIAGNOSTIC_MAX_OUTPUT_TOKENS : null;
       const ctx: CallContext = {
         base: {
           docId: 'lab',
           step: 'diagnostic',
-          modeRequested: modeName(req.mode),
+          modeRequested: modeName(mode),
           promptVersion: 'lab',
           settings: settings(cloudModel, maxOutputTokens, req.schema),
+          ...(mode !== req.mode ? { note: DOWNGRADE_NOTE } : {}),
         },
-        mode: req.mode,
+        mode,
         entityMap: null,
         allowRaw: false,
         raw: false,
@@ -548,8 +565,8 @@ export function createGateway(deps: GatewayDeps): Gateway {
         step: 'diagnostic',
       };
       return execute(ctx, req.prompt, () =>
-        model(`diagnostic|${req.mode}|${cloudModel ?? ''}|${req.schema?.name ?? ''}`, () =>
-          hybridParams(req.mode, cloudModel, maxOutputTokens, req.schema, EN_TEXT),
+        model(`diagnostic|${mode}|${cloudModel ?? ''}|${req.schema?.name ?? ''}`, () =>
+          hybridParams(mode, cloudModel, maxOutputTokens, req.schema, EN_TEXT),
         ),
       );
     },
@@ -576,7 +593,8 @@ export function createGateway(deps: GatewayDeps): Gateway {
 
     prepareDeviceModel(onProgress) {
       const spec = STEP_SPECS.mask;
-      const instance = model(`mask||${schemas.mask?.name ?? ''}`, () =>
+      // Same cache key as runModel uses for the mask step, so the prepared instance is reused.
+      const instance = model(`mask|${spec.mode}||${schemas.mask?.name ?? ''}`, () =>
         hybridParams(spec.mode, null, null, schemas.mask, spec.inputs),
       );
       return instance.initializeDeviceModel(onProgress);

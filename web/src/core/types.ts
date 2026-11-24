@@ -21,6 +21,8 @@ export interface Entity {
   source: EntitySource;
   /** When false, the value is left visible in the masked text. */
   enabled: boolean;
+  /** IBANs only: whether the mod-97 check passed. For the lab report; masking ignores it. */
+  checksumValid?: boolean;
 }
 
 /** "full" when on-device extraction ran on every chunk; "basic" when only detectors ran. */

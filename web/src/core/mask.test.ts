@@ -1,3 +1,4 @@
+import { detect } from './detectors';
 import { describe, expect, it } from 'vitest';
 import {
   addUserEntity,
@@ -160,6 +161,16 @@ describe('buildEntityMap', () => {
       placeholder: '[ID_1]',
     });
     expect(map.shieldLevel).toBe('basic');
+  });
+
+  it('carries the IBAN checksum result onto the entity and masks it either way', () => {
+    const t = 'Pay AE00 0001 2345 6789 0123 456 (sort code 00-11-22).';
+    const map = buildEntityMap('d', t, detect(t), [], 'basic');
+    expect(map.entities.map((e) => [e.type, e.value, e.checksumValid])).toEqual([
+      ['ACCOUNT', 'AE00 0001 2345 6789 0123 456', false],
+      ['ACCOUNT', '00-11-22', undefined],
+    ]);
+    expect(mask(t, map)).toBe('Pay [ACCOUNT_1] (sort code [ACCOUNT_2]).');
   });
 
   it('creates DATE and MONEY disabled', () => {

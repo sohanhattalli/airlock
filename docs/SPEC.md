@@ -32,7 +32,8 @@ Split on paragraph boundaries into chunks of at most `chunk_chars` characters. N
 
 - email addresses;
 - phone numbers;
-- IBANs;
+- IBAN-shaped strings: two letters, two digits, then 11 to 30 letters or digits (single spaces allowed). They are masked even when the mod-97 check fails, because a mistyped IBAN still identifies someone. Whether the check passed is recorded on the entity, for the lab report only;
+- UK sort codes: `NN-NN-NN` starting within 20 characters after the words "sort code" (any case), typed ACCOUNT;
 - payment card numbers;
 - national ID patterns;
 - passport numbers near the word "passport";
@@ -65,7 +66,7 @@ The same value always gets the same placeholder across the whole document. Dates
 
 ### Step 4: Quick read
 
-Per chunk, mode `PREFER_ON_DEVICE`, structured output, then a deterministic merge in code. Input is masked text only.
+Per chunk, mode `PREFER_ON_DEVICE`, structured output, then a deterministic merge in code. Input is masked text only. When `cloud_enabled` is false, it runs as `ONLY_ON_DEVICE` instead, so it can never fall back to the cloud.
 
 ### Step 5: Deep review
 
@@ -93,7 +94,7 @@ This table goes in the README later.
 | --- | --- | --- |
 | mask | `ONLY_ON_DEVICE` | Raw text must never reach the cloud. |
 | transcribe (photo) | `ONLY_ON_DEVICE` | The image must never reach the cloud. |
-| quickRead | `PREFER_ON_DEVICE` | Instant, free and offline where possible; cloud fallback reaches every device. |
+| quickRead | `PREFER_ON_DEVICE` (`ONLY_ON_DEVICE` when `cloud_enabled` is false) | Instant, free and offline where possible; cloud fallback reaches every device. |
 | deepReview | `PREFER_IN_CLOUD` | Needs whole-document reasoning; degrades to a lite on-device review offline. |
 | chat | `ONLY_IN_CLOUD` | Multi-turn is not supported on-device. |
 
@@ -183,7 +184,7 @@ Everything stored in Firestore contains placeholders, never original values.
 | `chunk_chars` | `2500` | Maximum chunk size in characters |
 | `max_doc_chars` | `60000` | Maximum document size in characters |
 | `prompt_version` | `"v1"` | Prompt set in use |
-| `cloud_enabled` | `true` | Kill switch for every cloud call |
+| `cloud_enabled` | `true` | Kill switch for every cloud route. When false: mask and transcribe are unaffected (on-device only), quick read runs `ONLY_ON_DEVICE`, and deep review and chat are refused with a clear message before anything is sent. |
 | `max_chat_turns` | `10` | Follow-up chat limit |
 | `ondevice_max_input_tokens` | `6000` | Safety budget below the documented on-device input limit |
 

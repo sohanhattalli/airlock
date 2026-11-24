@@ -107,6 +107,7 @@ interface Candidate {
   value: string;
   type: EntityType;
   source: EntitySource;
+  checksumValid?: boolean;
 }
 
 /**
@@ -131,7 +132,14 @@ export function buildEntityMap(
       byKey.set(key, { ...c, value: normDisplay(c.value) });
     }
   };
-  detectorHits.forEach((h) => add({ value: h.value, type: h.type, source: 'detector' }));
+  detectorHits.forEach((h) =>
+    add({
+      value: h.value,
+      type: h.type,
+      source: 'detector',
+      ...(h.checksumValid !== undefined ? { checksumValid: h.checksumValid } : {}),
+    }),
+  );
   modelHits.forEach((h) => add({ value: h.text, type: h.type, source: 'model' }));
 
   const candidates = [...byKey.values()];
@@ -171,6 +179,7 @@ export function buildEntityMap(
       variants: variants.get(c) ?? [],
       source: c.source,
       enabled: !UNMASKED_BY_DEFAULT.includes(c.type),
+      ...(c.checksumValid !== undefined ? { checksumValid: c.checksumValid } : {}),
     };
   });
   return { docId, entities, shieldLevel };

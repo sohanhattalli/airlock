@@ -67,6 +67,10 @@ function setup(replies: Reply[], overrides: Partial<GatewayConfig> = {}) {
         name: 'test.quickRead',
         def: { kind: 'object', properties: { ok: { kind: 'boolean' } } },
       },
+      deepReview: {
+        name: 'test.deepReview',
+        def: { kind: 'object', properties: { ok: { kind: 'boolean' } } },
+      },
     },
   });
   return { gateway, ledger, sleep, ...fakes };
@@ -135,19 +139,50 @@ describe('gateway checks before calling', () => {
     expect(ledger.entriesFor('doc')[0]!.kind).toBe('blocked');
   });
 
-  it('throws CloudDisabledError for cloud-capable steps when the kill switch is off', async () => {
+  it('runs quickRead ONLY_ON_DEVICE when the kill switch is off, and notes it', async () => {
+    const { gateway, calls, created, ledger } = setup([{ text: '{"ok":true}' }], {
+      cloudEnabled: () => false,
+    });
+    const r = await gateway.runModel({
+      docId: 'doc',
+      step: 'quickRead',
+      prompt: '[PERSON_1]',
+      entityMap: map,
+      promptVersion: 'qr.v1',
+    });
+    expect(r.json).toEqual({ ok: true });
+    expect(calls).toHaveLength(1);
+    expect(created[0]).toMatchObject({ mode: InferenceMode.ONLY_ON_DEVICE });
+    expect(created[0]).not.toHaveProperty('inCloudParams');
+    expect(ledger.entriesFor('doc')[0]).toMatchObject({
+      modeRequested: 'ONLY_ON_DEVICE',
+      settings: { cloudModel: null, maxOutputTokens: null },
+      note: expect.stringMatching(/cloud_enabled is false/),
+    });
+  });
+
+  it.each(['deepReview', 'chat'] as const)(
+    'blocks %s with CloudDisabledError when the kill switch is off',
+    async (step) => {
+      const { gateway, calls, ledger } = setup([], { cloudEnabled: () => false });
+      const err = await gateway
+        .runModel({
+          docId: 'doc',
+          step,
+          prompt: '[PERSON_1]',
+          entityMap: map,
+          promptVersion: 'x.v1',
+        })
+        .catch((e: unknown) => e);
+      expect(err).toBeInstanceOf(CloudDisabledError);
+      expect((err as Error).message).toMatch(/switched off .* needs the cloud\. Nothing was sent/);
+      expect(calls).toHaveLength(0);
+      expect(ledger.entriesFor('doc')[0]).toMatchObject({ kind: 'blocked', ok: false });
+    },
+  );
+
+  it('leaves on-device-only steps alone when the kill switch is off', async () => {
     const { gateway, calls } = setup([{ text: MASK_JSON }], { cloudEnabled: () => false });
-    await expect(
-      gateway.runModel({
-        docId: 'doc',
-        step: 'quickRead',
-        prompt: '[PERSON_1]',
-        entityMap: map,
-        promptVersion: 'qr.v1',
-      }),
-    ).rejects.toBeInstanceOf(CloudDisabledError);
-    expect(calls).toHaveLength(0);
-    // The on-device-only mask step is unaffected.
     await gateway.runModel({
       docId: 'doc',
       step: 'mask',
@@ -157,6 +192,32 @@ describe('gateway checks before calling', () => {
       promptVersion: 'mask.v1',
     });
     expect(calls).toHaveLength(1);
+  });
+
+  it('switches back to PREFER_ON_DEVICE when the kill switch turns on again', async () => {
+    let enabled = false;
+    const { gateway, created } = setup([{ text: '{"ok":true}' }, { text: '{"ok":true}' }], {
+      cloudEnabled: () => enabled,
+    });
+    await gateway.runModel({
+      docId: 'doc',
+      step: 'quickRead',
+      prompt: '[PERSON_1]',
+      entityMap: map,
+      promptVersion: 'qr.v1',
+    });
+    enabled = true;
+    await gateway.runModel({
+      docId: 'doc',
+      step: 'quickRead',
+      prompt: '[PERSON_1]',
+      entityMap: map,
+      promptVersion: 'qr.v1',
+    });
+    expect(created.map((p) => (p as { mode: string }).mode)).toEqual([
+      InferenceMode.ONLY_ON_DEVICE,
+      InferenceMode.PREFER_ON_DEVICE,
+    ]);
   });
 
   it('throws BudgetError without calling when the estimate is over budget', async () => {
