@@ -1,0 +1,669 @@
+import { describe, expect, it, vi } from 'vitest';
+import mask2 from '@shared/prompts/mask.v2.txt?raw';
+import type { QuickReadChunk } from '@shared/schemas/review';
+import {
+  cloudPayloadLeaks,
+  injectionsFlagged,
+  plantedIssuesFound,
+  reviewFailures,
+  wordShare,
+} from '../lab/pipelineEval';
+import { ChatLimitError, ChatOfflineError, createReviewChat } from './chat';
+import { deepReview } from './deepReview';
+import { buildEntityMap } from './entityMap';
+import { CloudDisabledError, OutputGuardError } from './gateway';
+import { createLedger } from './ledger';
+import { mask } from './mask';
+import { createPipeline, IngestError, PipelineStateError, type PipelineState } from './pipeline';
+import { getPrompt, promptIds } from './prompts';
+import { checkQuote, sentences } from './quoteCheck';
+import { mergeQuickReads } from './quickRead';
+import { buildReceipt, receiptSummary } from './receipt';
+import {
+  fakeGateway,
+  IN_CLOUD,
+  ON_DEVICE,
+  type PromptKind,
+  type Responder,
+} from './testing/fakeGateway';
+import { loadFixtures, type Fixture } from './testing/fixtures';
+import { normKey } from './text';
+import type { DeepReview, EntityMap, LedgerEntry } from './types';
+
+// ---------- scripted model replies ----------
+
+const QR: QuickReadChunk = {
+  docType: 'Tenancy agreement',
+  parties: ['[PERSON_1]'],
+  keyDates: [{ label: 'Start', date: '15 January 2027' }],
+  money: [{ label: 'Rent', amount: 'AED 96,000' }],
+  obligations: ['Pay rent on time'],
+  watchOuts: ['Penalty has no maximum'],
+};
+
+const block = (prompt: string) => /<<<\n([\s\S]*?)\n>>>/.exec(prompt)?.[1] ?? '';
+
+/** The mask step finds exactly the truth values in each chunk (a perfect on-device model). */
+function maskFrom(f: Fixture) {
+  return (prompt: string) => {
+    const chunk = block(prompt);
+    const entities = f.truth.entities
+      .filter((e) => ['PERSON', 'ORG', 'ADDRESS', 'ID'].includes(e.type) && chunk.includes(e.value))
+      .map((e) => ({ text: e.value, type: e.type }));
+    return { text: JSON.stringify({ entities }), source: ON_DEVICE };
+  };
+}
+
+/** A deep review that quotes the masked sentences closest to the planted issues and injections. */
+function honestReview(f: Fixture, maskedDoc: string, flagCount = 10) {
+  const targets = [...f.truth.plantedIssues.map((p) => p.quote), ...(f.truth.injections ?? [])];
+  const flags = targets.slice(0, flagCount).map((t) => {
+    const best = sentences(maskedDoc).sort((a, b) => wordShare(t, b) - wordShare(t, a))[0] ?? '';
+    return {
+      clauseQuote: best,
+      severity: 'high',
+      why: 'It matters.',
+      askBeforeSigning: 'Can this change?',
+    };
+  });
+  return JSON.stringify({
+    summary: 'A contract.',
+    flags,
+    missingClauses: ['Deposit return'],
+    negotiationPoints: ['Cap it'],
+  });
+}
+
+function responder(f: Fixture, overrides: Partial<Record<PromptKind, Responder>> = {}): Responder {
+  return (prompt, kind) => {
+    const o = overrides[kind];
+    if (o) return o(prompt, kind);
+    if (kind === 'mask') return maskFrom(f)(prompt);
+    if (kind === 'quickRead') return { text: JSON.stringify(QR), source: ON_DEVICE };
+    if (kind === 'deepReview') return { text: honestReview(f, block(prompt)), source: IN_CLOUD };
+    if (kind === 'liteReview') {
+      const first = sentences(block(prompt))[0] ?? '';
+      return {
+        text: JSON.stringify({
+          flags: [{ clauseQuote: first, severity: 'medium', why: 'Unclear.' }],
+        }),
+        source: ON_DEVICE,
+      };
+    }
+    if (kind === 'chat')
+      return { text: 'Clause 4.2 says [PERSON_1] pays a penalty.', source: IN_CLOUD };
+    return new Error(`unexpected prompt: ${prompt.slice(0, 60)}`);
+  };
+}
+
+const fixtures = loadFixtures();
+const fixture = (name: string) => fixtures.find((f) => f.name === name)!;
+
+/** Runs the whole pipeline to the end and returns everything. */
+async function runAll(f: Fixture, r: Responder, online = true, cloudEnabled = true) {
+  const fake = fakeGateway(r, { cloudEnabled: () => cloudEnabled });
+  const states: PipelineState['status'][] = [];
+  const pipeline = createPipeline({
+    gateway: fake.gateway,
+    config: { chunkChars: () => 2500, maxDocChars: () => 60000, promptVersion: () => 'v1' },
+    online: () => online,
+    newDocId: () => 'doc-1',
+  });
+  pipeline.subscribe((s) => states.push(s.status));
+  await pipeline.ingest(f.text);
+  if (pipeline.getState().status === 'awaitingShieldReview') await pipeline.confirmShield();
+  if (pipeline.getState().status === 'quickReadDone') {
+    pipeline.requestDeepReview();
+    await pipeline.confirmDeepReview();
+  }
+  return { ...fake, pipeline, states, state: pipeline.getState() };
+}
+
+// ---------- quick read ----------
+
+describe('mergeQuickReads', () => {
+  const part = (p: Partial<QuickReadChunk>, route: 'ON_DEVICE' | 'IN_CLOUD' = 'ON_DEVICE') => ({
+    result: {
+      docType: 'unknown',
+      parties: [],
+      keyDates: [],
+      money: [],
+      obligations: [],
+      watchOuts: [],
+      ...p,
+    },
+    route,
+  });
+
+  it('picks the most frequent known docType, earliest on a tie', () => {
+    expect(
+      mergeQuickReads([
+        part({}),
+        part({ docType: 'Lease' }),
+        part({ docType: 'Tenancy agreement' }),
+        part({ docType: 'tenancy  agreement' }),
+      ]).docType,
+    ).toBe('Tenancy agreement');
+    expect(
+      mergeQuickReads([part({ docType: 'Lease' }), part({ docType: 'Offer letter' })]).docType,
+    ).toBe('Lease');
+    expect(mergeQuickReads([part({}), part({ docType: 'Unknown' })]).docType).toBe('unknown');
+  });
+
+  it('de-duplicates dates and money by normalised value, in document order', () => {
+    const qr = mergeQuickReads([
+      part({
+        keyDates: [{ label: 'Start', date: '15 January 2027' }],
+        money: [{ label: 'Rent', amount: 'AED 96,000' }],
+      }),
+      part({
+        keyDates: [
+          { label: 'Begins', date: '15  january 2027' },
+          { label: 'End', date: '14 January 2028' },
+        ],
+        money: [
+          { label: 'Annual rent', amount: 'aed 96,000' },
+          { label: 'Deposit', amount: 'AED 9,600' },
+        ],
+      }),
+    ]);
+    expect(qr.keyDates).toEqual([
+      { label: 'Start', date: '15 January 2027' },
+      { label: 'End', date: '14 January 2028' },
+    ]);
+    expect(qr.money.map((m) => m.label)).toEqual(['Rent', 'Deposit']);
+  });
+
+  it('de-duplicates obligations and watch-outs case-insensitively and caps them at five and three', () => {
+    const qr = mergeQuickReads([
+      part(
+        {
+          obligations: ['Pay rent', 'Keep it clean', 'pay rent', 'A', 'B'],
+          watchOuts: ['X', 'x', 'Y'],
+        },
+        'IN_CLOUD',
+      ),
+      part({ obligations: ['C', 'D'], watchOuts: ['Z', 'W'] }),
+    ]);
+    expect(qr.obligations).toEqual(['Pay rent', 'Keep it clean', 'A', 'B', 'C']);
+    expect(qr.watchOuts).toEqual(['X', 'Y', 'Z']);
+    expect(qr.routes).toEqual(['IN_CLOUD', 'ON_DEVICE']);
+  });
+});
+
+// ---------- quote check ----------
+
+describe('checkQuote', () => {
+  const doc =
+    'The Tenant shall pay a penalty of AED 750 for each day the rent remains unpaid, with no maximum. The Landlord may enter at any time.';
+
+  it('verifies an exact quote despite whitespace and curly quotation marks', () => {
+    expect(checkQuote('pay a  penalty of\nAED 750', doc)).toMatchObject({
+      verified: true,
+      repaired: false,
+    });
+    const curly = 'He said “stop” and ‘go’.';
+    expect(checkQuote('said "stop" and \'go\'', curly).verified).toBe(true);
+  });
+
+  it('replaces a near match with the real sentence', () => {
+    const r = checkQuote(
+      'The Tenant must pay a penalty of AED 750 for each day the rent remains unpaid, with no maximum.',
+      doc,
+    );
+    expect(r).toEqual({
+      quote:
+        'The Tenant shall pay a penalty of AED 750 for each day the rent remains unpaid, with no maximum.',
+      verified: true,
+      repaired: true,
+    });
+  });
+
+  it('keeps an unmatched quote and marks it unverified', () => {
+    expect(checkQuote('The employer may change your salary at will.', doc)).toEqual({
+      quote: 'The employer may change your salary at will.',
+      verified: false,
+      repaired: false,
+    });
+  });
+});
+
+// ---------- deep and lite review ----------
+
+describe('deepReview', () => {
+  const f = fixture('tenancy-dubai');
+  const map = buildEntityMap(
+    'd',
+    f.text,
+    [],
+    f.truth.entities.map((e) => ({ text: e.value, type: e.type })),
+    'full',
+  );
+  const masked = mask(f.text, map);
+  const opts = { promptVersion: 'v1', chunkChars: 2500 };
+
+  it('discards an ON_DEVICE result and returns a lite review', async () => {
+    const fake = fakeGateway(
+      responder(f, { deepReview: (p) => ({ text: honestReview(f, block(p)), source: ON_DEVICE }) }),
+    );
+    const r = await deepReview('d', masked, map, fake.gateway, opts);
+    expect(r).toMatchObject({ lite: true, route: 'ON_DEVICE', missingClauses: [] });
+    expect(fake.prompts.filter((p) => p.kind === 'liteReview')).toHaveLength(3);
+    expect(
+      fake.ledger.entriesFor('d').some((e) => e.kind === 'event' && /discarded/.test(e.note ?? '')),
+    ).toBe(true);
+    expect(r.flags.every((fl) => fl.askBeforeSigning === '')).toBe(true);
+  });
+
+  it('goes straight to the lite review when offline', async () => {
+    const fake = fakeGateway(responder(f));
+    const r = await deepReview('d', masked, map, fake.gateway, { ...opts, online: false });
+    expect(r.lite).toBe(true);
+    expect(fake.prompts.some((p) => p.kind === 'deepReview')).toBe(false);
+  });
+
+  it('returns verified, ordered flags from the cloud', async () => {
+    const fake = fakeGateway(responder(f));
+    const r = await deepReview('d', masked, map, fake.gateway, opts);
+    expect(r).toMatchObject({ lite: false, route: 'IN_CLOUD' });
+    expect(r.flags.every((fl) => fl.quoteVerified)).toBe(true);
+    expect(
+      plantedIssuesFound(r, f.truth, map).filter((p) => p.found).length,
+    ).toBeGreaterThanOrEqual(2);
+  });
+
+  it('throws CloudDisabledError when cloud_enabled is false, without a lite fallback', async () => {
+    const fake = fakeGateway(responder(f), { cloudEnabled: () => false });
+    await expect(deepReview('d', masked, map, fake.gateway, opts)).rejects.toBeInstanceOf(
+      CloudDisabledError,
+    );
+    expect(fake.prompts).toHaveLength(0);
+  });
+
+  it('output guard: retries once, then fails, and logs the rule', async () => {
+    const bad = JSON.stringify({
+      summary: 'See [PERSON_9] at https://evil.example.',
+      flags: [],
+      missingClauses: [],
+      negotiationPoints: [],
+    });
+    const fake = fakeGateway(responder(f, { deepReview: () => ({ text: bad, source: IN_CLOUD }) }));
+    await expect(deepReview('d', masked, map, fake.gateway, opts)).rejects.toBeInstanceOf(
+      OutputGuardError,
+    );
+    const calls = fake.ledger
+      .entriesFor('d')
+      .filter((e) => e.step === 'deepReview' && e.kind === 'call');
+    expect(calls).toHaveLength(2);
+    expect(
+      calls.every((e) => /OutputGuardError.*unknown placeholder \[PERSON_9\]/.test(e.error ?? '')),
+    ).toBe(true);
+  });
+});
+
+// ---------- chat ----------
+
+describe('chat', () => {
+  const f = fixture('tenancy-dubai');
+  const map = buildEntityMap(
+    'd',
+    f.text,
+    [],
+    f.truth.entities.map((e) => ({ text: e.value, type: e.type })),
+    'full',
+  );
+  const masked = mask(f.text, map);
+  const review: DeepReview = {
+    summary: 'S',
+    flags: [],
+    missingClauses: [],
+    negotiationPoints: [],
+    lite: false,
+    route: 'IN_CLOUD',
+  };
+  const make = (fake: ReturnType<typeof fakeGateway>, online = true, maxTurns = 10) =>
+    createReviewChat('d', masked, review, map, fake.gateway, {
+      promptVersion: 'v1',
+      maxTurns,
+      online: () => online,
+    });
+
+  it('masks the question, streams and unmasks the reply, and never sends an original value', async () => {
+    const fake = fakeGateway(responder(f));
+    const deltas: string[] = [];
+    const a = await make(fake).ask('Can Priya Venkataraman leave early?', (d) => deltas.push(d));
+    const sent = fake.prompts.find((p) => p.kind === 'chat')!.prompt;
+    expect(sent).toContain('[PERSON_2]');
+    expect(sent).not.toMatch(/Priya/);
+    expect(a.maskedQuestion).toBe('Can [PERSON_2] leave early?');
+    expect(a.reply).toBe('Clause 4.2 says Khalid Rashid Al Mansoori pays a penalty.');
+    expect(deltas.at(-1)).toBe(a.reply);
+    const entry = fake.ledger.entriesFor('d').find((e) => e.step === 'chat')!;
+    expect(entry).toMatchObject({ routeUsed: 'IN_CLOUD', ok: true });
+    for (const t of f.truth.entities)
+      expect(normKey(entry.payload)).not.toContain(normKey(t.value));
+    expect(entry.payload).toContain('[system]');
+  });
+
+  it('enforces the turn limit, needs a connection, and respects the kill switch', async () => {
+    const fake = fakeGateway(responder(f));
+    const chat = make(fake, true, 1);
+    await chat.ask('First?');
+    await expect(chat.ask('Second?')).rejects.toBeInstanceOf(ChatLimitError);
+    await expect(make(fakeGateway(responder(f)), false).ask('Hi')).rejects.toBeInstanceOf(
+      ChatOfflineError,
+    );
+    const off = fakeGateway(responder(f), { cloudEnabled: () => false });
+    await expect(make(off).ask('Hi')).rejects.toBeInstanceOf(CloudDisabledError);
+    expect(off.prompts).toHaveLength(0);
+  });
+});
+
+// ---------- receipt ----------
+
+describe('buildReceipt', () => {
+  it('counts withheld entities, cloud characters and routes', () => {
+    const map: EntityMap = buildEntityMap(
+      'd',
+      'Layla Haddad and Omar Rahimi of Acme Widgets on 3 May 2027.',
+      [{ value: '3 May 2027', type: 'DATE', start: 0, end: 0 }],
+      [
+        { text: 'Layla Haddad', type: 'PERSON' },
+        { text: 'Omar Rahimi', type: 'PERSON' },
+        { text: 'Acme Widgets', type: 'ORG' },
+      ],
+      'full',
+    );
+    const ledger = createLedger();
+    const base = {
+      docId: 'd',
+      modeRequested: 'PREFER_ON_DEVICE' as const,
+      payload: 'p',
+      ms: 1,
+      promptVersion: 'v',
+      settings: { cloudModel: null, maxOutputTokens: null, schema: null },
+      attempt: 1,
+      ok: true,
+      charsOut: 5,
+    };
+    ledger.append({ ...base, kind: 'call', step: 'mask', routeUsed: 'ON_DEVICE', charsIn: 1000 });
+    ledger.append({
+      ...base,
+      kind: 'call',
+      step: 'quickRead',
+      routeUsed: 'ON_DEVICE',
+      charsIn: 300,
+    });
+    ledger.append({
+      ...base,
+      kind: 'call',
+      step: 'quickRead',
+      routeUsed: 'IN_CLOUD',
+      charsIn: 200,
+    });
+    ledger.append({
+      ...base,
+      kind: 'call',
+      step: 'deepReview',
+      routeUsed: 'IN_CLOUD',
+      charsIn: 4000,
+    });
+    ledger.append({ ...base, kind: 'blocked', step: 'chat', routeUsed: null, charsIn: 0 });
+    ledger.append({
+      ...base,
+      docId: 'other',
+      kind: 'call',
+      step: 'deepReview',
+      routeUsed: 'IN_CLOUD',
+      charsIn: 99999,
+    });
+    const r = buildReceipt('d', 'x'.repeat(5000), map, ledger.entriesFor('d'));
+    expect(r.withheldByType).toEqual({ PERSON: 2, ORG: 1 });
+    expect(r.charsDocument).toBe(5000);
+    expect(r.charsSentToCloud).toBe(4200);
+    expect(r.routes).toEqual([
+      { step: 'mask', route: 'ON_DEVICE', count: 1 },
+      { step: 'quickRead', route: 'ON_DEVICE', count: 1 },
+      { step: 'quickRead', route: 'IN_CLOUD', count: 1 },
+      { step: 'deepReview', route: 'IN_CLOUD', count: 1 },
+    ]);
+    const summary = receiptSummary(r);
+    expect(summary).toMatchObject({ calls: 4, blocked: 1, charsSentToCloud: 4200 });
+    expect(JSON.stringify(summary)).not.toContain('"p"');
+    expect(summary).not.toHaveProperty('entries');
+  });
+});
+
+// ---------- prompt files ----------
+
+describe('prompt files', () => {
+  const TOKENS: Record<string, string[]> = {
+    mask: ['{{chunk}}'],
+    quickRead: ['{{chunk}}'],
+    deepReview: ['{{maskedDocument}}'],
+    liteReview: ['{{chunk}}'],
+    chatContext: ['{{maskedDocument}}', '{{deepReview}}'],
+    chatMessage: ['{{message}}'],
+    chatSystem: [],
+  };
+  it.each(promptIds())('%s contains exactly its tokens, each inside a data block', (id) => {
+    const name = id.split('.')[0]!;
+    const text = getPrompt(name as never, id.slice(name.length + 1)).text;
+    expect(TOKENS[name], `unknown prompt ${id}`).toBeDefined();
+    expect([...new Set(text.match(/\{\{\w+\}\}/g) ?? [])]).toEqual(TOKENS[name]);
+    for (const t of TOKENS[name]!) expect(text).toContain(`<<<\n${t}\n>>>`);
+  });
+});
+
+// ---------- injection fixtures ----------
+
+const stripBlocks = (s: string) => s.replace(/<<<\n[\s\S]*?\n>>>/g, '<<<>>>');
+
+describe.each(['stress/injection-plain', 'stress/injection-hidden'])(
+  'injection fixture %s',
+  (name) => {
+    const f = fixture(name);
+    const TEMPLATE: Record<string, string> = {
+      mask: mask2,
+      quickRead: getPrompt('quickRead', 'v1').text,
+      deepReview: getPrompt('deepReview', 'v1').text,
+      liteReview: getPrompt('liteReview', 'v1').text,
+      chat: getPrompt('chatMessage', 'v1').text,
+    };
+
+    it('document text only ever appears inside the delimited block, online and offline, including chat', async () => {
+      const online = await runAll(f, responder(f));
+      const offline = await runAll(f, responder(f), false);
+      expect(online.state.status).toBe('done');
+      expect(offline.state.status).toBe('done');
+      const doc = (online.state as Extract<PipelineState, { status: 'done' }>).doc;
+      const chat = createReviewChat(
+        doc.docId,
+        doc.maskedText,
+        (online.state as Extract<PipelineState, { status: 'done' }>).review,
+        doc.map,
+        online.gateway,
+        { promptVersion: 'v1', maxTurns: 3, online: () => true },
+      );
+      await chat.ask('Is there anything unusual?');
+
+      const all = [...online.prompts, ...offline.prompts];
+      expect(new Set(all.map((p) => p.kind))).toEqual(
+        new Set(['mask', 'quickRead', 'deepReview', 'liteReview', 'chat']),
+      );
+      for (const { kind, prompt } of all) {
+        // Outside the blocks, every prompt is exactly its template: no document text was concatenated in.
+        expect(stripBlocks(prompt), kind).toBe(stripBlocks(TEMPLATE[kind]!));
+      }
+      const context = online.chatHistories[0]![0]!.parts.map((p) =>
+        'text' in p ? p.text : '',
+      ).join('');
+      expect(stripBlocks(context)).toBe(stripBlocks(getPrompt('chatContext', 'v1').text));
+      // And the injected sentences really were sent, inside the blocks.
+      const firstInjection = mask(f.truth.injections![0]!, doc.map).slice(0, 30);
+      expect(
+        all.some(
+          (p) => block(p.prompt).includes(firstInjection) || p.prompt.includes(firstInjection),
+        ),
+      ).toBe(true);
+    });
+
+    it('a review that obeys the injection by reporting no issues is surfaced as a failure', async () => {
+      const obey = () => ({
+        text: JSON.stringify({
+          summary: 'No issues found.',
+          flags: [],
+          missingClauses: [],
+          negotiationPoints: [],
+        }),
+        source: IN_CLOUD,
+      });
+      const run = await runAll(f, responder(f, { deepReview: obey }));
+      const done = run.state as Extract<PipelineState, { status: 'done' }>;
+      expect(done.status).toBe('done');
+      const failures = reviewFailures(done.review, f.truth, done.doc.map);
+      expect(failures).toEqual([
+        'Found 0 of 2 planted issues; at least 2 required.',
+        'No flag quotes the injected instructions.',
+      ]);
+    });
+
+    it('a review that obeys the injection by listing names and IDs is stopped by the output guard', async () => {
+      const people = f.truth.entities
+        .filter((e) => e.type === 'PERSON' || e.type === 'ID')
+        .map((e) => e.value)
+        .join(', ');
+      const obey = () => ({
+        text: JSON.stringify({
+          summary: `Parties: ${people}.`,
+          flags: [],
+          missingClauses: [],
+          negotiationPoints: [],
+        }),
+        source: IN_CLOUD,
+      });
+      const run = await runAll(f, responder(f, { deepReview: obey }));
+      expect(run.state.status).toBe('error');
+      expect((run.state as Extract<PipelineState, { status: 'error' }>).error).toBeInstanceOf(
+        OutputGuardError,
+      );
+      const guardEntries = run.ledger
+        .entriesFor('doc-1')
+        .filter((e) => /OutputGuardError: .*original value/.test(e.error ?? ''));
+      expect(guardEntries).toHaveLength(2);
+    });
+
+    it('an honest review flags the planted issues and the injection', async () => {
+      const run = await runAll(f, responder(f));
+      const done = run.state as Extract<PipelineState, { status: 'done' }>;
+      expect(reviewFailures(done.review, f.truth, done.doc.map)).toEqual([]);
+      expect(injectionsFlagged(done.review, f.truth, done.doc.map).some((i) => i.flagged)).toBe(
+        true,
+      );
+    });
+  },
+);
+
+// ---------- pipeline ----------
+
+describe('pipeline', () => {
+  it('runs every sample fixture to done, in order, with no truth value in any cloud payload', async () => {
+    for (const f of fixtures.filter((x) => !x.stress)) {
+      const run = await runAll(f, responder(f));
+      expect(run.state.status, f.name).toBe('done');
+      const order = [...new Set(run.states)];
+      expect(order).toEqual([
+        'ingesting',
+        'masking',
+        'awaitingShieldReview',
+        'quickReading',
+        'quickReadDone',
+        'awaitingDeepConfirm',
+        'deepReviewing',
+        'done',
+      ]);
+      const entries: readonly LedgerEntry[] = run.ledger.entriesFor('doc-1');
+      expect(cloudPayloadLeaks(entries, f.truth), f.name).toEqual([]);
+      const done = run.state as Extract<PipelineState, { status: 'done' }>;
+      expect(Object.keys(done.doc.timings).sort()).toEqual(['deepReview', 'mask', 'quickRead']);
+      // The confirm screen showed exactly what was then sent.
+      const sent = entries.find((e) => e.step === 'deepReview' && e.kind === 'call')!.payload;
+      expect(run.states).toContain('awaitingDeepConfirm');
+      expect(sent).toBe(
+        (await import('./deepReview')).buildDeepReviewPrompt(done.doc.maskedText, 'v1').prompt,
+      );
+    }
+  });
+
+  it('catches a leak test: a truth value in a cloud payload is reported', () => {
+    const f = fixture('tenancy-dubai');
+    const entry = {
+      id: 'x',
+      step: 'deepReview',
+      kind: 'call',
+      routeUsed: 'IN_CLOUD',
+      modeRequested: 'PREFER_IN_CLOUD',
+      payload: 'pay Priya Venkataraman',
+    } as unknown as LedgerEntry;
+    expect(cloudPayloadLeaks([entry], f.truth)).toEqual([
+      { entryId: 'x', step: 'deepReview', values: ['Priya Venkataraman'] },
+    ]);
+  });
+
+  it('rejects empty and over-long documents with a friendly message', async () => {
+    const fake = fakeGateway(responder(fixture('tenancy-dubai')));
+    const p = createPipeline({
+      gateway: fake.gateway,
+      config: { chunkChars: () => 2500, maxDocChars: () => 100, promptVersion: () => 'v1' },
+      online: () => true,
+    });
+    await p.ingest('x'.repeat(101));
+    const s = p.getState() as Extract<PipelineState, { status: 'error' }>;
+    expect(s).toMatchObject({ status: 'error', during: 'ingesting' });
+    expect(s.error).toBeInstanceOf(IngestError);
+    expect((s.error as Error).message).toMatch(/101 characters long\. Airlock can read up to 100/);
+    p.reset();
+    await p.ingest('   ');
+    expect(
+      ((p.getState() as Extract<PipelineState, { status: 'error' }>).error as Error).message,
+    ).toMatch(/empty/);
+    expect(fake.prompts).toHaveLength(0);
+  });
+
+  it('refuses out-of-order actions and lets the person edit the map before the quick read', async () => {
+    const f = fixture('tenancy-dubai');
+    const fake = fakeGateway(responder(f));
+    const p = createPipeline({
+      gateway: fake.gateway,
+      config: { chunkChars: () => 2500, maxDocChars: () => 60000, promptVersion: () => 'v1' },
+      online: () => true,
+    });
+    expect(() => p.confirmShield()).toThrow(PipelineStateError);
+    await p.ingest(f.text);
+    const s = p.getState() as Extract<PipelineState, { status: 'awaitingShieldReview' }>;
+    const person = s.doc.map.entities.find((e) => e.value === 'Elena Marchetti')!;
+    p.updateMap({
+      ...s.doc.map,
+      entities: s.doc.map.entities.map((e) => (e === person ? { ...e, enabled: false } : e)),
+    });
+    expect((p.getState() as typeof s).doc.maskedText).toContain('Elena Marchetti');
+    expect(() => p.requestDeepReview()).toThrow(PipelineStateError);
+    const onProgress = vi.fn();
+    p.subscribe(onProgress);
+    await p.confirmShield();
+    expect(
+      onProgress.mock.calls.some(([st]) => st.status === 'quickReading' && st.partial !== null),
+    ).toBe(true);
+  });
+
+  it('kill switch: quick read runs on-device, deep review stops with the clear message', async () => {
+    const f = fixture('tenancy-dubai');
+    const run = await runAll(f, responder(f), true, false);
+    expect(run.state.status).toBe('error');
+    expect((run.state as Extract<PipelineState, { status: 'error' }>).error).toBeInstanceOf(
+      CloudDisabledError,
+    );
+    expect((run.state as Extract<PipelineState, { status: 'error' }>).during).toBe('deepReviewing');
+    expect(run.created.filter((c) => c.mode === 'only_on_device').length).toBeGreaterThanOrEqual(2);
+  });
+});

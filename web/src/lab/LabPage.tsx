@@ -3,6 +3,7 @@ import { DevicePanel } from './DevicePanel';
 import { EnvironmentPanel } from './EnvironmentPanel';
 import { MaskEvalPanel } from './MaskEvalPanel';
 import { ModesPanel } from './ModesPanel';
+import { PipelinePanel } from './PipelinePanel';
 import { ErrorView } from './Panel';
 import { StructuredPanel } from './StructuredPanel';
 import { useOnline } from './useOnline';
@@ -34,6 +35,7 @@ export default function LabPage() {
           <ModesPanel services={firebase.services} online={online} />
           <StructuredPanel services={firebase.services} online={online} />
           <MaskEvalPanel services={firebase.services} online={online} />
+          <PipelinePanel services={firebase.services} online={online} />
         </>
       )}
     </main>

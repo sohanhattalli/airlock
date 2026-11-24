@@ -73,11 +73,15 @@ Per chunk, mode `PREFER_ON_DEVICE`, structured output, then a deterministic merg
 
 Runs only after the user confirms a screen that shows what will be sent. Mode `PREFER_IN_CLOUD` on the whole masked document, structured output.
 
-If the route used is `ON_DEVICE` (offline), discard that result, rerun per chunk with a lighter prompt, and label it **"Lite review (offline)"**.
+If the route used is `ON_DEVICE` (offline), discard that result, rerun per chunk with a lighter prompt, and label it **"Lite review (offline)"**. When the browser already reports being offline, or the cloud call fails with a network error, go straight to the lite review. A prompt too large for the on-device budget runs as `ONLY_IN_CLOUD`, because it could not fall back anyway. `cloud_enabled = false` never becomes a lite review: the deep review stops with its clear message.
+
+Each flag's quote is checked against the masked document (whitespace and quotation marks normalised). A near match (at least 80% of the quote's words in one sentence) is replaced by that sentence and marked repaired; anything else is kept and labelled unverified.
+
+An output guard rejects a response that contains a placeholder not in the entity map, a URL or email address not in the masked document, an original value from the entity map, or more than ten flags. It retries once, then fails with a clear error; the broken rule is written to the ledger.
 
 ### Step 6: Follow-up chat
 
-Multi-turn, mode `ONLY_IN_CLOUD`. Context: the masked document plus the deep review. User messages are masked with the existing entity map before sending. Unavailable offline, with a clear reason.
+Multi-turn, mode `ONLY_IN_CLOUD`. Context: the masked document plus the deep review. User messages are masked with the existing entity map before sending. Unavailable offline, with a clear reason. The system instruction is fixed per prompt version; the document and each question are sent inside data blocks. The leak check runs on the whole payload before every turn, and replies stream. At most `max_chat_turns` questions.
 
 ### Step 7: Unmask
 
@@ -142,8 +146,9 @@ QuickRead {
 Flag {
   clauseQuote,
   severity: low | medium | high,
-  why, askBeforeSigning,
-  quoteVerified: boolean
+  why, askBeforeSigning,          // askBeforeSigning is empty in a lite review
+  quoteVerified: boolean,
+  quoteRepaired?: boolean          // the quote was replaced by the nearest real sentence
 }
 
 DeepReview {

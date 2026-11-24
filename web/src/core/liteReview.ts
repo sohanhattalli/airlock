@@ -1,0 +1,104 @@
+// Lite review (docs/SPEC.md step 5, offline): per chunk, ONLY_ON_DEVICE, at most two flags each.
+import { LITE_REVIEW_SCHEMAS, type LiteReviewRaw } from '@shared/schemas/review';
+import { chunk } from './chunker';
+import type { Gateway } from './gateway';
+import { fillTemplate, getPrompt } from './prompts';
+import { checkQuote, normaliseQuote } from './quoteCheck';
+import type { DeepReview, EntityMap, Flag, QuickRead, Severity } from './types';
+
+export const MAX_FLAGS = 10;
+const ORDER: Record<Severity, number> = { high: 0, medium: 1, low: 2 };
+
+/** Flags sorted high to low (stable), de-duplicated by normalised quote, capped at ten. */
+export function orderFlags(flags: Flag[]): Flag[] {
+  const seen = new Set<string>();
+  return flags
+    .filter((f) => {
+      const k = normaliseQuote(f.clauseQuote).toLowerCase();
+      if (seen.has(k)) return false;
+      seen.add(k);
+      return true;
+    })
+    .map((f, i) => ({ f, i }))
+    .sort((a, b) => ORDER[a.f.severity] - ORDER[b.f.severity] || a.i - b.i)
+    .map(({ f }) => f)
+    .slice(0, MAX_FLAGS);
+}
+
+/** Runs the quote check on a flag and records the result on it. */
+export function verifyFlag(
+  flag: { clauseQuote: string; severity: Severity; why: string; askBeforeSigning: string },
+  maskedDoc: string,
+): Flag {
+  const q = checkQuote(flag.clauseQuote, maskedDoc);
+  return {
+    ...flag,
+    clauseQuote: q.quote,
+    quoteVerified: q.verified,
+    ...(q.repaired ? { quoteRepaired: true } : {}),
+  };
+}
+
+/** A plain summary built only from the quick read, for when no cloud summary exists. */
+export function summaryFromQuickRead(qr: QuickRead | undefined): string {
+  const note =
+    'This is a lite review made on this device without a connection, so it is shorter than a full review.';
+  if (!qr) return note;
+  const parts = [
+    qr.docType !== 'unknown'
+      ? `This looks like a ${qr.docType}.`
+      : 'The type of document is unclear.',
+  ];
+  if (qr.parties.length > 0) parts.push(`It involves ${qr.parties.join(', ')}.`);
+  if (qr.keyDates.length > 0)
+    parts.push(`Key dates: ${qr.keyDates.map((d) => `${d.label} (${d.date})`).join('; ')}.`);
+  if (qr.money.length > 0)
+    parts.push(`Amounts: ${qr.money.map((m) => `${m.label} (${m.amount})`).join('; ')}.`);
+  parts.push(note);
+  return parts.join(' ');
+}
+
+/** Builds the lite review prompt for one masked chunk. */
+export function buildLitePrompt(
+  chunkText: string,
+  version: string,
+): { id: string; prompt: string } {
+  const { id, text } = getPrompt('liteReview', version);
+  return { id, prompt: fillTemplate(text, { chunk: chunkText }) };
+}
+
+/** Reviews the masked document section by section on-device and returns a DeepReview with lite = true. */
+export async function liteReview(
+  docId: string,
+  maskedText: string,
+  entityMap: EntityMap,
+  gateway: Gateway,
+  options: { promptVersion: string; chunkChars: number; quickRead?: QuickRead },
+): Promise<DeepReview> {
+  const schema = LITE_REVIEW_SCHEMAS[options.promptVersion];
+  if (!schema)
+    throw new Error(`No lite review schema for prompt_version "${options.promptVersion}".`);
+  const flags: Flag[] = [];
+  for (const c of chunk(maskedText, options.chunkChars)) {
+    const { id, prompt } = buildLitePrompt(c.text, options.promptVersion);
+    const res = await gateway.runModel({
+      docId,
+      step: 'liteReview',
+      prompt,
+      entityMap,
+      promptVersion: id,
+      schema,
+    });
+    for (const f of (res.json as LiteReviewRaw).flags.slice(0, 2)) {
+      flags.push(verifyFlag({ ...f, askBeforeSigning: '' }, maskedText));
+    }
+  }
+  return {
+    summary: summaryFromQuickRead(options.quickRead),
+    flags: orderFlags(flags),
+    missingClauses: [],
+    negotiationPoints: [],
+    lite: true,
+    route: 'ON_DEVICE',
+  };
+}

@@ -1,0 +1,8 @@
+Contract:
+<<<
+{{maskedDocument}}
+>>>
+Earlier review of this contract, as JSON:
+<<<
+{{deepReview}}
+>>>

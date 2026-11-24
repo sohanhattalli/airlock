@@ -5,6 +5,7 @@ import {
   InferenceMode,
   Schema,
   type AI,
+  type Content,
   type HybridParams,
   type LanguageModelExpected,
 } from 'firebase/ai';
@@ -79,6 +80,18 @@ export class BudgetError extends GatewayError {
     );
     this.estimatedTokens = estimatedTokens;
     this.budget = budget;
+  }
+}
+
+/** The response broke an output guard rule twice (for example an unknown placeholder). */
+export class OutputGuardError extends GatewayError {
+  readonly rule: string;
+  constructor(step: Step, rule: string) {
+    super(
+      'OutputGuardError',
+      `Step "${step}" returned output that broke a safety rule twice: ${rule}`,
+    );
+    this.rule = rule;
   }
 }
 
@@ -227,12 +240,14 @@ function hybridParams(
   maxOutputTokens: number | null,
   schema: NamedSchema | undefined,
   inputs: LanguageModelExpected[],
+  systemInstruction?: string,
 ): HybridParams {
   const fb = schema ? toFirebaseSchema(schema.def) : undefined;
   const params: HybridParams = { mode };
   if (canReachCloud(mode) && cloudModel !== null) {
     params.inCloudParams = {
       model: cloudModel,
+      ...(systemInstruction !== undefined ? { systemInstruction } : {}),
       generationConfig: {
         ...(maxOutputTokens !== null ? { maxOutputTokens } : {}),
         ...(fb ? { responseMimeType: 'application/json', responseSchema: fb } : {}),
@@ -293,6 +308,15 @@ export interface ModelLike {
     prompt: string,
   ): Promise<{ response: { text(): string; inferenceSource?: string } }>;
   initializeDeviceModel(onDownloadProgress?: (progressValue: number) => void): Promise<void>;
+  startChat?(params: { history: Content[] }): ChatLike;
+}
+
+/** The parts of the SDK's ChatSession the gateway uses. */
+export interface ChatLike {
+  sendMessageStream(message: string): Promise<{
+    stream: AsyncIterable<{ text(): string }>;
+    response: Promise<{ text(): string; inferenceSource?: string }>;
+  }>;
 }
 
 export interface GatewayConfig {
@@ -326,6 +350,13 @@ export interface RunRequest {
   allowRaw?: boolean;
   /** For example "mask.v1". */
   promptVersion: string;
+  /** The response schema; overrides the one registered for the step. */
+  schema?: NamedSchema;
+  /**
+   * Checks the validated output. Returns the rule that was broken, or null. A broken rule is
+   * written to the ledger and retried once, then OutputGuardError is thrown.
+   */
+  guard?: (json: unknown, text: string) => string | null;
 }
 
 export interface RunResult {
@@ -355,6 +386,27 @@ export interface Gateway {
   deviceModelStatus(): Promise<DeviceStatus>;
   /** The current on-device input budget in estimated tokens. */
   ondeviceBudget(): number;
+  /** Starts a cloud-only chat for one review; every send goes through the gateway's checks. */
+  startChat(req: ChatRequest): GatewayChat;
+}
+
+export interface ChatRequest {
+  docId: string;
+  entityMap: EntityMap;
+  promptVersion: string;
+  systemInstruction: string;
+  /** The first user turn: the masked document and the review, already wrapped in data blocks. */
+  context: string;
+  /** The first model turn, acknowledging the context. */
+  contextReply: string;
+}
+
+export interface GatewayChat {
+  /**
+   * Sends one prompt (already masked and wrapped by the caller) and returns the reply.
+   * onDelta receives the reply so far while it streams.
+   */
+  send(prompt: string, onDelta?: (soFar: string) => void): Promise<RunResult>;
 }
 
 /** Creates the gateway. Model instances are created lazily and cached per step and configuration. */
@@ -391,6 +443,7 @@ export function createGateway(deps: GatewayDeps): Gateway {
     raw: boolean;
     schema: NamedSchema | undefined;
     step: Step;
+    guard?: ((json: unknown, text: string) => string | null) | undefined;
   }
 
   function refuse(ctx: CallContext, error: GatewayError): never {
@@ -485,11 +538,17 @@ export function createGateway(deps: GatewayDeps): Gateway {
       }
       const parsed = parseJson(answer.text);
       const checked = parsed.ok ? validate(ctx.schema.def, parsed.value) : parsed;
+      let error: GatewayError;
       if (checked.ok) {
-        record(true, answer.text.length);
-        return { ...answer, json: checked.value };
+        const rule = ctx.guard?.(checked.value, answer.text) ?? null;
+        if (rule === null) {
+          record(true, answer.text.length);
+          return { ...answer, json: checked.value };
+        }
+        error = new OutputGuardError(ctx.step, rule);
+      } else {
+        error = new SchemaError(ctx.step, checked.reason);
       }
-      const error = new SchemaError(ctx.step, checked.reason);
       record(false, answer.text.length, describe(error));
       if (schemaTry >= 1) throw error;
     }
@@ -506,8 +565,17 @@ export function createGateway(deps: GatewayDeps): Gateway {
   return {
     async runModel(req) {
       const spec = STEP_SPECS[req.step];
-      const schema = schemas[req.step];
-      const mode = effectiveMode(spec.mode, config.cloudEnabled());
+      const schema = req.schema ?? schemas[req.step];
+      let mode = effectiveMode(spec.mode, config.cloudEnabled());
+      let note = mode !== spec.mode ? DOWNGRADE_NOTE : undefined;
+      // A prompt too large for the on-device model cannot fall back to it, so ask for the cloud only.
+      if (
+        mode === InferenceMode.PREFER_IN_CLOUD &&
+        estimateTokens(req.prompt) > config.ondeviceMaxInputTokens()
+      ) {
+        mode = InferenceMode.ONLY_IN_CLOUD;
+        note = `Estimated ${estimateTokens(req.prompt)} tokens exceeds the on-device budget: PREFER_IN_CLOUD ran as ONLY_IN_CLOUD.`;
+      }
       const cloudModel = canReachCloud(mode) ? cloudModelFor(spec.cloudModel) : null;
       const maxOutputTokens = canReachCloud(mode) ? spec.maxOutputTokens : null;
       const ctx: CallContext = {
@@ -517,7 +585,7 @@ export function createGateway(deps: GatewayDeps): Gateway {
           modeRequested: modeName(mode),
           promptVersion: req.promptVersion,
           settings: settings(cloudModel, maxOutputTokens, schema),
-          ...(mode !== spec.mode ? { note: DOWNGRADE_NOTE } : {}),
+          ...(note !== undefined ? { note } : {}),
         },
         mode,
         entityMap: req.entityMap,
@@ -525,6 +593,7 @@ export function createGateway(deps: GatewayDeps): Gateway {
         raw: spec.raw,
         schema,
         step: req.step,
+        guard: req.guard,
       };
       if (req.allowRaw && !spec.raw) {
         refuse(
@@ -606,6 +675,122 @@ export function createGateway(deps: GatewayDeps): Gateway {
 
     ondeviceBudget() {
       return config.ondeviceMaxInputTokens();
+    },
+
+    startChat(req) {
+      const spec = STEP_SPECS.chat;
+      const mode = spec.mode;
+      const cloudModel = config.cloudModelDeep();
+      const maxOutputTokens = spec.maxOutputTokens;
+      const ctx: CallContext = {
+        base: {
+          docId: req.docId,
+          step: 'chat',
+          modeRequested: modeName(mode),
+          promptVersion: req.promptVersion,
+          settings: settings(cloudModel, maxOutputTokens, undefined),
+        },
+        mode,
+        entityMap: req.entityMap,
+        allowRaw: false,
+        raw: false,
+        schema: undefined,
+        step: 'chat',
+      };
+      // Our own copy of what has been sent, for the leak check and the exact ledger payload.
+      const history: Content[] = [
+        { role: 'user', parts: [{ type: 'text', text: req.context }] },
+        { role: 'model', parts: [{ type: 'text', text: req.contextReply }] },
+      ];
+      let session: ChatLike | null = null;
+      const getSession = (): ChatLike => {
+        if (session) return session;
+        const m = model(`chat|${mode}|${cloudModel}|${req.promptVersion}`, () =>
+          hybridParams(
+            mode,
+            cloudModel,
+            maxOutputTokens,
+            undefined,
+            spec.inputs,
+            req.systemInstruction,
+          ),
+        );
+        if (!m.startChat) throw new GatewayMisuseError('The model instance does not support chat.');
+        session = m.startChat({ history: structuredClone(history) });
+        return session;
+      };
+      const textOf = (c: Content) => c.parts.map((p) => ('text' in p ? p.text : '')).join('');
+
+      return {
+        async send(prompt, onDelta) {
+          if (!config.cloudEnabled()) refuse(ctx, new CloudDisabledError('chat'));
+          // Everything the cloud receives on this turn: system instruction, history and the new message.
+          const payload = [
+            `[system]\n${req.systemInstruction}`,
+            ...history.map((t) => `[${t.role}]\n${textOf(t)}`),
+            `[user]\n${prompt}`,
+          ].join('\n\n');
+          const leaks = findLeaks(payload, req.entityMap);
+          if (leaks.length > 0) refuse(ctx, new LeakError(leaks.map((e) => e.placeholder)));
+
+          const chat = getSession();
+          let attempt = 0;
+          for (let transient = 0; ; transient++) {
+            attempt++;
+            const t0 = now();
+            let streamed = false;
+            try {
+              const result = await chat.sendMessageStream(prompt);
+              let soFar = '';
+              for await (const piece of result.stream) {
+                streamed = true;
+                soFar += piece.text();
+                onDelta?.(soFar);
+              }
+              const response = await result.response;
+              const text = response.text();
+              const route = toRoute(response.inferenceSource);
+              const ms = Math.round(now() - t0);
+              ledger.append({
+                ...ctx.base,
+                kind: 'call',
+                routeUsed: route,
+                charsIn: payload.length,
+                charsOut: text.length,
+                payload,
+                ms,
+                attempt,
+                ok: true,
+              });
+              history.push(
+                { role: 'user', parts: [{ type: 'text', text: prompt }] },
+                { role: 'model', parts: [{ type: 'text', text }] },
+              );
+              return { text, route, ms };
+            } catch (error) {
+              ledger.append({
+                ...ctx.base,
+                kind: 'call',
+                routeUsed: null,
+                charsIn: payload.length,
+                charsOut: 0,
+                payload,
+                ms: Math.round(now() - t0),
+                attempt,
+                ok: false,
+                error: describe(error),
+              });
+              const delay = BACKOFF_MS[transient];
+              // Retry only if nothing has streamed yet, so the user never sees a reply restart.
+              if (!streamed && delay !== undefined && isTransient(error)) {
+                await sleep(delay);
+                continue;
+              }
+              throw error;
+            }
+          }
+        },
+      };
     },
   };
 }

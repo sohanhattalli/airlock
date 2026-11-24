@@ -1,0 +1,108 @@
+// Output schemas for the review steps, keyed by prompt_version (docs/SPEC.md section 6).
+import type { NamedSchema, SchemaDef } from './def';
+
+const strings: SchemaDef = { kind: 'array', items: { kind: 'string' } };
+const severity: SchemaDef = { kind: 'enum', values: ['high', 'medium', 'low'] };
+
+/** One section's quick read. Counts are capped later, in the deterministic merge. */
+export const QUICK_READ_SCHEMAS: Record<string, NamedSchema> = {
+  v1: {
+    name: 'quickRead.v1',
+    def: {
+      kind: 'object',
+      properties: {
+        docType: { kind: 'string' },
+        parties: strings,
+        keyDates: {
+          kind: 'array',
+          items: {
+            kind: 'object',
+            properties: { label: { kind: 'string' }, date: { kind: 'string' } },
+          },
+        },
+        money: {
+          kind: 'array',
+          items: {
+            kind: 'object',
+            properties: { label: { kind: 'string' }, amount: { kind: 'string' } },
+          },
+        },
+        obligations: strings,
+        watchOuts: strings,
+      },
+    },
+  },
+};
+
+export interface QuickReadChunk {
+  docType: string;
+  parties: string[];
+  keyDates: { label: string; date: string }[];
+  money: { label: string; amount: string }[];
+  obligations: string[];
+  watchOuts: string[];
+}
+
+/** The whole-document review. At most ten flags. */
+export const DEEP_REVIEW_SCHEMAS: Record<string, NamedSchema> = {
+  v1: {
+    name: 'deepReview.v1',
+    def: {
+      kind: 'object',
+      properties: {
+        summary: { kind: 'string' },
+        flags: {
+          kind: 'array',
+          maxItems: 10,
+          items: {
+            kind: 'object',
+            properties: {
+              clauseQuote: { kind: 'string' },
+              severity,
+              why: { kind: 'string' },
+              askBeforeSigning: { kind: 'string' },
+            },
+          },
+        },
+        missingClauses: strings,
+        negotiationPoints: strings,
+      },
+    },
+  },
+};
+
+export interface DeepReviewRaw {
+  summary: string;
+  flags: {
+    clauseQuote: string;
+    severity: 'high' | 'medium' | 'low';
+    why: string;
+    askBeforeSigning: string;
+  }[];
+  missingClauses: string[];
+  negotiationPoints: string[];
+}
+
+/** One section's lite (on-device) review. At most two flags. */
+export const LITE_REVIEW_SCHEMAS: Record<string, NamedSchema> = {
+  v1: {
+    name: 'liteReview.v1',
+    def: {
+      kind: 'object',
+      properties: {
+        flags: {
+          kind: 'array',
+          maxItems: 2,
+          items: {
+            kind: 'object',
+            properties: { clauseQuote: { kind: 'string' }, severity, why: { kind: 'string' } },
+          },
+        },
+      },
+    },
+  },
+};
+
+export interface LiteReviewRaw {
+  flags: { clauseQuote: string; severity: 'high' | 'medium' | 'low'; why: string }[];
+}

@@ -119,6 +119,8 @@ export interface Flag {
   askBeforeSigning: string;
   /** True when clauseQuote was found verbatim in the masked document. */
   quoteVerified: boolean;
+  /** True when the model's quote was replaced by the closest real sentence (see quoteCheck.ts). */
+  quoteRepaired?: boolean;
 }
 
 /** Result of the deep review (or the lite offline review when lite is true). */
