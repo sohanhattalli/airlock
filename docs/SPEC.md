@@ -37,10 +37,11 @@ Split on paragraph boundaries into chunks of at most `chunk_chars` characters. N
 - payment card numbers;
 - national ID patterns;
 - passport numbers near the word "passport";
+- licence numbers: an ID-like token (5 to 24 letters, digits or dashes, at least one digit) starting within 20 characters after "licence number", "license number", "driver's licence" or "driver's license" (any case);
 - URLs;
 - any run of 8 or more digits.
 
-**3b. Model extraction** (on-device only). Per chunk, extract people, organisations, street addresses and other identifying numbers as exact text spans, using structured output. Spans that do not occur in the chunk are dropped (hallucinated). Spans the prompt forbids are dropped by code too: role words, defined terms, a place on its own, job titles, dates, amounts and common words. With prompt `mask.v2`, detector hits (including dates and amounts) are replaced with placeholders before the chunk is sent, and spans containing a placeholder are dropped. Progress is reported after each chunk so the Shield screen can show sections as they finish.
+**3b. Model extraction** (on-device only). Per chunk, extract people, organisations, street addresses and other identifying numbers as exact text spans, using structured output. Spans that do not occur in the chunk are dropped (hallucinated). Spans the prompt forbids are dropped by code too: role words, defined terms, a place on its own, job titles, dates, amounts and common words. With prompt `mask.v2`, detector hits (including dates and amounts) are replaced with placeholders before the chunk is sent, and spans containing a placeholder are dropped. Address pieces in one chunk that are separated only by a comma and whitespace are joined into one span, together with a leading unit designator ("Unit 4") and up to two trailing city or postcode segments (", Dubai"). Progress is reported after each chunk so the Shield screen can show sections as they finish.
 
 **3c. Merge** into an entity map with stable placeholders:
 

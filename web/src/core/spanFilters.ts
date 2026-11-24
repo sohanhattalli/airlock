@@ -36,7 +36,7 @@ const DEFINED_TERMS = new Set(
   ).split('|'),
 );
 
-const PLACES = new Set([
+export const PLACES = new Set([
   'dubai',
   'abu dhabi',
   'sharjah',
@@ -137,4 +137,16 @@ export function rejectReason(span: string, type: EntityType): RejectReason | nul
     if (words.every((w) => TITLE_WORDS.has(w)) && TITLE_HEADS.test(key)) return 'job title';
   }
   return null;
+}
+
+// UK postcode, Irish Eircode, or US state and ZIP code.
+const POSTCODE =
+  /^(?:[A-Z]{1,2}\d[A-Z\d]?\s*\d[A-Z]{2}|[A-Z]\d{2}\s?[A-Z\d]{4}|(?:[A-Z]{2}\s+)?\d{5}(?:-\d{4})?)$/i;
+
+/** True for a city or country on its own, a postcode, or a city followed by a postcode ("Bristol BS98 2ZZ"). */
+export function isPlaceOrPostcode(segment: string): boolean {
+  const s = segment.trim();
+  if (PLACES.has(normKey(s)) || POSTCODE.test(s)) return true;
+  const m = /^([\p{L} .'’-]+?)\s+(\S+(?:\s\S+)?)$/u.exec(s);
+  return m !== null && POSTCODE.test(m[2] ?? '') && /^\p{Lu}/u.test(m[1] ?? '');
 }

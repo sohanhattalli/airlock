@@ -3,6 +3,7 @@ import maskV1 from '@shared/prompts/mask.v1.txt?raw';
 import maskV2 from '@shared/prompts/mask.v2.txt?raw';
 import maskV3 from '@shared/prompts/mask.v3.txt?raw';
 import type { MaskResult } from '@shared/schemas/mask';
+import { joinAddresses, type JoinedAddress } from './addressJoin';
 import { chunk } from './chunker';
 import type { ModelHit } from './entityMap';
 import { BudgetError, type Gateway } from './gateway';
@@ -103,13 +104,18 @@ export interface ExtractOptions {
 }
 
 export interface ExtractResult extends SpanCheck {
+  /** Address pieces joined into one span (see addressJoin.ts). */
+  joined: JoinedAddress[];
   route: Route | null;
   ms: number;
   /** Characters actually sent inside the data block, after any pre-masking. */
   sentChars: number;
 }
 
-/** Runs the mask step on one chunk, on-device only, and returns spans that really occur in it. */
+/**
+ * Runs the mask step on one chunk, on-device only, and returns spans that really occur in it,
+ * with address pieces joined.
+ */
 export async function extractEntities(
   c: Chunk,
   docId: string,
@@ -126,8 +132,12 @@ export async function extractEntities(
     allowRaw: true,
     promptVersion: version,
   });
+  const checked = checkSpans(input, res.json as MaskResult);
+  const { hits, joined } = joinAddresses(input, checked.hits);
   return {
-    ...checkSpans(input, res.json as MaskResult),
+    ...checked,
+    hits,
+    joined,
     route: res.route,
     ms: res.ms,
     sentChars: input.length,
@@ -157,6 +167,7 @@ export interface DocumentExtraction {
   hallucinated: string[];
   filtered: SpanCheck['filtered'];
   placeholderSpans: string[];
+  joined: JoinedAddress[];
   chunks: ChunkReport[];
   /** True only when every chunk was extracted on-device. */
   complete: boolean;
@@ -185,6 +196,7 @@ export async function extractDocument(
     hallucinated: [],
     filtered: [],
     placeholderSpans: [],
+    joined: [],
     chunks: [],
     complete: true,
     promptVersion: version,
@@ -204,6 +216,7 @@ export async function extractDocument(
       out.hallucinated.push(...r.hallucinated);
       out.filtered.push(...r.filtered);
       out.placeholderSpans.push(...r.placeholderSpans);
+      out.joined.push(...r.joined);
       finish({
         index: out.chunks.length,
         start: c.start,

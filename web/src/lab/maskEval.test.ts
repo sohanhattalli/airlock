@@ -161,6 +161,7 @@ describe('report helpers', () => {
         hallucinatedSpans: ['Omar'],
         filteredSpans: [{ text: 'Tenant', reason: 'role word' }],
         placeholderSpans: ['[ID_1], of 3 Bellfounder Close'],
+        joined: [{ from: ['Office 305', '2 Falcon Way'], to: 'Office 305, 2 Falcon Way, Dubai' }],
       },
     ]);
     expect(report).toContain('## x (mask.v2)');
@@ -170,5 +171,6 @@ describe('report helpers', () => {
     expect(report).toContain('- "Tenant": role word');
     expect(report).toContain('- "Omar"');
     expect(report).toContain('- "[ID_1], of 3 Bellfounder Close"');
+    expect(report).toContain('- "Office 305" + "2 Falcon Way" → "Office 305, 2 Falcon Way, Dubai"');
   });
 });

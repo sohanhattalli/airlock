@@ -50,6 +50,7 @@ async function evaluate(
     filtered: extraction.filtered.length,
     filteredSpans: extraction.filtered,
     placeholderSpans: extraction.placeholderSpans,
+    joined: extraction.joined,
     chunkMs: extraction.chunks.filter((c) => c.error === undefined).map((c) => c.ms),
     totalMs: Math.round(performance.now() - started),
     shieldLevel: map.shieldLevel,

@@ -6,6 +6,7 @@ import {
   detectEmails,
   detectEmiratesIds,
   detectIbans,
+  detectLicences,
   detectLongDigitRuns,
   detectMoney,
   detectPassports,
@@ -245,6 +246,31 @@ suite(
   ],
   ['96,000 people', 'clause 4.2', '12 months', 'AEDX 100', 'GBP'],
 );
+
+suite(
+  'detectLicences',
+  detectLicences,
+  [
+    ["Social Security number 000-12-3456, driver's licence number A00-000-1234.", 'A00-000-1234'],
+    ['trade licence number TL-000-55512, acting through', 'TL-000-55512'],
+    ['District business licence number BBL-0000-55501, represented', 'BBL-0000-55501'],
+    ["Driver's License: D1234567", 'D1234567'],
+    ['LICENSE NUMBER 99-1234-AB on file', '99-1234-AB'],
+  ],
+  [
+    'a non-exclusive licence to use the shared workshop',
+    "driver's licence number pending",
+    'licence number is recorded in the attached schedule, see 12345678',
+    'a licence fee of 50000 dirhams',
+    "driver's licence held since 2019",
+  ],
+);
+
+describe('detectLicences', () => {
+  it('reports a token once when two trigger phrases overlap', () => {
+    expect(detectLicences("driver's licence number A00-000-1234")).toHaveLength(1);
+  });
+});
 
 describe('detect', () => {
   it('keeps the longest match on overlap and prefers specific types on ties', () => {

@@ -191,6 +191,29 @@ export function detectPassports(text: string): Hit[] {
   return out;
 }
 
+const LICENCE_WORDS = /licen[cs]e\s+number|driver['’]s\s+licen[cs]e/giu;
+// An ID-like token: 5 to 24 letters, digits or dashes, at least one digit, starting and ending alphanumeric.
+const LICENCE_NUMBER =
+  /(?<![\p{L}\p{N}-])(?=[A-Za-z0-9-]*\d)[A-Za-z0-9][A-Za-z0-9-]{3,22}[A-Za-z0-9](?![\p{L}\p{N}-])/gu;
+
+/**
+ * Finds an ID-like token that starts within 20 characters after "licence number", "license
+ * number", "driver's licence" or "driver's license" (any case). Each token is reported once.
+ */
+export function detectLicences(text: string): Hit[] {
+  const out = new Map<number, Hit>();
+  for (const w of text.matchAll(LICENCE_WORDS)) {
+    const from = w.index + w[0].length;
+    for (const m of text.slice(from, from + 20 + 24).matchAll(LICENCE_NUMBER)) {
+      if (m.index > 20) break;
+      const start = from + m.index;
+      out.set(start, { value: m[0], type: 'ID', start, end: start + m[0].length });
+      break;
+    }
+  }
+  return [...out.values()];
+}
+
 const LONG_DIGITS = /(?<!\d)\d{8,}(?!\d)/g;
 
 /** Finds any run of 8 or more consecutive digits. */
@@ -257,6 +280,7 @@ const DETECTORS: ((text: string) => Hit[])[] = [
   detectEmiratesIds,
   detectSsns,
   detectPassports,
+  detectLicences,
   detectLongDigitRuns,
   detectEmails,
   detectUrls,
