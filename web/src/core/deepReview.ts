@@ -48,6 +48,13 @@ export interface DeepReviewOptions {
   quickRead?: QuickRead | Promise<QuickRead>;
   /** Lite review prompt version; defaults to DEFAULT_LITE_REVIEW_VERSION. */
   liteVersion?: string;
+  /**
+   * Development only: returns a recorded deep review (masked) to use instead of calling the cloud.
+   * Ignored in production builds.
+   */
+  replay?: () => Promise<{ raw: DeepReviewRaw; label: string } | null>;
+  /** Run the lite review straight away, with this reason in its banner (the person chose it). */
+  liteOnly?: string;
   /** When false, skip the cloud attempt and go straight to the lite review. */
   online?: boolean;
 }
@@ -77,6 +84,27 @@ export async function deepReview(
       liteReason: reason,
     };
   };
+  if (options.liteOnly) return lite(options.liteOnly);
+  if (import.meta.env.DEV && options.replay) {
+    const recorded = await options.replay();
+    if (recorded) {
+      gateway.recordEvent({
+        docId,
+        step: 'deepReview',
+        promptVersion: `deepReview.${options.promptVersion}`,
+        note: `Replay: ${recorded.label}. No model was called.`,
+      });
+      return {
+        summary: recorded.raw.summary,
+        flags: orderFlags(recorded.raw.flags.map((f) => verifyFlag(f, maskedText))),
+        missingClauses: recorded.raw.missingClauses,
+        negotiationPoints: recorded.raw.negotiationPoints,
+        lite: false,
+        route: 'IN_CLOUD',
+        replay: recorded.label,
+      };
+    }
+  }
   if (options.online === false) return lite('Offline: the review ran on this device.');
 
   const schema = DEEP_REVIEW_SCHEMAS[options.promptVersion];

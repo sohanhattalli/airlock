@@ -11,6 +11,7 @@ import {
   coerceBoolean,
   coerceNumber,
   coerceString,
+  parseModelList,
   type ConfigKey,
 } from '../core/configDefaults';
 
@@ -47,13 +48,10 @@ function num(key: NumberKey): number {
 export function getCloudModelFast(): string {
   return str('cloud_model_fast');
 }
-/** Cloud model for deep review and chat. */
-export function getCloudModelDeep(): string {
-  return str('cloud_model_deep');
-}
-/** The other deep model, tried once when the deep model returns 429. */
-export function getCloudModelDeepFallback(): string {
-  return str('cloud_model_deep_fallback');
+/** Deep review and chat models, in order of preference. Falls back to the default list if empty. */
+export function getDeepModels(): string[] {
+  const list = parseModelList(str('deep_models'));
+  return list.length > 0 ? list : parseModelList(CONFIG_DEFAULTS.deep_models);
 }
 /** Maximum chunk size in characters. */
 export function getChunkChars(): number {

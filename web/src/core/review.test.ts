@@ -2,7 +2,13 @@ import { describe, expect, it, vi } from 'vitest';
 import mask2 from '@shared/prompts/mask.v2.txt?raw';
 import nameCheckV1 from '@shared/prompts/nameCheck.v1.txt?raw';
 import { validate } from '@shared/schemas/def';
-import { QUICK_READ_SCHEMAS, type QuickReadChunk } from '@shared/schemas/review';
+import {
+  QUICK_READ_SCHEMAS,
+  type DeepReviewRaw,
+  type QuickReadChunk,
+} from '@shared/schemas/review';
+import { recordingFileName, recordingProblem } from '../lab/recordingCheck';
+import { CONFIG_DEFAULTS, parseModelList } from './configDefaults';
 import {
   cloudPayloadLeaks,
   injectionsFlagged,
@@ -17,6 +23,7 @@ import {
   CloudBusyError,
   CloudDisabledError,
   CloudSlowError,
+  DailyLimitError,
   deepThinkingLevel,
   OutputGuardError,
   rateLimitInfo,
@@ -27,7 +34,13 @@ import { createLedger } from './ledger';
 import { buildLitePrompt, DEFAULT_LITE_REVIEW_VERSION, MAX_LITE_FLAGS } from './liteReview';
 import { extractDefinedRoles, undefinedRolesIn } from './definedRoles';
 import { mask } from './mask';
-import { createPipeline, IngestError, PipelineStateError, type PipelineState } from './pipeline';
+import {
+  createPipeline,
+  IngestError,
+  LITE_BY_CHOICE,
+  PipelineStateError,
+  type PipelineState,
+} from './pipeline';
 import { getPrompt, promptIds } from './prompts';
 import { checkQuote, sentences } from './quoteCheck';
 import { DEFAULT_QUICK_READ_VERSION, mergeQuickReads } from './quickRead';
@@ -1232,7 +1245,9 @@ describe('429 from the cloud', () => {
     expect(calls[1]).toMatchObject({
       ok: true,
       settings: { cloudModel: 'gemini-4-hydrogen', thinkingLevel: 'HIGH' },
-      note: expect.stringMatching(/429 from gemini-3.8-flash; retried once with gemini-4-hydrogen/),
+      note: expect.stringMatching(
+        /429 from gemini-3.8-flash; tried the next deep model, gemini-4-hydrogen/,
+      ),
     });
     expect(fake.created.map((c) => c.inCloudParams?.model)).toEqual([
       'gemini-3.8-flash',
@@ -1629,5 +1644,172 @@ describe('quick read party and date filters', () => {
     ]);
     expect(qr.parties).toEqual(['[PERSON_1]', 'the Landlord']);
     expect(qr.keyDates).toEqual([{ label: 'Start', date: '15 January 2027' }]);
+  });
+});
+
+// ---------- per-day quota, model chain, replay ----------
+
+const perDay = () =>
+  Object.assign(
+    new Error(
+      '[429 Too Many Requests] Quota exceeded for metric: generate_content_free_tier_requests per day.',
+    ),
+    {
+      code: 'AI/fetch-error',
+      customErrorData: {
+        status: 429,
+        errorDetails: [
+          {
+            '@type': 'type.googleapis.com/google.rpc.QuotaFailure',
+            violations: [{ quotaId: 'GenerateRequestsPerDayPerProjectPerModel-FreeTier' }],
+          },
+          { '@type': 'type.googleapis.com/google.rpc.RetryInfo', retryDelay: '68400s' },
+        ],
+      },
+    },
+  );
+
+describe('deep model chain and per-day limits', () => {
+  const f = fixture('tenancy-dubai');
+  const map = buildEntityMap(
+    'd',
+    f.text,
+    [],
+    f.truth.entities.map((e) => ({ text: e.value, type: e.type })),
+    'full',
+  );
+  const masked = mask(f.text, map);
+  const opts = { promptVersion: 'v1', chunkChars: 2500, online: true };
+  const chain = {
+    deepModels: () => ['gemini-3.8-flash', 'gemini-4-hydrogen', 'gemini-3.5-flash-lite'],
+  };
+  const modelOf = (fake: ReturnType<typeof fakeGateway>) =>
+    fake.created.map((c) => c.inCloudParams?.model);
+
+  it('the default deep_models list is the three free-tier structured-output models', () => {
+    expect(parseModelList(CONFIG_DEFAULTS.deep_models)).toEqual([
+      'gemini-3.8-flash',
+      'gemini-4-hydrogen',
+      'gemini-3.5-flash-lite',
+    ]);
+    expect(parseModelList(' a, b ,,a ')).toEqual(['a', 'b']);
+  });
+
+  it('skips a model that hit its per-day quota, and does not call it again on the next review', async () => {
+    let n = 0;
+    const fake = fakeGateway(
+      responder(f, {
+        deepReview: (p) =>
+          ++n === 1 ? perDay() : { text: honestReview(f, block(p)), source: IN_CLOUD },
+      }),
+      chain,
+    );
+    expect((await deepReview('d', masked, map, fake.gateway, opts)).lite).toBe(false);
+    expect(modelOf(fake)).toEqual(['gemini-3.8-flash', 'gemini-4-hydrogen']);
+    await deepReview('d', masked, map, fake.gateway, opts);
+    // The second review starts at hydrogen: 3.8-flash is remembered as exhausted for today.
+    const calls = fake.ledger
+      .entriesFor('d')
+      .filter((e) => e.step === 'deepReview' && e.kind === 'call');
+    expect(calls.map((e) => e.settings.cloudModel)).toEqual([
+      'gemini-3.8-flash',
+      'gemini-4-hydrogen',
+      'gemini-4-hydrogen',
+    ]);
+    expect(calls[0]!.rateLimit).toMatchObject({
+      quota: 'GenerateRequestsPerDayPerProjectPerModel-FreeTier',
+      retryAfter: '68400s',
+    });
+  });
+
+  it('when every model is out for the day: the daily-limit message, then refusal with no calls', async () => {
+    const fake = fakeGateway(responder(f, { deepReview: () => perDay() }), chain);
+    const err = await deepReview('d', masked, map, fake.gateway, opts).catch((e: unknown) => e);
+    expect(err).toBeInstanceOf(DailyLimitError);
+    expect((err as Error).message).toBe(
+      "Today's free cloud review limit has been reached. Masking and the quick read still work on this device.",
+    );
+    expect(modelOf(fake)).toEqual([
+      'gemini-3.8-flash',
+      'gemini-4-hydrogen',
+      'gemini-3.5-flash-lite',
+    ]);
+    const before = fake.prompts.length;
+    await expect(deepReview('d', masked, map, fake.gateway, opts)).rejects.toBeInstanceOf(
+      DailyLimitError,
+    );
+    expect(fake.prompts.length).toBe(before);
+    expect(fake.ledger.entriesFor('d').at(-1)).toMatchObject({
+      kind: 'blocked',
+      error: expect.stringMatching(/^DailyLimitError/),
+    });
+    expect(fake.prompts.some((p) => p.kind === 'liteReview')).toBe(false);
+  });
+
+  it('keeps "Try again in a minute" for per-minute limits only', async () => {
+    const fake = fakeGateway(responder(f, { deepReview: () => busy() }), chain);
+    const err = await deepReview('d', masked, map, fake.gateway, opts).catch((e: unknown) => e);
+    expect(err).toBeInstanceOf(CloudBusyError);
+    expect((err as Error).message).toBe('The cloud review is busy. Try again in a minute.');
+  });
+
+  it('pipeline: pauses at deepBlocked, and runs the lite review only when asked, with the reason', async () => {
+    const fake = fakeGateway(responder(f, { deepReview: () => perDay() }), chain);
+    const p = createPipeline({
+      gateway: fake.gateway,
+      config: { chunkChars: () => 2500, maxDocChars: () => 60000, promptVersion: () => 'v1' },
+      online: () => true,
+      newDocId: () => 'doc-1',
+    });
+    await p.ingest(f.text);
+    const quick = p.confirmShield();
+    p.requestDeepReview();
+    await p.confirmDeepReview();
+    await quick;
+    expect(p.getState().status).toBe('deepBlocked');
+    expect(fake.prompts.some((x) => x.kind === 'liteReview')).toBe(false);
+    await p.runLiteInstead();
+    const done = (await p.settled()) as Extract<PipelineState, { status: 'done' }>;
+    expect(done.review).toMatchObject({ lite: true, liteReason: LITE_BY_CHOICE });
+  });
+
+  it('replay (development only): returns the recording, labelled, with no model call', async () => {
+    const raw = JSON.parse(honestReview(f, masked)) as DeepReviewRaw;
+    const fake = fakeGateway(responder(f));
+    const r = await deepReview('d', masked, map, fake.gateway, {
+      ...opts,
+      replay: async () => ({
+        raw,
+        label: 'recorded 2026-11-26 from gemini-3.8-flash (deepReview.v1)',
+      }),
+    });
+    expect(r.replay).toMatch(/^recorded 2026-11-26/);
+    expect(fake.prompts.some((x) => x.kind === 'deepReview')).toBe(false);
+    expect(
+      fake.ledger
+        .entriesFor('d')
+        .some((e) => e.kind === 'event' && /^Replay: recorded/.test(e.note ?? '')),
+    ).toBe(true);
+  });
+
+  it('recordings: only masked text is accepted, and file names are fixture names only', () => {
+    const review = JSON.parse(honestReview(f, masked)) as DeepReviewRaw;
+    const ok = {
+      fixture: 'tenancy-dubai',
+      recordedAt: '2026-11-26T00:00:00Z',
+      model: 'gemini-3.8-flash',
+      promptVersion: 'deepReview.v1',
+      review,
+    };
+    const values = f.truth.entities.map((e) => e.value);
+    expect(recordingProblem(ok, values)).toBeNull();
+    expect(
+      recordingProblem(
+        { ...ok, review: { ...review, summary: 'Priya Venkataraman pays.' } },
+        values,
+      ),
+    ).toMatch(/original value/);
+    expect(recordingFileName('stress/injection-plain')).toBe('stress__injection-plain.json');
+    expect(recordingFileName('../etc/passwd')).toBeNull();
   });
 });

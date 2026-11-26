@@ -15,6 +15,7 @@ import { validate, type NamedSchema, type SchemaDef } from '@shared/schemas/def'
 import { maskSchema } from '@shared/schemas/mask';
 import { readDeviceStatus, type DeviceStatus } from './deviceStatus';
 import type { Ledger, NewLedgerEntry } from './ledger';
+import { dailyResetAt, isPerDay, memorySkips, type ModelSkips } from './modelSkips';
 import { findLeaks } from './mask';
 import { toRoute } from './route';
 import type { EntityMap, ModeRequested, ModelSettings, Route, Step, TokenUsage } from './types';
@@ -156,6 +157,24 @@ export function isServerError(error: unknown): boolean {
   const e = error as { message?: unknown; customErrorData?: { status?: unknown } } | null;
   const status = Number(e?.customErrorData?.status);
   return [500, 502, 503, 504].includes(status) || /\[50[0234]\b/.test(String(e?.message ?? ''));
+}
+
+/**
+ * Every deep model has hit its per-day free quota. Nothing was sent; the person can still use the
+ * on-device lite review.
+ */
+export class DailyLimitError extends GatewayError {
+  /** Epoch ms when the first model becomes usable again (Infinity if unknown). */
+  readonly resetAt: number;
+  constructor(step: Step, resetAt: number) {
+    super(
+      'DailyLimitError',
+      step === 'chat'
+        ? "Today's free cloud chat limit has been reached. Your review is still available on this device."
+        : "Today's free cloud review limit has been reached. Masking and the quick read still work on this device.",
+    );
+    this.resetAt = resetAt;
+  }
 }
 
 /** Both deep models answered 429. Nothing was shown, and no on-device review ran in its place. */
@@ -473,8 +492,10 @@ export interface ChatLike {
 export interface GatewayConfig {
   cloudEnabled(): boolean;
   cloudModelFast(): string;
-  cloudModelDeep(): string;
-  /** Tried once when the deep model returns 429, times out or fails with 5xx; omit to disable. */
+  /** Deep models in order of preference (Remote Config deep_models). */
+  deepModels?(): string[];
+  /** Older form of the deep model list: the first model, then cloudModelDeepFallback. */
+  cloudModelDeep?(): string;
   cloudModelDeepFallback?(): string;
   /** How long a deep review call may take before it is abandoned (default 60 s). */
   deepTimeoutMs?(): number;
@@ -493,6 +514,10 @@ export interface GatewayDeps {
   sleep?: (ms: number) => Promise<void>;
   now?: () => number;
   readStatus?: () => Promise<DeviceStatus>;
+  /** Deep models that hit a per-day quota; the browser keeps them in localStorage. */
+  skips?: ModelSkips;
+  /** Wall-clock time in epoch ms, for quota reset times. */
+  clock?: () => number;
 }
 
 export interface RunRequest {
@@ -583,8 +608,33 @@ export function createGateway(deps: GatewayDeps): Gateway {
     });
   const cache = new Map<string, ModelLike>();
 
+  const skips = deps.skips ?? memorySkips();
+  const clock = deps.clock ?? (() => Date.now());
+  /** Every configured deep model, in order, without duplicates. */
+  const deepChain = (): string[] => {
+    const list = config.deepModels?.() ?? [
+      config.cloudModelDeep?.(),
+      config.cloudModelDeepFallback?.(),
+    ];
+    return [
+      ...new Set(
+        list
+          .filter((m): m is string => typeof m === 'string' && m.trim() !== '')
+          .map((m) => m.trim()),
+      ),
+    ];
+  };
+  /** Deep models not skipped for today, in order. */
+  const usableDeep = () => deepChain().filter((m) => skips.skippedUntil(m, clock()) === null);
+  /** The earliest time a skipped deep model becomes usable again. */
+  const nextReset = () =>
+    Math.min(...deepChain().map((m) => skips.skippedUntil(m, clock()) ?? Number.POSITIVE_INFINITY));
   const cloudModelFor = (key: CloudModelKey | null) =>
-    key === 'fast' ? config.cloudModelFast() : key === 'deep' ? config.cloudModelDeep() : null;
+    key === 'fast'
+      ? config.cloudModelFast()
+      : key === 'deep'
+        ? (usableDeep()[0] ?? deepChain()[0] ?? null)
+        : null;
 
   function model(key: string, make: () => HybridParams): ModelLike {
     let m = cache.get(key);
@@ -645,10 +695,10 @@ export function createGateway(deps: GatewayDeps): Gateway {
     prompt: string,
     m: () => ModelLike,
     firstLonger?: Longer,
-    alternate?: Alternate,
+    alternates: Alternate[] = [],
   ): Promise<RunResult> {
     let longer = firstLonger;
-    let switched = false;
+    const remaining = [...alternates];
     if (canReachCloud(ctx.mode) && !config.cloudEnabled())
       refuse(ctx, new CloudDisabledError(ctx.step));
     if (!ctx.allowRaw && ctx.entityMap) {
@@ -723,22 +773,33 @@ export function createGateway(deps: GatewayDeps): Gateway {
           // Deep steps on 429, a timeout or a 5xx: never wait and retry the same model; try the
           // other deep model once, then stop with a clear message (5xx: let the caller fall back).
           if (ctx.busyStops && (limited || slow || isServerError(error))) {
-            if (alternate && !switched) {
-              switched = true;
-              const reason = limited ? '429' : slow ? 'timeout' : 'server error';
-              instance = alternate.model();
-              longer = alternate.longer;
+            const failedModel = base.settings.cloudModel;
+            // A per-day quota will not come back today: do not call this model again until reset.
+            if (limited && isPerDay(limited) && failedModel)
+              skips.skip(failedModel, dailyResetAt(limited, clock()));
+            const next = remaining.shift();
+            if (next) {
+              const reason = limited
+                ? isPerDay(limited)
+                  ? 'per-day 429'
+                  : '429'
+                : slow
+                  ? 'timeout'
+                  : 'server error';
+              instance = next.model();
+              longer = next.longer;
               base = {
                 ...base,
                 settings: {
                   ...base.settings,
-                  cloudModel: alternate.cloudModel,
-                  thinkingLevel: alternate.thinkingLevel,
+                  cloudModel: next.cloudModel,
+                  thinkingLevel: next.thinkingLevel,
                 },
-                note: `${reason} from ${base.settings.cloudModel ?? 'the deep model'}; retried once with ${alternate.cloudModel}.`,
+                note: `${reason} from ${failedModel ?? 'the deep model'}; tried the next deep model, ${next.cloudModel}.`,
               };
               continue;
             }
+            if (usableDeep().length === 0) throw new DailyLimitError(ctx.step, nextReset());
             if (limited) throw new CloudBusyError(ctx.step, limited);
             if (slow) throw new CloudSlowError(ctx.timeoutMs ?? 0);
             throw error;
@@ -899,23 +960,32 @@ export function createGateway(deps: GatewayDeps): Gateway {
         retryLimit !== null
           ? { maxOutputTokens: retryLimit, model: instanceFor(retryLimit, name) }
           : undefined;
-      const fallbackModel =
-        spec.cloudModel === 'deep' ? config.cloudModelDeepFallback?.() : undefined;
-      const alternate: Alternate | undefined =
-        fallbackModel && fallbackModel !== cloudModel
-          ? {
-              cloudModel: fallbackModel,
-              thinkingLevel: thinkingFor(spec, fallbackModel),
-              model: instanceFor(maxOutputTokens, fallbackModel),
-              longer: longerFor(fallbackModel),
-            }
-          : undefined;
+      // Deep steps: the remaining usable deep models, in order, each tried at most once.
+      const alternates: Alternate[] =
+        spec.cloudModel === 'deep' && canReachCloud(mode)
+          ? usableDeep()
+              .filter((name) => name !== cloudModel)
+              .map((name) => ({
+                cloudModel: name,
+                thinkingLevel: thinkingFor(spec, name),
+                model: instanceFor(maxOutputTokens, name),
+                longer: longerFor(name),
+              }))
+          : [];
+      if (
+        spec.cloudModel === 'deep' &&
+        canReachCloud(mode) &&
+        usableDeep().length === 0 &&
+        config.cloudEnabled()
+      ) {
+        refuse(ctx, new DailyLimitError(req.step, nextReset()));
+      }
       return execute(
         ctx,
         req.prompt,
         instanceFor(maxOutputTokens, cloudModel),
         longerFor(cloudModel),
-        alternate,
+        alternates,
       );
     },
 
@@ -986,9 +1056,9 @@ export function createGateway(deps: GatewayDeps): Gateway {
     startChat(req) {
       const spec = STEP_SPECS.chat;
       const mode = spec.mode;
-      let cloudModel = config.cloudModelDeep();
-      const fallbackModel = config.cloudModelDeepFallback?.();
-      let switchedModel = false;
+      // The usable deep models, in order; the chat moves along them on 429 (each at most once per turn).
+      const chainAtStart = usableDeep();
+      let cloudModel = chainAtStart[0] ?? deepChain()[0] ?? '';
       const maxOutputTokens = spec.maxOutputTokens;
       const ctx: CallContext = {
         base: {
@@ -1035,6 +1105,21 @@ export function createGateway(deps: GatewayDeps): Gateway {
       return {
         async send(prompt, onDelta) {
           if (!config.cloudEnabled()) refuse(ctx, new CloudDisabledError('chat'));
+          if (usableDeep().length === 0) refuse(ctx, new DailyLimitError('chat', nextReset()));
+          // A model skipped for the day since the chat started (for example by the deep review): move on.
+          if (skips.skippedUntil(cloudModel, clock()) !== null) {
+            cloudModel = usableDeep()[0] ?? cloudModel;
+            base = {
+              ...base,
+              settings: {
+                ...base.settings,
+                cloudModel,
+                thinkingLevel: thinkingFor(spec, cloudModel),
+              },
+            };
+            session = null;
+          }
+          const tried = new Set([cloudModel]);
           // Everything the cloud receives on this turn: system instruction, history and the new message.
           const payload = [
             `[system]\n${req.systemInstruction}`,
@@ -1120,10 +1205,13 @@ export function createGateway(deps: GatewayDeps): Gateway {
               });
               // 429: try the other deep model once in a fresh session with the same history, then stop.
               if (limited) {
-                if (!streamed && !switchedModel && fallbackModel && fallbackModel !== cloudModel) {
-                  switchedModel = true;
+                if (isPerDay(limited) && cloudModel)
+                  skips.skip(cloudModel, dailyResetAt(limited, clock()));
+                const next = usableDeep().find((m) => m !== cloudModel && !tried.has(m));
+                if (!streamed && next) {
+                  tried.add(next);
                   const from = cloudModel;
-                  cloudModel = fallbackModel;
+                  cloudModel = next;
                   base = {
                     ...base,
                     settings: {
@@ -1131,11 +1219,12 @@ export function createGateway(deps: GatewayDeps): Gateway {
                       cloudModel,
                       thinkingLevel: thinkingFor(spec, cloudModel),
                     },
-                    note: `429 from ${from}; retried once with ${cloudModel}.`,
+                    note: `429 from ${from}; tried the next deep model, ${cloudModel}.`,
                   };
                   session = newSession(limit);
                   continue;
                 }
+                if (usableDeep().length === 0) throw new DailyLimitError('chat', nextReset());
                 throw new CloudBusyError('chat', limited);
               }
               const delay = BACKOFF_MS[transient];

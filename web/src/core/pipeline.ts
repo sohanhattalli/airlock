@@ -8,7 +8,7 @@
 import { chunk } from './chunker';
 import { buildDeepReviewPrompt, deepReview } from './deepReview';
 import { DEFAULT_MASK_PROMPT_VERSION, type MaskPromptVersion } from './entities';
-import type { Gateway } from './gateway';
+import { DailyLimitError, type Gateway } from './gateway';
 import { mask } from './mask';
 import {
   DEFAULT_QUICK_READ_VERSION,
@@ -18,6 +18,7 @@ import {
 } from './quickRead';
 import type { NameCandidate } from './nameCandidates';
 import { runShield } from './shield';
+import type { DeepReviewRaw } from '@shared/schemas/review';
 import type { DeepReview, EntityMap, QuickRead } from './types';
 
 export interface DocState {
@@ -69,6 +70,8 @@ export type PipelineState =
   /** Deep review and quick read both in progress; review is set if the deep review finished first. */
   | { status: 'reviewing'; doc: DocState; quick: QuickState; review: DeepReview | null }
   | { status: 'deepReviewing'; doc: DocState; quickRead: QuickRead }
+  /** The cloud review is not available today (DailyLimitError); the person may run the lite review. */
+  | { status: 'deepBlocked'; doc: DocState; quick: QuickState; error: unknown }
   | { status: 'done'; doc: DocState; quickRead: QuickRead; review: DeepReview }
   | { status: 'error'; error: unknown; during: PipelineState['status'] };
 
@@ -158,6 +161,7 @@ export function quickUpdate(state: PipelineState, quick: QuickState): PipelineSt
   switch (state.status) {
     case 'awaitingShieldReview':
     case 'awaitingDeepConfirm':
+    case 'deepBlocked':
       return { ...state, quick };
     case 'quickReading':
       return quick.result
@@ -221,6 +225,29 @@ export function deepFinished(state: PipelineState, review: DeepReview, ms: numbe
   throw new PipelineStateError('finish the deep review', state.status);
 }
 
+/** deepReviewing or reviewing → deepBlocked: no cloud review today; the quick read keeps going. */
+export function deepBlocked(state: PipelineState, error: unknown): PipelineState {
+  if (state.status === 'deepReviewing') {
+    return {
+      status: 'deepBlocked',
+      doc: state.doc,
+      quick: doneQuick(state.quickRead, state.doc.sections.length),
+      error,
+    };
+  }
+  if (state.status === 'reviewing')
+    return { status: 'deepBlocked', doc: state.doc, quick: state.quick, error };
+  throw new PipelineStateError('pause the deep review', state.status);
+}
+
+/** deepBlocked → deepReviewing or reviewing, for the lite review the person asked for. */
+export function resumeWithLite(state: PipelineState): PipelineState {
+  const s = expect(state, 'deepBlocked', 'run the lite review');
+  return s.quick.result
+    ? { status: 'deepReviewing', doc: s.doc, quickRead: s.quick.result }
+    : { status: 'reviewing', doc: s.doc, quick: s.quick, review: null };
+}
+
 /** done → done with the given timings merged in. */
 export function withTimings(state: PipelineState, timings: DocState['timings']): PipelineState {
   const s = expect(state, 'done', 'record timings');
@@ -234,6 +261,10 @@ export function fail(state: PipelineState, error: unknown): PipelineState {
 
 // ---------- controller ----------
 
+/** The lite review banner reason when the person chose it after the daily limit. */
+export const LITE_BY_CHOICE =
+  "Today's free cloud review limit has been reached, so this review ran on this device at your request.";
+
 export interface PipelineDeps {
   gateway: Gateway;
   config: {
@@ -244,6 +275,8 @@ export interface PipelineDeps {
   };
   online(): boolean;
   maskPromptVersion?: MaskPromptVersion;
+  /** Development only: a recorded deep review to replay instead of calling the cloud. */
+  replay?: () => Promise<{ raw: DeepReviewRaw; label: string } | null>;
   /** Default true. False runs every step one after another, as before (for comparison). */
   overlap?: boolean;
   now?: () => number;
@@ -264,6 +297,8 @@ export interface Pipeline {
   requestDeepReview(): void;
   /** Sends the deep review after the person confirmed. Resolves when the deep review is back. */
   confirmDeepReview(): Promise<void>;
+  /** After deepBlocked: runs the on-device lite review instead, with the daily-limit reason. */
+  runLiteInstead(): Promise<void>;
   /** Resolves when the pipeline reaches done or error. */
   settled(): Promise<PipelineState>;
   /** Back to idle. */
@@ -382,6 +417,28 @@ export function createPipeline(deps: PipelineDeps): Pipeline {
   const quickComplete = () =>
     'quickRead' in state || ('quick' in state && state.quick.result !== null);
 
+  /** Runs the deep review (or, with liteOnly, the lite review) and applies the result. */
+  const runReview = async (doc: DocState, quickDone: QuickRead | null, liteOnly?: string) => {
+    const t0 = now();
+    try {
+      const review = await deepReview(doc.docId, doc.maskedText, doc.map, deps.gateway, {
+        promptVersion: deps.config.promptVersion(),
+        chunkChars: deps.config.chunkChars(),
+        quickRead: quickDone ?? quickResult(),
+        online: deps.online(),
+        ...(liteOnly ? { liteOnly } : {}),
+        ...(deps.replay ? { replay: deps.replay } : {}),
+      });
+      if (state.status === 'error') return;
+      set(deepFinished(state, review, Math.round(now() - t0)));
+    } catch (error) {
+      if (state.status === 'error') return;
+      // No cloud review today: pause, so the person can choose the on-device lite review.
+      if (error instanceof DailyLimitError) set(deepBlocked(state, error));
+      else set(fail(state, error));
+    }
+  };
+
   return {
     getState: () => state,
     subscribe(listener) {
@@ -482,21 +539,13 @@ export function createPipeline(deps: PipelineDeps): Pipeline {
     confirmDeepReview() {
       const s = expect(state, 'awaitingDeepConfirm', 'confirm the deep review');
       set(startReview(state));
-      return (async () => {
-        const t0 = now();
-        try {
-          const review = await deepReview(s.doc.docId, s.doc.maskedText, s.doc.map, deps.gateway, {
-            promptVersion: deps.config.promptVersion(),
-            chunkChars: deps.config.chunkChars(),
-            quickRead: s.quick.result ?? quickResult(),
-            online: deps.online(),
-          });
-          if (state.status === 'error') return;
-          set(deepFinished(state, review, Math.round(now() - t0)));
-        } catch (error) {
-          if (state.status !== 'error') set(fail(state, error));
-        }
-      })();
+      return runReview(s.doc, s.quick.result);
+    },
+
+    runLiteInstead() {
+      const s = expect(state, 'deepBlocked', 'run the lite review');
+      set(resumeWithLite(state));
+      return runReview(s.doc, s.quick.result, LITE_BY_CHOICE);
     },
 
     settled() {

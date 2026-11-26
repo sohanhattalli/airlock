@@ -150,6 +150,8 @@ export interface DeepReview {
   route: Route;
   /** Why a lite review ran instead of the cloud review, for the lite review banner. */
   liteReason?: string;
+  /** Development only: set when this is a recorded review replayed without any cloud call. */
+  replay?: string;
 }
 
 /** What the user is shown about what left the device. */

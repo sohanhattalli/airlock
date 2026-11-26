@@ -3,9 +3,11 @@
 /** In-code defaults; the app runs on these whenever Remote Config cannot be fetched. */
 export const CONFIG_DEFAULTS = {
   cloud_model_fast: 'gemini-3.5-flash-lite',
-  cloud_model_deep: 'gemini-3.8-flash',
-  /** Used once if the deep model returns 429 (rate limit or quota). */
-  cloud_model_deep_fallback: 'gemini-4-hydrogen',
+  /**
+   * Deep review and chat models, in order, comma-separated. The free-tier ("billing not required")
+   * general-use models that support structured output, per the Firebase AI Logic models page.
+   */
+  deep_models: 'gemini-3.8-flash,gemini-4-hydrogen,gemini-3.5-flash-lite',
   chunk_chars: 2500,
   max_doc_chars: 60000,
   prompt_version: 'v1',
@@ -31,6 +33,18 @@ export function coerceBoolean(raw: string, fallback: boolean): boolean {
   if (['true', '1', 'yes', 'on'].includes(v)) return true;
   if (['false', '0', 'no', 'off'].includes(v)) return false;
   return fallback;
+}
+
+/** Splits a comma-separated model list, trimming spaces and dropping empty and repeated names. */
+export function parseModelList(raw: string): string[] {
+  return [
+    ...new Set(
+      raw
+        .split(',')
+        .map((m) => m.trim())
+        .filter((m) => m !== ''),
+    ),
+  ];
 }
 
 /** Returns the raw value, or the fallback when it is empty. */

@@ -9,6 +9,7 @@ import * as config from './config';
 import { createGateway } from '../core/gateway';
 import { createLedger } from '../core/ledger';
 import { idbLedgerStore } from '../core/ledgerStore';
+import { storageSkips } from '../core/modelSkips';
 
 const ledger = createLedger(idbLedgerStore());
 
@@ -16,11 +17,12 @@ const ledger = createLedger(idbLedgerStore());
 const gateway = createGateway({
   ai,
   ledger,
+  // Deep models that hit their per-day quota are remembered in this browser until the reset.
+  skips: storageSkips(typeof localStorage === 'undefined' ? null : localStorage),
   config: {
     cloudEnabled: config.isCloudEnabled,
     cloudModelFast: config.getCloudModelFast,
-    cloudModelDeep: config.getCloudModelDeep,
-    cloudModelDeepFallback: config.getCloudModelDeepFallback,
+    deepModels: config.getDeepModels,
     deepTimeoutMs: () => config.getDeepTimeoutS() * 1000,
     ondeviceMaxInputTokens: config.getOndeviceMaxInputTokens,
   },

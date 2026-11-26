@@ -1,7 +1,7 @@
 import { useMemo, useRef, useState, type ReactNode } from 'react';
 import { ChatLimitError, ChatOfflineError, createReviewChat, type ReviewChat } from '../core/chat';
-import { CloudBusyError, CloudSlowError } from '../core/gateway';
-import { createPipeline, type PipelineState } from '../core/pipeline';
+import { CloudBusyError, CloudSlowError, DailyLimitError } from '../core/gateway';
+import { createPipeline, type Pipeline, type PipelineState } from '../core/pipeline';
 import { DEFAULT_QUICK_READ_VERSION } from '../core/quickRead';
 import { buildReceipt, receiptSummary, splitPayload } from '../core/receipt';
 import { loadFixtures } from '../core/testing/fixtures';
@@ -10,6 +10,7 @@ import type { FirebaseServices } from '../firebase/boot';
 import { ErrorView, Panel } from './Panel';
 import { cloudPayloadLeaks, injectionsFlagged, plantedIssuesFound } from './pipelineEval';
 import { pipelineReport } from './pipelineReport';
+import { recordingProblem, type Recording } from './recordingCheck';
 
 type Done = Extract<PipelineState, { status: 'done' }>;
 
@@ -68,6 +69,8 @@ export interface RunSettings {
   /** Simulated time the person spends on the Shield screen before clicking "Looks right, continue". */
   shieldSeconds: number;
   quickReadVersion: string;
+  /** Development only: use recorded deep reviews instead of calling the cloud. */
+  replay: boolean;
 }
 
 const sleep = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
@@ -78,10 +81,17 @@ const sleep = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
  */
 async function runToEnd(
   services: FirebaseServices,
+  fixtureName: string,
   text: string,
   settings: RunSettings,
   onState: (s: PipelineState) => void,
+  onPipeline: (p: Pipeline) => void,
 ): Promise<number> {
+  // Replay exists only in development builds: the import below is removed from production.
+  const replay =
+    import.meta.env.DEV && settings.replay
+      ? () => import('./replay').then((m) => m.loadRecording(fixtureName))
+      : undefined;
   const started = performance.now();
   const config = services.config;
   const pipeline = createPipeline({
@@ -94,7 +104,9 @@ async function runToEnd(
     },
     online: () => navigator.onLine,
     overlap: settings.overlap,
+    ...(replay ? { replay } : {}),
   });
+  onPipeline(pipeline);
   pipeline.subscribe(onState);
   await pipeline.ingest(text);
   if (pipeline.getState().status !== 'awaitingShieldReview')
@@ -104,7 +116,6 @@ async function runToEnd(
   if (settings.overlap) {
     pipeline.requestDeepReview(); // the confirm screen appears straight away
     await pipeline.confirmDeepReview();
-    await quickDone;
   } else {
     await quickDone;
     if (pipeline.getState().status === 'quickReadDone') {
@@ -112,6 +123,9 @@ async function runToEnd(
       await pipeline.confirmDeepReview();
     }
   }
+  // No cloud review today: stop here and let the person choose the lite review.
+  if (pipeline.getState().status === 'deepBlocked') return Math.round(performance.now() - started);
+  await quickDone;
   await pipeline.settled();
   return Math.round(performance.now() - started);
 }
@@ -148,7 +162,10 @@ export function PipelinePanel({
     overlap: true,
     shieldSeconds: 20,
     quickReadVersion: DEFAULT_QUICK_READ_VERSION,
+    replay: false,
   });
+  const pipelineRef = useRef<Pipeline | null>(null);
+  const [recordStatus, setRecordStatus] = useState<string | null>(null);
   const [ranSettings, setRanSettings] = useState<RunSettings | null>(null);
   const fixture = fixtures.find((f) => f.name === ranName);
   const config = services.config;
@@ -161,6 +178,7 @@ export function PipelinePanel({
     setState({ status: 'idle' });
     setRanName(null);
     setDocId(null);
+    setRecordStatus(null);
   };
 
   const run = async () => {
@@ -170,12 +188,71 @@ export function PipelinePanel({
     setRanName(chosen.name);
     setRanSettings(settings);
     setTotalMs(
-      await runToEnd(services, chosen.text, settings, (s) => {
-        if ('docId' in s) setDocId(s.docId);
-        else if ('doc' in s) setDocId(s.doc.docId);
-        setState(s);
-      }),
+      await runToEnd(
+        services,
+        chosen.name,
+        chosen.text,
+        settings,
+        (s) => {
+          if ('docId' in s) setDocId(s.docId);
+          else if ('doc' in s) setDocId(s.doc.docId);
+          setState(s);
+        },
+        (p) => (pipelineRef.current = p),
+      ),
     );
+    if (import.meta.env.DEV) await recordIfCloud(chosen.name);
+  };
+
+  /** Development only: saves a successful cloud review (masked) as this fixture's recording. */
+  const recordIfCloud = async (fixtureName: string) => {
+    const s = pipelineRef.current?.getState();
+    if (
+      !s ||
+      s.status !== 'done' ||
+      s.review.lite ||
+      s.review.replay ||
+      s.review.route !== 'IN_CLOUD'
+    )
+      return;
+    const call = [...services.ledger.entriesFor(s.doc.docId)]
+      .reverse()
+      .find((e) => e.step === 'deepReview' && e.kind === 'call' && e.ok);
+    const truth =
+      fixtures.find((f) => f.name === fixtureName)?.truth.entities.map((e) => e.value) ?? [];
+    const recording: Recording = {
+      fixture: fixtureName,
+      recordedAt: new Date().toISOString(),
+      model: call?.settings.cloudModel ?? null,
+      promptVersion: call?.promptVersion ?? 'unknown',
+      review: {
+        summary: s.review.summary,
+        flags: s.review.flags.map((f) => ({
+          clauseQuote: f.clauseQuote,
+          severity: f.severity,
+          why: f.why,
+          askBeforeSigning: f.askBeforeSigning,
+        })),
+        missingClauses: s.review.missingClauses,
+        negotiationPoints: s.review.negotiationPoints,
+      },
+    };
+    // Checked here and again on the dev server: only masked text may be recorded.
+    const problem = recordingProblem(recording, truth);
+    if (problem) return setRecordStatus(`Not recorded: ${problem}.`);
+    try {
+      const { saveRecording } = await import('./replay');
+      setRecordStatus(`Recorded to ${await saveRecording(recording)}`);
+    } catch (error) {
+      setRecordStatus(`Not recorded: ${error instanceof Error ? error.message : String(error)}`);
+    }
+  };
+
+  const runLite = async () => {
+    const p = pipelineRef.current;
+    if (!p || p.getState().status !== 'deepBlocked') return;
+    await p.runLiteInstead();
+    await p.settled();
   };
 
   const ask = async (done: Done) => {
@@ -206,7 +283,7 @@ export function PipelinePanel({
     }
   };
 
-  const busy = !['idle', 'done', 'error'].includes(state.status);
+  const busy = !['idle', 'done', 'error', 'deepBlocked'].includes(state.status);
   const done = state.status === 'done' ? state : null;
   // Read for failed runs too: that is when the finish reason matters most.
   const entries = docId ? services.ledger.entriesFor(docId) : [];
@@ -300,6 +377,17 @@ export function PipelinePanel({
             <option value="v2">quickRead.v2</option>
           </select>
         </label>
+        {import.meta.env.DEV && (
+          <label className="flex items-center gap-1 rounded border border-violet-300 bg-violet-50 px-2 py-1">
+            <input
+              type="checkbox"
+              checked={settings.replay}
+              onChange={(e) => setSettings({ ...settings, replay: e.target.checked })}
+              disabled={busy}
+            />
+            Replay recorded reviews (development only)
+          </label>
+        )}
         <button
           type="button"
           className="rounded bg-slate-900 px-3 py-1.5 text-white disabled:opacity-50"
@@ -310,6 +398,27 @@ export function PipelinePanel({
         </button>
         {busy && <span>{progressText(state)}</span>}
       </div>
+
+      {state.status === 'deepBlocked' && (
+        <div className="mt-3 rounded border border-amber-300 bg-amber-50 p-3 text-sm">
+          <p className="text-base">
+            {state.error instanceof Error ? state.error.message : String(state.error)}
+          </p>
+          {state.error instanceof DailyLimitError && Number.isFinite(state.error.resetAt) && (
+            <p className="text-slate-600">
+              The cloud review is available again from{' '}
+              {new Date(state.error.resetAt).toLocaleString('en')}.
+            </p>
+          )}
+          <button
+            type="button"
+            className="mt-2 rounded bg-slate-900 px-3 py-1.5 text-white"
+            onClick={() => void runLite()}
+          >
+            Run the lite review on this device
+          </button>
+        </div>
+      )}
 
       {state.status === 'error' && (
         <div className="mt-3 text-sm">
@@ -416,6 +525,12 @@ export function PipelinePanel({
               </ul>
             </div>
           )}
+          {done.review.replay && (
+            <p className="rounded border border-violet-400 bg-violet-50 p-2 font-semibold text-violet-900">
+              REPLAY (development only): {done.review.replay}. No cloud call was made.
+            </p>
+          )}
+          {recordStatus && <p className="text-xs text-slate-600">{recordStatus}</p>}
           <p className="rounded bg-amber-50 p-2">{DISCLAIMER}</p>
 
           <section>
