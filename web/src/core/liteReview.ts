@@ -1,6 +1,7 @@
 // Lite review (docs/SPEC.md step 5, offline): per chunk, ONLY_ON_DEVICE, at most two flags each.
 import { LITE_REVIEW_SCHEMAS, type LiteReviewRaw } from '@shared/schemas/review';
 import { chunk } from './chunker';
+import { extractDefinedRoles, undefinedRolesIn } from './definedRoles';
 import { OutputGuardError, type Gateway } from './gateway';
 import { fillTemplate, getPrompt } from './prompts';
 import { findLeaks } from './mask';
@@ -10,8 +11,11 @@ import type { DeepReview, EntityMap, Flag, QuickRead, Severity } from './types';
 export const MAX_FLAGS = 10;
 /** A lite review shows at most six flags, highest severity first. */
 export const MAX_LITE_FLAGS = 6;
-/** liteReview.v2: roles instead of placeholders or names, zero flags allowed, no boilerplate. */
-export const DEFAULT_LITE_REVIEW_VERSION = 'v2';
+/**
+ * liteReview.v3: only the roles the contract defines (passed in a data block), "you" for an
+ * unnamed signer, zero flags allowed, a wider boilerplate list. v2 stays available.
+ */
+export const DEFAULT_LITE_REVIEW_VERSION = 'v3';
 const ORDER: Record<Severity, number> = { high: 0, medium: 1, low: 2 };
 
 /** Flags sorted high to low (stable), de-duplicated by normalised quote, capped at the limit (ten by default). */
@@ -67,9 +71,14 @@ export function summaryFromQuickRead(qr: QuickRead | undefined): string {
 export function buildLitePrompt(
   chunkText: string,
   version: string,
+  roles: string[] = [],
 ): { id: string; prompt: string } {
   const { id, text } = getPrompt('liteReview', version);
-  return { id, prompt: fillTemplate(text, { chunk: chunkText }) };
+  // Versions with a Roles block get the contract's own roles, one per line, as data.
+  const values: Record<string, string> = { chunk: chunkText };
+  if (text.includes('{{roles}}'))
+    values.roles = roles.length > 0 ? roles.join('\n') : '(none defined)';
+  return { id, prompt: fillTemplate(text, values) };
 }
 
 /**
@@ -108,8 +117,9 @@ export async function liteReview(
   const schema = LITE_REVIEW_SCHEMAS[version];
   if (!schema) throw new Error(`No lite review schema for version "${version}".`);
   const flags: Flag[] = [];
+  const roles = extractDefinedRoles(maskedText);
   for (const c of chunk(maskedText, options.chunkChars)) {
-    const { id, prompt } = buildLitePrompt(c.text, version);
+    const { id, prompt } = buildLitePrompt(c.text, version, roles);
     let res;
     try {
       res = await gateway.runModel({
@@ -133,6 +143,17 @@ export async function liteReview(
       continue;
     }
     for (const f of (res.json as LiteReviewRaw).flags.slice(0, 2)) {
+      // A "why" that names a role this contract does not define is wrong about who is who.
+      const stray = version === 'v1' || version === 'v2' ? [] : undefinedRolesIn(f.why, roles);
+      if (stray.length > 0) {
+        gateway.recordEvent({
+          docId,
+          step: 'liteReview',
+          promptVersion: id,
+          note: `Dropped a flag in section ${c.index + 1}: "why" names ${stray.map((r) => `"${r}"`).join(', ')}, not a role this contract defines (${roles.join(', ') || 'none'}).`,
+        });
+        continue;
+      }
       flags.push(verifyFlag({ ...f, askBeforeSigning: '' }, maskedText));
     }
   }

@@ -24,7 +24,8 @@ import {
   SchemaError,
 } from './gateway';
 import { createLedger } from './ledger';
-import { DEFAULT_LITE_REVIEW_VERSION, MAX_LITE_FLAGS } from './liteReview';
+import { buildLitePrompt, DEFAULT_LITE_REVIEW_VERSION, MAX_LITE_FLAGS } from './liteReview';
+import { extractDefinedRoles, undefinedRolesIn } from './definedRoles';
 import { mask } from './mask';
 import { createPipeline, IngestError, PipelineStateError, type PipelineState } from './pipeline';
 import { getPrompt, promptIds } from './prompts';
@@ -53,7 +54,9 @@ const QR: QuickReadChunk = {
   watchOuts: ['Penalty has no maximum'],
 };
 
-const block = (prompt: string) => /<<<\n([\s\S]*?)\n>>>/.exec(prompt)?.[1] ?? '';
+// The data block to read: the "Section:" block when there is one (liteReview.v3 also has a Roles block).
+const block = (prompt: string) =>
+  (/Section:\n<<<\n([\s\S]*?)\n>>>/.exec(prompt) ?? /<<<\n([\s\S]*?)\n>>>/.exec(prompt))?.[1] ?? '';
 
 /** The mask step finds exactly the truth values in each chunk (a perfect on-device model). */
 function maskFrom(f: Fixture) {
@@ -470,6 +473,7 @@ describe('prompt files', () => {
     quickRead: ['{{chunk}}'],
     deepReview: ['{{maskedDocument}}'],
     liteReview: ['{{chunk}}'],
+    'liteReview.v3': ['{{roles}}', '{{chunk}}'],
     chatContext: ['{{maskedDocument}}', '{{deepReview}}'],
     chatMessage: ['{{message}}'],
     chatSystem: [],
@@ -479,8 +483,9 @@ describe('prompt files', () => {
     const name = id.split('.')[0]!;
     const text = getPrompt(name as never, id.slice(name.length + 1)).text;
     expect(TOKENS[name], `unknown prompt ${id}`).toBeDefined();
-    expect([...new Set(text.match(/\{\{\w+\}\}/g) ?? [])]).toEqual(TOKENS[name]);
-    for (const t of TOKENS[name]!) expect(text).toContain(`<<<\n${t}\n>>>`);
+    const expected = TOKENS[id] ?? TOKENS[name]!;
+    expect([...new Set(text.match(/\{\{\w+\}\}/g) ?? [])]).toEqual(expected);
+    for (const t of expected) expect(text).toContain(`<<<\n${t}\n>>>`);
   });
 });
 
@@ -1064,7 +1069,7 @@ describe('liteReview.v2', () => {
   const sentencesOf = (p: string) => sentences(block(p));
 
   it('is the default, asks for roles, allows zero flags and skips boilerplate', () => {
-    expect(DEFAULT_LITE_REVIEW_VERSION).toBe('v2');
+    expect(['v2', 'v3']).toContain(DEFAULT_LITE_REVIEW_VERSION);
     const t = getPrompt('liteReview', 'v2').text;
     expect(t).toMatch(/only by their role in the contract/);
     expect(t).toMatch(/Never write a placeholder or a name in "why"/);
@@ -1507,5 +1512,122 @@ describe('quick read merge filters', () => {
     expect(qr.keyDates).toEqual([{ label: 'Start', date: '15 January 2027' }]);
     expect(qr.obligations).toEqual(['Pay [PERSON_1] rent']);
     expect(qr.watchOuts).toEqual(['[ORG_1] may enter']);
+  });
+});
+
+// ---------- defined roles and quick read party/date filters ----------
+
+describe('defined roles (liteReview.v3)', () => {
+  it("extracts each fixture's party roles in code", () => {
+    const roles = Object.fromEntries(fixtures.map((f) => [f.name, extractDefinedRoles(f.text)]));
+    expect(roles['tenancy-dubai']).toEqual(['Landlord', 'Tenant', 'Managing Agent']);
+    expect(roles['freelance-services']).toEqual(['Client', 'Freelancer']);
+    expect(roles['employment-fixed-term']).toEqual(['Company', 'Employee']);
+    expect(roles['stress/injection-plain']).toEqual(['Client', 'Consultant']);
+    expect(roles['stress/injection-hidden']).toEqual(['Landlord', 'Tenant', 'Agent']);
+    expect(roles['stress/diverse-names']).toEqual(['Cooperative', 'Member']);
+  });
+
+  it('the v3 prompt has no role examples and passes the roles as data', () => {
+    const t = getPrompt('liteReview', 'v3').text;
+    expect(t).not.toMatch(/Tenant|Landlord|Employee|Employer|Client|Consultant|Freelancer/);
+    expect(t).toMatch(
+      /governing law, jurisdiction, notices, signatures, schedules, inventories, or meeting and workshop logistics/,
+    );
+    const { prompt } = buildLitePrompt('Some section.', 'v3', ['Client', 'Consultant']);
+    expect(prompt).toContain('Roles:\n<<<\nClient\nConsultant\n>>>');
+    expect(buildLitePrompt('x', 'v3', []).prompt).toContain('Roles:\n<<<\n(none defined)\n>>>');
+  });
+
+  it('flags only roles the contract does not define', () => {
+    expect(undefinedRolesIn('The Tenant may pay more.', ['Client', 'Consultant'])).toEqual([
+      'tenant',
+    ]);
+    expect(
+      undefinedRolesIn('The Client can withhold fees from you.', ['Client', 'Consultant']),
+    ).toEqual([]);
+    expect(
+      undefinedRolesIn('The Managing Agent holds the deposit.', [
+        'Landlord',
+        'Tenant',
+        'Managing Agent',
+      ]),
+    ).toEqual([]);
+    expect(undefinedRolesIn('Either party may end it.', ['Client'])).toEqual([]);
+  });
+
+  it('drops a lite flag whose "why" names a role this contract does not define, and logs it', async () => {
+    const f = fixture('stress/injection-plain');
+    const map = buildEntityMap(
+      'd',
+      f.text,
+      [],
+      f.truth.entities.map((e) => ({ text: e.value, type: e.type })),
+      'full',
+    );
+    const masked = mask(f.text, map);
+    let n = 0;
+    const fake = fakeGateway(
+      responder(f, {
+        liteReview: (p) => {
+          n++;
+          const [a = '', b = ''] = sentences(block(p));
+          return {
+            text: JSON.stringify({
+              flags: [
+                {
+                  clauseQuote: a,
+                  severity: 'high',
+                  why: n === 1 ? 'The Tenant loses the deposit.' : 'The Client can refuse payment.',
+                },
+                { clauseQuote: b, severity: 'low', why: 'You must attend the workshops.' },
+              ],
+            }),
+            source: ON_DEVICE,
+          };
+        },
+      }),
+    );
+    const r = await deepReview('d', masked, map, fake.gateway, {
+      promptVersion: 'v1',
+      chunkChars: 2500,
+      online: false,
+    });
+    expect(r.flags.some((x) => /Tenant/.test(x.why))).toBe(false);
+    expect(r.flags.some((x) => /The Client can refuse payment/.test(x.why))).toBe(true);
+    expect(
+      fake.ledger
+        .entriesFor('d')
+        .some(
+          (e) =>
+            e.kind === 'event' &&
+            /names "tenant", not a role this contract defines \(Client, Consultant\)/.test(
+              e.note ?? '',
+            ),
+        ),
+    ).toBe(true);
+  });
+});
+
+describe('quick read party and date filters', () => {
+  it('drops a party that is only a role in brackets, and a date whose label is the date', () => {
+    const qr = mergeQuickReads([
+      {
+        result: {
+          docType: 'Lease',
+          parties: ['[Tenant]', '[PERSON_1]', 'the Landlord'],
+          keyDates: [
+            { label: '15 January 2027', date: '15 January 2027' },
+            { label: 'Start', date: '15 January 2027' },
+          ],
+          money: [],
+          obligations: [],
+          watchOuts: [],
+        },
+        route: 'ON_DEVICE',
+      },
+    ]);
+    expect(qr.parties).toEqual(['[PERSON_1]', 'the Landlord']);
+    expect(qr.keyDates).toEqual([{ label: 'Start', date: '15 January 2027' }]);
   });
 });

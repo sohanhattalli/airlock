@@ -38,8 +38,9 @@ const PLACEHOLDERS = /\[[A-Z]+_\d+\]/g;
  * Merges per-chunk results in document order. docType is the most frequent value other than
  * "unknown" (earliest wins a tie); dates and money are de-duplicated by normalised value; parties,
  * obligations and watch-outs by lower-cased text, capped at 5 obligations and 3 watch-outs.
- * Filters: a money amount or a date must contain a digit, and when the entity map's placeholders
- * are given, any item mentioning a placeholder that is not in the map is dropped.
+ * Filters: a money amount or a date must contain a digit; a date whose label just repeats the
+ * date is dropped; a party that is only a role in brackets ("[Tenant]") is dropped; and when the
+ * entity map's placeholders are given, any item naming a placeholder not in the map is dropped.
  */
 export function mergeQuickReads(
   parts: { result: QuickReadChunk; route: Route | null }[],
@@ -62,11 +63,17 @@ export function mergeQuickReads(
   return {
     docType: best?.display ?? 'unknown',
     parties: dedupe(
-      all.flatMap((r) => r.parties.map((p) => p.trim())).filter((p) => ok(p)),
+      all
+        .flatMap((r) => r.parties.map((p) => p.trim()))
+        .filter((p) => ok(p) && !(/^\[[^\]]+\]$/.test(p) && !/^\[[A-Z]+_\d+\]$/.test(p))),
       normKey,
     ),
     keyDates: dedupe(
-      all.flatMap((r) => r.keyDates).filter((d) => hasDigit(d.date) && ok(d.label, d.date)),
+      all
+        .flatMap((r) => r.keyDates)
+        .filter(
+          (d) => hasDigit(d.date) && normKey(d.label) !== normKey(d.date) && ok(d.label, d.date),
+        ),
       (d) => normKey(d.date),
     ),
     money: dedupe(

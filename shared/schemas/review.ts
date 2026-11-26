@@ -119,6 +119,9 @@ export const LITE_REVIEW_SCHEMAS: Record<string, NamedSchema> = {
 /** v2: the same shape; at most two flags per section, and zero is fine. */
 LITE_REVIEW_SCHEMAS.v2 = { name: 'liteReview.v2', def: LITE_REVIEW_SCHEMAS.v1!.def };
 
+/** v3: the same shape; roles come from the contract (see definedRoles.ts). */
+LITE_REVIEW_SCHEMAS.v3 = { name: 'liteReview.v3', def: LITE_REVIEW_SCHEMAS.v1!.def };
+
 export interface LiteReviewRaw {
   flags: { clauseQuote: string; severity: 'high' | 'medium' | 'low'; why: string }[];
 }
