@@ -73,7 +73,11 @@ export async function liteReview(
   maskedText: string,
   entityMap: EntityMap,
   gateway: Gateway,
-  options: { promptVersion: string; chunkChars: number; quickRead?: QuickRead },
+  options: {
+    promptVersion: string;
+    chunkChars: number;
+    quickRead?: QuickRead | Promise<QuickRead>;
+  },
 ): Promise<DeepReview> {
   const schema = LITE_REVIEW_SCHEMAS[options.promptVersion];
   if (!schema)
@@ -94,7 +98,9 @@ export async function liteReview(
     }
   }
   return {
-    summary: summaryFromQuickRead(options.quickRead),
+    // The quick read may still be running; wait for it. If it failed, the pipeline reports that
+    // failure itself, so the summary falls back to the generic note here.
+    summary: summaryFromQuickRead(await Promise.resolve(options.quickRead).catch(() => undefined)),
     flags: orderFlags(flags),
     missingClauses: [],
     negotiationPoints: [],

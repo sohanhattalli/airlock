@@ -117,3 +117,33 @@ export async function quickRead(
   }
   return mergeQuickReads(parts);
 }
+
+export interface SectionResult {
+  result: QuickReadChunk;
+  route: Route | null;
+}
+
+/**
+ * Quick-reads one masked section. With onDeviceOnly it never uses the cloud; that is how it runs
+ * before the person has confirmed the masking.
+ */
+export async function quickReadSection(
+  docId: string,
+  maskedSection: string,
+  entityMap: EntityMap,
+  gateway: Gateway,
+  options: { promptVersion: string; onDeviceOnly?: boolean },
+): Promise<SectionResult> {
+  const schema = quickReadSchema(options.promptVersion);
+  const { id, prompt } = buildQuickReadPrompt(maskedSection, options.promptVersion);
+  const res = await gateway.runModel({
+    docId,
+    step: 'quickRead',
+    prompt,
+    entityMap,
+    promptVersion: id,
+    schema,
+    ...(options.onDeviceOnly ? { onDeviceOnly: true } : {}),
+  });
+  return { result: res.json as QuickReadChunk, route: res.route };
+}

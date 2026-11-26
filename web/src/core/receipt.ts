@@ -1,9 +1,66 @@
 // The receipt (docs/SPEC.md step 8): what left the device, built from the ledger and entity map.
 import type { EntityMap, EntityType, LedgerEntry, Receipt, Route, Step } from './types';
 
+export type PayloadPartKind = 'instructions' | 'contract' | 'review' | 'question';
+
+export interface PayloadPart {
+  kind: PayloadPartKind;
+  text: string;
+}
+
+const BLOCK = /<<<\n([\s\S]*?)\n>>>/g;
+
+function blockKind(before: string): PayloadPartKind {
+  const lines = before.trimEnd().split('\n');
+  const label = (lines[lines.length - 1] ?? '').toLowerCase();
+  if (label.includes('question')) return 'question';
+  if (label.includes('review')) return 'review';
+  return 'contract';
+}
+
 /**
- * withheldByType counts enabled entities; charsSentToCloud sums charsIn of entries whose route was
- * IN_CLOUD; routes counts model calls by step and route.
+ * Splits a prompt payload into Airlock's instructions (everything outside the data blocks) and
+ * the data blocks, each labelled by the line before it: the masked contract, the earlier review,
+ * or the person's question. Joining the parts' text gives back the payload exactly.
+ */
+export function splitPayload(payload: string): PayloadPart[] {
+  const parts: PayloadPart[] = [];
+  let last = 0;
+  for (const m of payload.matchAll(BLOCK)) {
+    const open = m.index + '<<<\n'.length;
+    const body = m[1] ?? '';
+    parts.push({ kind: 'instructions', text: payload.slice(last, open) });
+    parts.push({ kind: blockKind(payload.slice(last, m.index)), text: body });
+    last = open + body.length;
+  }
+  parts.push({ kind: 'instructions', text: payload.slice(last) });
+  return parts.filter((p) => p.text.length > 0);
+}
+
+function sentByKind(cloud: LedgerEntry[]) {
+  let contract = 0;
+  let instructions = 0;
+  let other = 0;
+  for (const e of cloud) {
+    for (const p of splitPayload(e.payload)) {
+      if (p.kind === 'contract') contract += p.text.length;
+      else if (p.kind === 'instructions') instructions += p.text.length;
+      else other += p.text.length;
+    }
+  }
+  return {
+    contractCharsSent: contract,
+    instructionCharsSent: instructions,
+    otherCharsSent: other,
+    charsSentToCloud: cloud.reduce((a, e) => a + e.charsIn, 0),
+  };
+}
+
+/**
+ * withheldByType counts enabled entities. For entries whose route was IN_CLOUD, the characters
+ * sent are split into masked contract text (the headline), instructions and other data; for a
+ * payload recorded in full their sum equals charsSentToCloud. routes counts model calls by step
+ * and route.
  */
 export function buildReceipt(
   docId: string,
@@ -27,9 +84,7 @@ export function buildReceipt(
     shieldLevel: entityMap.shieldLevel,
     withheldByType,
     charsDocument: originalText.length,
-    charsSentToCloud: mine
-      .filter((e) => e.routeUsed === 'IN_CLOUD')
-      .reduce((a, e) => a + e.charsIn, 0),
+    ...sentByKind(mine.filter((e) => e.routeUsed === 'IN_CLOUD')),
     routes: [...groups.values()],
     entries: [...mine],
   };
@@ -39,6 +94,9 @@ export interface ReceiptSummary {
   shieldLevel: Receipt['shieldLevel'];
   withheldByType: Receipt['withheldByType'];
   charsDocument: number;
+  contractCharsSent: number;
+  instructionCharsSent: number;
+  otherCharsSent: number;
   charsSentToCloud: number;
   routes: Receipt['routes'];
   calls: number;
@@ -51,6 +109,9 @@ export function receiptSummary(r: Receipt): ReceiptSummary {
     shieldLevel: r.shieldLevel,
     withheldByType: { ...r.withheldByType },
     charsDocument: r.charsDocument,
+    contractCharsSent: r.contractCharsSent,
+    instructionCharsSent: r.instructionCharsSent,
+    otherCharsSent: r.otherCharsSent,
     charsSentToCloud: r.charsSentToCloud,
     routes: r.routes.map((g) => ({ ...g })),
     calls: r.entries.filter((e) => e.kind === 'call').length,

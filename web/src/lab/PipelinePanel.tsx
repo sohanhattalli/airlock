@@ -1,7 +1,7 @@
 import { useMemo, useRef, useState, type ReactNode } from 'react';
 import { ChatLimitError, ChatOfflineError, createReviewChat, type ReviewChat } from '../core/chat';
 import { createPipeline, type PipelineState } from '../core/pipeline';
-import { buildReceipt, receiptSummary } from '../core/receipt';
+import { buildReceipt, receiptSummary, splitPayload } from '../core/receipt';
 import { loadFixtures } from '../core/testing/fixtures';
 import { unmaskQuickRead, unmaskReview } from '../core/unmask';
 import type { FirebaseServices } from '../firebase/boot';
@@ -34,8 +34,12 @@ function progressText(s: PipelineState): string {
   switch (s.status) {
     case 'masking':
       return `Masking on this device: section ${s.done} of ${s.total} done`;
+    case 'awaitingShieldReview':
+      return `On the Shield screen; quick read running early on this device: ${s.quick.done} of ${s.quick.total}`;
     case 'quickReading':
-      return `Quick read: section ${s.done} of ${s.total} done`;
+      return `Quick read: section ${s.quick.done} of ${s.quick.total} done`;
+    case 'reviewing':
+      return `Deep review ${s.review ? 'done' : 'running'} and quick read ${s.quick.done} of ${s.quick.total}, together`;
     case 'deepReviewing':
       return 'Deep review running';
     default:
@@ -43,10 +47,23 @@ function progressText(s: PipelineState): string {
   }
 }
 
-/** Runs the pipeline to the end, confirming each step, and returns the total time in ms; never throws past the pipeline. */
+export interface RunSettings {
+  overlap: boolean;
+  /** Simulated time the person spends on the Shield screen before clicking "Looks right, continue". */
+  shieldSeconds: number;
+  quickReadVersion: string;
+}
+
+const sleep = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
+
+/**
+ * Runs the pipeline to the end, confirming each step as a person would, and returns the total
+ * time in ms. The pipeline records the wait from confirming the masking to the full review.
+ */
 async function runToEnd(
   services: FirebaseServices,
   text: string,
+  settings: RunSettings,
   onState: (s: PipelineState) => void,
 ): Promise<number> {
   const started = performance.now();
@@ -57,18 +74,38 @@ async function runToEnd(
       chunkChars: config.getChunkChars,
       maxDocChars: config.getMaxDocChars,
       promptVersion: config.getPromptVersion,
+      quickReadVersion: () => settings.quickReadVersion,
     },
     online: () => navigator.onLine,
+    overlap: settings.overlap,
   });
   pipeline.subscribe(onState);
   await pipeline.ingest(text);
-  if (pipeline.getState().status === 'awaitingShieldReview') await pipeline.confirmShield();
-  if (pipeline.getState().status === 'quickReadDone') {
-    pipeline.requestDeepReview();
+  if (pipeline.getState().status !== 'awaitingShieldReview')
+    return Math.round(performance.now() - started);
+  await sleep(settings.shieldSeconds * 1000);
+  const quickDone = pipeline.confirmShield(); // "Looks right, continue"
+  if (settings.overlap) {
+    pipeline.requestDeepReview(); // the confirm screen appears straight away
     await pipeline.confirmDeepReview();
+    await quickDone;
+  } else {
+    await quickDone;
+    if (pipeline.getState().status === 'quickReadDone') {
+      pipeline.requestDeepReview();
+      await pipeline.confirmDeepReview();
+    }
   }
+  await pipeline.settled();
   return Math.round(performance.now() - started);
 }
+
+const PART_STYLE = {
+  instructions: 'bg-amber-50',
+  contract: 'bg-sky-50',
+  review: 'bg-violet-50',
+  question: 'bg-emerald-50',
+} as const;
 
 /** Panel 6: the whole pipeline on one fixture, with acceptance checks. Auto-confirms each step. */
 export function PipelinePanel({
@@ -88,16 +125,33 @@ export function PipelinePanel({
   const [chatError, setChatError] = useState<unknown>(null);
   const [streaming, setStreaming] = useState<string | null>(null);
 
-  const fixture = fixtures.find((f) => f.name === selected);
+  // The fixture the displayed result came from. Scoring always uses this one, never the dropdown.
+  const [ranName, setRanName] = useState<string | null>(null);
+  const [settings, setSettings] = useState<RunSettings>({
+    overlap: true,
+    shieldSeconds: 20,
+    quickReadVersion: 'v1',
+  });
+  const [ranSettings, setRanSettings] = useState<RunSettings | null>(null);
+  const fixture = fixtures.find((f) => f.name === ranName);
   const config = services.config;
 
-  const run = async () => {
-    if (!fixture) return;
+  const clear = () => {
     chatRef.current = null;
     setChatLog([]);
     setChatError(null);
     setTotalMs(null);
-    setTotalMs(await runToEnd(services, fixture.text, setState));
+    setState({ status: 'idle' });
+    setRanName(null);
+  };
+
+  const run = async () => {
+    const chosen = fixtures.find((f) => f.name === selected);
+    if (!chosen) return;
+    clear();
+    setRanName(chosen.name);
+    setRanSettings(settings);
+    setTotalMs(await runToEnd(services, chosen.text, settings, setState));
   };
 
   const ask = async (done: Done) => {
@@ -158,12 +212,52 @@ export function PipelinePanel({
           <select
             className="rounded border px-2 py-1"
             value={selected}
-            onChange={(e) => setSelected(e.target.value)}
+            onChange={(e) => {
+              setSelected(e.target.value);
+              clear();
+            }}
             disabled={busy}
           >
             {fixtures.map((f) => (
               <option key={f.name}>{f.name}</option>
             ))}
+          </select>
+        </label>
+        <label className="flex flex-col">
+          Flow
+          <select
+            className="rounded border px-2 py-1"
+            value={settings.overlap ? 'overlap' : 'sequential'}
+            onChange={(e) => setSettings({ ...settings, overlap: e.target.value === 'overlap' })}
+            disabled={busy}
+          >
+            <option value="overlap">Overlapped (new)</option>
+            <option value="sequential">Sequential (before)</option>
+          </select>
+        </label>
+        <label className="flex flex-col">
+          Seconds on Shield screen
+          <input
+            type="number"
+            min={0}
+            className="w-24 rounded border px-2 py-1"
+            value={settings.shieldSeconds}
+            onChange={(e) =>
+              setSettings({ ...settings, shieldSeconds: Math.max(0, Number(e.target.value)) })
+            }
+            disabled={busy}
+          />
+        </label>
+        <label className="flex flex-col">
+          Quick read
+          <select
+            className="rounded border px-2 py-1"
+            value={settings.quickReadVersion}
+            onChange={(e) => setSettings({ ...settings, quickReadVersion: e.target.value })}
+            disabled={busy}
+          >
+            <option value="v1">quickRead.v1</option>
+            <option value="v2">quickRead.v2</option>
           </select>
         </label>
         <button
@@ -179,13 +273,18 @@ export function PipelinePanel({
 
       {state.status === 'error' && (
         <div className="mt-3 text-sm">
-          <p className="font-semibold">Failed during {state.during}</p>
+          <p className="font-semibold">
+            {ranName ?? 'Run'} failed during {state.during}
+          </p>
           <ErrorView error={state.error} online={online} />
         </div>
       )}
 
       {done && fixture && receipt && shown && (
         <div className="mt-4 space-y-4 text-sm">
+          <p className="font-semibold">
+            Result for <span className="font-mono">{fixture.name}</span>
+          </p>
           <p className="rounded bg-amber-50 p-2">{DISCLAIMER}</p>
 
           <section>
@@ -240,6 +339,17 @@ export function PipelinePanel({
 
           <section>
             <h3 className="font-semibold">Time per step</h3>
+            <p className="text-base">
+              Wait after &quot;Looks right, continue&quot;:{' '}
+              <span className="font-mono font-semibold">
+                {((done.doc.timings.wait ?? 0) / 1000).toFixed(1)} s
+              </span>{' '}
+              <span className="text-slate-500">
+                ({ranSettings?.overlap ? 'overlapped' : 'sequential'},{' '}
+                {ranSettings?.shieldSeconds ?? 0} s on the Shield screen, quickRead.
+                {ranSettings?.quickReadVersion})
+              </span>
+            </p>
             <p className="font-mono">
               mask {((done.doc.timings.mask ?? 0) / 1000).toFixed(1)} s · quick read{' '}
               {((done.doc.timings.quickRead ?? 0) / 1000).toFixed(1)} s · deep review{' '}
@@ -295,7 +405,49 @@ export function PipelinePanel({
           </details>
           <details open>
             <summary className="cursor-pointer font-semibold">Receipt</summary>
+            <p className="mt-1 text-base">
+              Contract text sent (masked):{' '}
+              <span className="font-mono font-semibold">
+                {receipt.contractCharsSent.toLocaleString('en')}
+              </span>{' '}
+              characters
+            </p>
+            <p className="text-slate-600">
+              Instructions sent: {receipt.instructionCharsSent.toLocaleString('en')} · questions and
+              earlier review: {receipt.otherCharsSent.toLocaleString('en')} · total to the cloud:{' '}
+              {receipt.charsSentToCloud.toLocaleString('en')} · document length:{' '}
+              {receipt.charsDocument.toLocaleString('en')}
+            </p>
             <Json value={receiptSummary(receipt)} />
+          </details>
+          <details>
+            <summary className="cursor-pointer font-semibold">
+              Payload viewer ({entries.filter((e) => e.routeUsed === 'IN_CLOUD').length} cloud
+              calls)
+            </summary>
+            <p className="mt-1 text-xs">
+              <span className={`px-1 ${PART_STYLE.instructions}`}>instructions</span>{' '}
+              <span className={`px-1 ${PART_STYLE.contract}`}>contract text (masked)</span>{' '}
+              <span className={`px-1 ${PART_STYLE.review}`}>earlier review</span>{' '}
+              <span className={`px-1 ${PART_STYLE.question}`}>question</span>
+            </p>
+            {entries
+              .filter((e) => e.routeUsed === 'IN_CLOUD')
+              .map((e) => (
+                <details key={e.id} className="mt-2 rounded border p-2">
+                  <summary className="cursor-pointer font-mono text-xs">
+                    {e.step} · {e.promptVersion} · {e.charsIn.toLocaleString('en')} characters ·
+                    attempt {e.attempt}
+                  </summary>
+                  <pre className="mt-1 max-h-96 overflow-auto whitespace-pre-wrap text-xs">
+                    {splitPayload(e.payload).map((part, i) => (
+                      <span key={i} className={PART_STYLE[part.kind]}>
+                        {part.text}
+                      </span>
+                    ))}
+                  </pre>
+                </details>
+              ))}
           </details>
 
           <section>

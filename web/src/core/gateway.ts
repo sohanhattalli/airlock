@@ -274,6 +274,8 @@ export function isTransient(error: unknown): boolean {
     message?: unknown;
     customErrorData?: { status?: unknown };
   } | null;
+  // The SDK's "no on-device model" error (code "unsupported") will not fix itself by retrying.
+  if (/unsupported/i.test(String(e?.code ?? ''))) return false;
   const status = Number(e?.customErrorData?.status);
   if ([408, 429, 500, 502, 503, 504].includes(status)) return true;
   if ([400, 401, 403, 404].includes(status)) return false;
@@ -357,6 +359,11 @@ export interface RunRequest {
    * written to the ledger and retried once, then OutputGuardError is thrown.
    */
   guard?: (json: unknown, text: string) => string | null;
+  /**
+   * Never use the cloud for this call: PREFER_ON_DEVICE runs as ONLY_ON_DEVICE. Used for work done
+   * before the person has confirmed the masking. A step that needs the cloud is refused.
+   */
+  onDeviceOnly?: boolean;
 }
 
 export interface RunResult {
@@ -568,6 +575,10 @@ export function createGateway(deps: GatewayDeps): Gateway {
       const schema = req.schema ?? schemas[req.step];
       let mode = effectiveMode(spec.mode, config.cloudEnabled());
       let note = mode !== spec.mode ? DOWNGRADE_NOTE : undefined;
+      if (req.onDeviceOnly && mode === InferenceMode.PREFER_ON_DEVICE) {
+        mode = InferenceMode.ONLY_ON_DEVICE;
+        note = 'Ran early, before the masking was confirmed: on-device only, no cloud fallback.';
+      }
       // A prompt too large for the on-device model cannot fall back to it, so ask for the cloud only.
       if (
         mode === InferenceMode.PREFER_IN_CLOUD &&
@@ -602,6 +613,9 @@ export function createGateway(deps: GatewayDeps): Gateway {
             `allowRaw is only permitted for mask and transcribe, not "${req.step}".`,
           ),
         );
+      }
+      if (req.onDeviceOnly && canReachCloud(mode)) {
+        refuse(ctx, new GatewayMisuseError(`Step "${req.step}" cannot run on-device only.`));
       }
       if (spec.needsSchema && !schema) {
         refuse(ctx, new GatewayMisuseError(`No schema is registered for step "${req.step}" yet.`));

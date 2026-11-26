@@ -43,6 +43,19 @@ export interface QuickReadChunk {
   watchOuts: string[];
 }
 
+/** v2: the same fields, with at most 3 obligations and 2 watch-outs per section. */
+QUICK_READ_SCHEMAS.v2 = {
+  name: 'quickRead.v2',
+  def: {
+    kind: 'object',
+    properties: {
+      ...(QUICK_READ_SCHEMAS.v1!.def as Extract<SchemaDef, { kind: 'object' }>).properties,
+      obligations: { kind: 'array', maxItems: 3, items: { kind: 'string' } },
+      watchOuts: { kind: 'array', maxItems: 2, items: { kind: 'string' } },
+    },
+  },
+};
+
 /** The whole-document review. At most ten flags. */
 export const DEEP_REVIEW_SCHEMAS: Record<string, NamedSchema> = {
   v1: {

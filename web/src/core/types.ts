@@ -138,6 +138,13 @@ export interface Receipt {
   shieldLevel: ShieldLevel;
   withheldByType: Partial<Record<EntityType, number>>;
   charsDocument: number;
+  /** Headline: masked contract text sent to the cloud (counted each time it is sent). */
+  contractCharsSent: number;
+  /** Airlock's own instructions sent to the cloud (prompt text outside the data blocks). */
+  instructionCharsSent: number;
+  /** The person's questions and the earlier review, sent to the cloud with chat turns. */
+  otherCharsSent: number;
+  /** All of the above: every character sent to the cloud. */
   charsSentToCloud: number;
   routes: { step: Step; route: Route; count: number }[];
   entries: LedgerEntry[];

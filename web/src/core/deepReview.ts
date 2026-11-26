@@ -44,7 +44,8 @@ export interface DeepReviewOptions {
   promptVersion: string;
   chunkChars: number;
   /** For the lite review's summary if the cloud review is not available. */
-  quickRead?: QuickRead;
+  /** May still be running: a lite review waits for it. */
+  quickRead?: QuickRead | Promise<QuickRead>;
   /** When false, skip the cloud attempt and go straight to the lite review. */
   online?: boolean;
 }

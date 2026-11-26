@@ -1,11 +1,16 @@
 // The review pipeline (docs/SPEC.md section 2) as explicit states. Transitions are pure functions;
-// createPipeline runs the async steps and applies them. Nothing here touches the UI.
+// createPipeline runs the async work and applies them. Nothing here touches the UI.
+//
+// Overlap (the default): the quick read starts on each masked section as soon as masking finishes,
+// on-device only, while the person reviews the masking. Editing the masking reruns only the
+// sections whose masked text changed. After confirmation, missing sections run normally, and the
+// deep review may run in the cloud while the quick read finishes on-device ("reviewing").
 import { chunk } from './chunker';
 import { buildDeepReviewPrompt, deepReview } from './deepReview';
 import { DEFAULT_MASK_PROMPT_VERSION, type MaskPromptVersion } from './entities';
 import type { Gateway } from './gateway';
 import { mask } from './mask';
-import { quickRead } from './quickRead';
+import { mergeQuickReads, quickReadSection, type SectionResult } from './quickRead';
 import { runShield } from './shield';
 import type { DeepReview, EntityMap, QuickRead } from './types';
 
@@ -16,29 +21,38 @@ export interface DocState {
   map: EntityMap;
   /** The original text masked with the current map. */
   maskedText: string;
-  /** Milliseconds per step. */
-  timings: Partial<Record<'mask' | 'quickRead' | 'deepReview', number>>;
+  /** Quick read sections as [start, end) offsets in the original text. */
+  sections: { start: number; end: number }[];
+  /** Milliseconds. wait runs from confirming the masking to the full review appearing. */
+  timings: Partial<Record<'mask' | 'quickRead' | 'deepReview' | 'wait', number>>;
+}
+
+export interface QuickState {
+  done: number;
+  total: number;
+  /** Merge of the sections finished so far, in document order. */
+  partial: QuickRead | null;
+  /** Set once every section of the current masking has a result. */
+  result: QuickRead | null;
+  /** Why the early (before confirmation, on-device only) run stopped. It resumes after confirmation. */
+  earlyError?: unknown;
 }
 
 export type PipelineState =
   | { status: 'idle' }
   | { status: 'ingesting'; docId: string }
   | { status: 'masking'; docId: string; done: number; total: number }
-  | { status: 'awaitingShieldReview'; doc: DocState }
-  | {
-      status: 'quickReading';
-      doc: DocState;
-      done: number;
-      total: number;
-      partial: QuickRead | null;
-    }
+  | { status: 'awaitingShieldReview'; doc: DocState; quick: QuickState }
+  | { status: 'quickReading'; doc: DocState; quick: QuickState }
   | { status: 'quickReadDone'; doc: DocState; quickRead: QuickRead }
   | {
       status: 'awaitingDeepConfirm';
       doc: DocState;
-      quickRead: QuickRead;
+      quick: QuickState;
       toSend: { prompt: string; chars: number };
     }
+  /** Deep review and quick read both in progress; review is set if the deep review finished first. */
+  | { status: 'reviewing'; doc: DocState; quick: QuickState; review: DeepReview | null }
   | { status: 'deepReviewing'; doc: DocState; quickRead: QuickRead }
   | { status: 'done'; doc: DocState; quickRead: QuickRead; review: DeepReview }
   | { status: 'error'; error: unknown; during: PipelineState['status'] };
@@ -70,6 +84,13 @@ function expect<S extends Status>(
   return state as Extract<PipelineState, { status: S }>;
 }
 
+const doneQuick = (qr: QuickRead, n: number): QuickState => ({
+  done: n,
+  total: n,
+  partial: qr,
+  result: qr,
+});
+
 // ---------- pure transitions ----------
 
 /** idle, done or error → ingesting. */
@@ -87,74 +108,101 @@ export function maskingProgress(state: PipelineState, done: number, total: numbe
 }
 
 /** masking or ingesting → awaitingShieldReview. */
-export function shieldReady(state: PipelineState, doc: DocState): PipelineState {
+export function shieldReady(state: PipelineState, doc: DocState, quick: QuickState): PipelineState {
   if (state.status !== 'ingesting' && state.status !== 'masking')
     throw new PipelineStateError('finish masking', state.status);
-  return { status: 'awaitingShieldReview', doc };
+  return { status: 'awaitingShieldReview', doc, quick };
 }
 
 /** awaitingShieldReview → awaitingShieldReview with a new map; the masked text is recomputed. */
 export function editMap(state: PipelineState, map: EntityMap): PipelineState {
   const s = expect(state, 'awaitingShieldReview', 'edit the entity map');
-  return {
-    status: 'awaitingShieldReview',
-    doc: { ...s.doc, map, maskedText: mask(s.doc.originalText, map) },
-  };
+  return { ...s, doc: { ...s.doc, map, maskedText: mask(s.doc.originalText, map) } };
 }
 
-/** awaitingShieldReview or quickReading → quickReading with progress. */
-export function quickReadProgress(
-  state: PipelineState,
-  done: number,
-  total: number,
-  partial: QuickRead | null,
-): PipelineState {
-  if (state.status !== 'awaitingShieldReview' && state.status !== 'quickReading') {
-    throw new PipelineStateError('report quick read progress', state.status);
+/** awaitingShieldReview → quickReading, or quickReadDone when every section is already read. */
+export function confirmMasking(state: PipelineState, quick: QuickState): PipelineState {
+  const s = expect(state, 'awaitingShieldReview', 'confirm the masking');
+  return quick.result
+    ? { status: 'quickReadDone', doc: s.doc, quickRead: quick.result }
+    : { status: 'quickReading', doc: s.doc, quick };
+}
+
+/**
+ * Applies new quick read progress to any state that carries it. When the quick read completes:
+ * quickReading → quickReadDone; reviewing → deepReviewing, or done if the review is already back.
+ */
+export function quickUpdate(state: PipelineState, quick: QuickState): PipelineState {
+  switch (state.status) {
+    case 'awaitingShieldReview':
+    case 'awaitingDeepConfirm':
+      return { ...state, quick };
+    case 'quickReading':
+      return quick.result
+        ? { status: 'quickReadDone', doc: state.doc, quickRead: quick.result }
+        : { ...state, quick };
+    case 'reviewing':
+      if (!quick.result) return { ...state, quick };
+      return state.review
+        ? { status: 'done', doc: state.doc, quickRead: quick.result, review: state.review }
+        : { status: 'deepReviewing', doc: state.doc, quickRead: quick.result };
+    default:
+      return state;
   }
-  return { status: 'quickReading', doc: state.doc, done, total, partial };
 }
 
-/** quickReading → quickReadDone. */
-export function quickReadFinished(state: PipelineState, qr: QuickRead, ms: number): PipelineState {
-  const s = expect(state, 'quickReading', 'finish the quick read');
-  return {
-    status: 'quickReadDone',
-    doc: { ...s.doc, timings: { ...s.doc.timings, quickRead: ms } },
-    quickRead: qr,
-  };
-}
-
-/** quickReadDone → awaitingDeepConfirm, showing exactly what will be sent. */
-export function requestDeepConfirm(state: PipelineState, prompt: string): PipelineState {
-  const s = expect(state, 'quickReadDone', 'ask to confirm the deep review');
-  return {
-    status: 'awaitingDeepConfirm',
-    doc: s.doc,
-    quickRead: s.quickRead,
-    toSend: { prompt, chars: prompt.length },
-  };
-}
-
-/** awaitingDeepConfirm → deepReviewing. */
-export function startDeepReview(state: PipelineState): PipelineState {
-  const s = expect(state, 'awaitingDeepConfirm', 'start the deep review');
-  return { status: 'deepReviewing', doc: s.doc, quickRead: s.quickRead };
-}
-
-/** deepReviewing → done. */
-export function deepReviewFinished(
+/** quickReadDone (or quickReading when overlap is allowed) → awaitingDeepConfirm, showing exactly what will be sent. */
+export function requestDeepConfirm(
   state: PipelineState,
-  review: DeepReview,
-  ms: number,
+  prompt: string,
+  allowWhileQuickReading: boolean,
 ): PipelineState {
-  const s = expect(state, 'deepReviewing', 'finish the deep review');
-  return {
-    status: 'done',
-    doc: { ...s.doc, timings: { ...s.doc.timings, deepReview: ms } },
-    quickRead: s.quickRead,
-    review,
-  };
+  const toSend = { prompt, chars: prompt.length };
+  if (state.status === 'quickReadDone') {
+    return {
+      status: 'awaitingDeepConfirm',
+      doc: state.doc,
+      quick: doneQuick(state.quickRead, state.doc.sections.length),
+      toSend,
+    };
+  }
+  if (state.status === 'quickReading' && allowWhileQuickReading) {
+    return { status: 'awaitingDeepConfirm', doc: state.doc, quick: state.quick, toSend };
+  }
+  throw new PipelineStateError('ask to confirm the deep review', state.status);
+}
+
+/** awaitingDeepConfirm → deepReviewing if the quick read is done, otherwise reviewing (both run). */
+export function startReview(state: PipelineState): PipelineState {
+  const s = expect(state, 'awaitingDeepConfirm', 'start the deep review');
+  return s.quick.result
+    ? { status: 'deepReviewing', doc: s.doc, quickRead: s.quick.result }
+    : { status: 'reviewing', doc: s.doc, quick: s.quick, review: null };
+}
+
+/** deepReviewing → done; reviewing → reviewing with the review kept until the quick read finishes. */
+export function deepFinished(state: PipelineState, review: DeepReview, ms: number): PipelineState {
+  if (state.status === 'deepReviewing') {
+    return {
+      status: 'done',
+      doc: { ...state.doc, timings: { ...state.doc.timings, deepReview: ms } },
+      quickRead: state.quickRead,
+      review,
+    };
+  }
+  if (state.status === 'reviewing') {
+    const doc = { ...state.doc, timings: { ...state.doc.timings, deepReview: ms } };
+    return state.quick.result
+      ? { status: 'done', doc, quickRead: state.quick.result, review }
+      : { ...state, doc, review };
+  }
+  throw new PipelineStateError('finish the deep review', state.status);
+}
+
+/** done → done with the given timings merged in. */
+export function withTimings(state: PipelineState, timings: DocState['timings']): PipelineState {
+  const s = expect(state, 'done', 'record timings');
+  return { ...s, doc: { ...s.doc, timings: { ...s.doc.timings, ...timings } } };
 }
 
 /** Any state → error, remembering which step failed. */
@@ -166,9 +214,16 @@ export function fail(state: PipelineState, error: unknown): PipelineState {
 
 export interface PipelineDeps {
   gateway: Gateway;
-  config: { chunkChars(): number; maxDocChars(): number; promptVersion(): string };
+  config: {
+    chunkChars(): number;
+    maxDocChars(): number;
+    promptVersion(): string;
+    quickReadVersion?(): string;
+  };
   online(): boolean;
   maskPromptVersion?: MaskPromptVersion;
+  /** Default true. False runs every step one after another, as before (for comparison). */
+  overlap?: boolean;
   now?: () => number;
   newDocId?: () => string;
 }
@@ -177,37 +232,132 @@ export interface Pipeline {
   getState(): PipelineState;
   /** Calls the listener on every change; returns an unsubscribe function. */
   subscribe(listener: (s: PipelineState) => void): () => void;
-  /** Checks the text, masks it on-device and stops at awaitingShieldReview. */
+  /** Checks the text, masks it on-device and stops at awaitingShieldReview (the early quick read starts). */
   ingest(text: string): Promise<void>;
-  /** Replaces the entity map while the person reviews the masked document. */
+  /** Replaces the entity map while the person reviews the masking; changed sections are read again. */
   updateMap(map: EntityMap): void;
-  /** Accepts the shield and runs the quick read; stops at quickReadDone. */
+  /** Accepts the masking. Resolves when the quick read is complete (or has failed). */
   confirmShield(): Promise<void>;
   /** Moves to awaitingDeepConfirm with the exact prompt that would be sent. */
   requestDeepReview(): void;
-  /** Sends the deep review after the person confirmed; stops at done. */
+  /** Sends the deep review after the person confirmed. Resolves when the deep review is back. */
   confirmDeepReview(): Promise<void>;
+  /** Resolves when the pipeline reaches done or error. */
+  settled(): Promise<PipelineState>;
   /** Back to idle. */
   reset(): void;
 }
 
-/** Creates a pipeline. Each action applies one or more pure transitions; failures become the error state. */
+/** Creates a pipeline. Each action applies pure transitions; failures become the error state. */
 export function createPipeline(deps: PipelineDeps): Pipeline {
-  let state: PipelineState = { status: 'idle' };
-  const listeners = new Set<(s: PipelineState) => void>();
+  const overlap = deps.overlap ?? true;
   const now = deps.now ?? (() => performance.now());
+  const qrVersion = () => deps.config.quickReadVersion?.() ?? deps.config.promptVersion();
+  const listeners = new Set<(s: PipelineState) => void>();
+  let state: PipelineState = { status: 'idle' };
+
+  // Quick read bookkeeping for the current document.
+  let cache = new Map<string, SectionResult>();
+  let early = true;
+  let earlyError: unknown;
+  let worker: Promise<void> | null = null;
+  let quickMs = 0;
+  let confirmedAt: number | null = null;
+
   const set = (next: PipelineState) => {
+    if (next.status === 'done' && next.doc.timings.wait === undefined && confirmedAt !== null) {
+      next = withTimings(next, { wait: Math.round(now() - confirmedAt), quickRead: quickMs });
+    }
     state = next;
     for (const l of listeners) l(state);
   };
-  const guarded = async (run: () => Promise<void>) => {
-    try {
-      await run();
-    } catch (error) {
-      if (error instanceof PipelineStateError) throw error;
-      set(fail(state, error));
-    }
+  const fromStatus = () => state.status;
+
+  const currentDoc = (): DocState | null => ('doc' in state ? state.doc : null);
+  const maskedSections = (doc: DocState) =>
+    doc.sections.map((s) => mask(doc.originalText.slice(s.start, s.end), doc.map));
+  const key = (masked: string) => `${qrVersion()}\u0000${masked}`;
+
+  const quickState = (doc: DocState): QuickState => {
+    const done = maskedSections(doc)
+      .map((m) => cache.get(key(m)))
+      .filter((r): r is SectionResult => r !== undefined);
+    const complete = done.length === doc.sections.length;
+    const partial = done.length > 0 ? mergeQuickReads(done) : null;
+    return {
+      done: done.length,
+      total: doc.sections.length,
+      partial,
+      result: complete ? (partial ?? mergeQuickReads([])) : null,
+      ...(earlyError !== undefined && early ? { earlyError } : {}),
+    };
   };
+
+  /** Reads missing sections one at a time (the on-device model takes one request at a time). */
+  const runQuick = (): Promise<void> => {
+    worker ??= (async () => {
+      try {
+        for (;;) {
+          const doc = currentDoc();
+          if (!doc) return;
+          const masked = maskedSections(doc);
+          const next = masked.findIndex((m) => !cache.has(key(m)));
+          if (next < 0) return;
+          if (early && earlyError !== undefined) return;
+          const section = masked[next] ?? '';
+          const runEarly = early;
+          const t0 = now();
+          try {
+            const r = await quickReadSection(doc.docId, section, doc.map, deps.gateway, {
+              promptVersion: qrVersion(),
+              onDeviceOnly: runEarly,
+            });
+            cache.set(key(section), r);
+            quickMs += now() - t0;
+          } catch (error) {
+            if (!runEarly) throw error;
+            earlyError = error; // On-device unavailable or failed: wait for confirmation, then retry normally.
+          }
+          const d = currentDoc();
+          if (d) set(quickUpdate(state, quickState(d)));
+        }
+      } catch (error) {
+        set(fail(state, error));
+      } finally {
+        worker = null;
+      }
+    })();
+    return worker;
+  };
+
+  const settledWaiters: ((s: PipelineState) => void)[] = [];
+  listeners.add((s) => {
+    if (s.status === 'done' || s.status === 'error') settledWaiters.splice(0).forEach((w) => w(s));
+  });
+
+  /** Resolves with the quick read once complete; rejects if the pipeline fails first. */
+  const quickResult = (): Promise<QuickRead> => {
+    const p = new Promise<QuickRead>((resolve, reject) => {
+      const check = (s: PipelineState): boolean => {
+        if ('quickRead' in s) resolve(s.quickRead);
+        else if ('quick' in s && s.quick.result) resolve(s.quick.result);
+        else if (s.status === 'error') reject(s.error);
+        else return false;
+        return true;
+      };
+      if (check(state)) return;
+      const l = (s: PipelineState) => {
+        if (check(s)) listeners.delete(l);
+      };
+      listeners.add(l);
+    });
+    // The error state already reports a failure; this only stops an unawaited copy being "unhandled".
+    p.catch(() => undefined);
+    return p;
+  };
+
+  const quickComplete = () =>
+    'quickRead' in state || ('quick' in state && state.quick.result !== null);
 
   return {
     getState: () => state,
@@ -216,10 +366,15 @@ export function createPipeline(deps: PipelineDeps): Pipeline {
       return () => listeners.delete(listener);
     },
 
-    ingest(text) {
+    async ingest(text) {
       const docId = (deps.newDocId ?? (() => crypto.randomUUID()))();
       set(startIngest(state, docId));
-      return guarded(async () => {
+      cache = new Map();
+      early = overlap;
+      earlyError = undefined;
+      quickMs = 0;
+      confirmedAt = null;
+      try {
         const source = text.normalize('NFC');
         if (source.trim() === '')
           throw new IngestError('The document is empty. Paste the contract text or choose a file.');
@@ -234,62 +389,87 @@ export function createPipeline(deps: PipelineDeps): Pipeline {
           promptVersion: deps.maskPromptVersion ?? DEFAULT_MASK_PROMPT_VERSION,
           onProgress: (p) => set(maskingProgress(state, p.done, p.total)),
         });
-        set(
-          shieldReady(state, {
-            docId,
-            originalText: source,
-            map,
-            maskedText: mask(source, map),
-            timings: { mask: Math.round(now() - t0) },
-          }),
-        );
-      });
+        const sections = chunk(source, deps.config.chunkChars()).map((c) => ({
+          start: c.start,
+          end: c.end,
+        }));
+        const doc: DocState = {
+          docId,
+          originalText: source,
+          map,
+          maskedText: mask(source, map),
+          sections,
+          timings: { mask: Math.round(now() - t0) },
+        };
+        set(shieldReady(state, doc, quickState(doc)));
+      } catch (error) {
+        set(fail(state, error));
+        return;
+      }
+      if (overlap) void runQuick();
     },
 
     updateMap(map) {
       set(editMap(state, map));
+      const doc = currentDoc();
+      if (doc) set(quickUpdate(state, quickState(doc)));
+      if (overlap) void runQuick();
     },
 
     confirmShield() {
-      const s = expect(state, 'awaitingShieldReview', 'confirm the shield');
-      const chunks = chunk(s.doc.maskedText, deps.config.chunkChars());
-      set(quickReadProgress(state, 0, chunks.length, null));
-      return guarded(async () => {
-        const t0 = now();
-        const qr = await quickRead(s.doc.docId, chunks, s.doc.map, deps.gateway, {
-          promptVersion: deps.config.promptVersion(),
-          onProgress: (p) => set(quickReadProgress(state, p.done, p.total, p.partial)),
-        });
-        set(quickReadFinished(state, qr, Math.round(now() - t0)));
-      });
+      // Checked synchronously, so an out-of-order call throws instead of returning a rejection.
+      const s = expect(state, 'awaitingShieldReview', 'confirm the masking');
+      confirmedAt = now();
+      early = false;
+      earlyError = undefined;
+      set(confirmMasking(state, quickState(s.doc)));
+      return (async () => {
+        // An early run may still be finishing a section, or may have stopped on an on-device
+        // error; a second pass then reads the rest normally.
+        for (let pass = 0; pass < 3 && fromStatus() !== 'error' && !quickComplete(); pass++)
+          await runQuick();
+      })();
     },
 
     requestDeepReview() {
-      const s = expect(state, 'quickReadDone', 'ask for the deep review');
+      const doc = currentDoc();
+      if (!doc) throw new PipelineStateError('ask for the deep review', state.status);
       set(
         requestDeepConfirm(
           state,
-          buildDeepReviewPrompt(s.doc.maskedText, deps.config.promptVersion()).prompt,
+          buildDeepReviewPrompt(doc.maskedText, deps.config.promptVersion()).prompt,
+          overlap,
         ),
       );
     },
 
     confirmDeepReview() {
       const s = expect(state, 'awaitingDeepConfirm', 'confirm the deep review');
-      set(startDeepReview(state));
-      return guarded(async () => {
+      set(startReview(state));
+      return (async () => {
         const t0 = now();
-        const review = await deepReview(s.doc.docId, s.doc.maskedText, s.doc.map, deps.gateway, {
-          promptVersion: deps.config.promptVersion(),
-          chunkChars: deps.config.chunkChars(),
-          quickRead: s.quickRead,
-          online: deps.online(),
-        });
-        set(deepReviewFinished(state, review, Math.round(now() - t0)));
-      });
+        try {
+          const review = await deepReview(s.doc.docId, s.doc.maskedText, s.doc.map, deps.gateway, {
+            promptVersion: deps.config.promptVersion(),
+            chunkChars: deps.config.chunkChars(),
+            quickRead: s.quick.result ?? quickResult(),
+            online: deps.online(),
+          });
+          if (state.status === 'error') return;
+          set(deepFinished(state, review, Math.round(now() - t0)));
+        } catch (error) {
+          if (state.status !== 'error') set(fail(state, error));
+        }
+      })();
+    },
+
+    settled() {
+      if (state.status === 'done' || state.status === 'error') return Promise.resolve(state);
+      return new Promise((resolve) => settledWaiters.push(resolve));
     },
 
     reset() {
+      cache = new Map();
       set({ status: 'idle' });
     },
   };

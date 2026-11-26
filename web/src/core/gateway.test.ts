@@ -405,6 +405,11 @@ describe('gateway after calling', () => {
     expect(isTransient(new TypeError('Failed to fetch'))).toBe(true);
     expect(isTransient(new Error('Invalid argument'))).toBe(false);
     expect(isTransient(new LeakError(['[ID_1]']))).toBe(false);
+    expect(
+      isTransient(
+        Object.assign(new Error('Service unavailable for on-device'), { code: 'AI/unsupported' }),
+      ),
+    ).toBe(false);
   });
 });
 

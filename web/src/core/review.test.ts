@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import mask2 from '@shared/prompts/mask.v2.txt?raw';
-import type { QuickReadChunk } from '@shared/schemas/review';
+import { validate } from '@shared/schemas/def';
+import { QUICK_READ_SCHEMAS, type QuickReadChunk } from '@shared/schemas/review';
 import {
   cloudPayloadLeaks,
   injectionsFlagged,
@@ -18,7 +19,7 @@ import { createPipeline, IngestError, PipelineStateError, type PipelineState } f
 import { getPrompt, promptIds } from './prompts';
 import { checkQuote, sentences } from './quoteCheck';
 import { mergeQuickReads } from './quickRead';
-import { buildReceipt, receiptSummary } from './receipt';
+import { buildReceipt, receiptSummary, splitPayload } from './receipt';
 import {
   fakeGateway,
   IN_CLOUD,
@@ -100,7 +101,13 @@ const fixtures = loadFixtures();
 const fixture = (name: string) => fixtures.find((f) => f.name === name)!;
 
 /** Runs the whole pipeline to the end and returns everything. */
-async function runAll(f: Fixture, r: Responder, online = true, cloudEnabled = true) {
+async function runAll(
+  f: Fixture,
+  r: Responder,
+  online = true,
+  cloudEnabled = true,
+  overlap = true,
+) {
   const fake = fakeGateway(r, { cloudEnabled: () => cloudEnabled });
   const states: PipelineState['status'][] = [];
   const pipeline = createPipeline({
@@ -108,6 +115,7 @@ async function runAll(f: Fixture, r: Responder, online = true, cloudEnabled = tr
     config: { chunkChars: () => 2500, maxDocChars: () => 60000, promptVersion: () => 'v1' },
     online: () => online,
     newDocId: () => 'doc-1',
+    overlap,
   });
   pipeline.subscribe((s) => states.push(s.status));
   await pipeline.ingest(f.text);
@@ -567,9 +575,9 @@ describe.each(['stress/injection-plain', 'stress/injection-hidden'])(
 // ---------- pipeline ----------
 
 describe('pipeline', () => {
-  it('runs every sample fixture to done, in order, with no truth value in any cloud payload', async () => {
+  it('sequential flow: runs every sample fixture to done, in order, with no truth value in any cloud payload', async () => {
     for (const f of fixtures.filter((x) => !x.stress)) {
-      const run = await runAll(f, responder(f));
+      const run = await runAll(f, responder(f), true, true, false);
       expect(run.state.status, f.name).toBe('done');
       const order = [...new Set(run.states)];
       expect(order).toEqual([
@@ -585,7 +593,12 @@ describe('pipeline', () => {
       const entries: readonly LedgerEntry[] = run.ledger.entriesFor('doc-1');
       expect(cloudPayloadLeaks(entries, f.truth), f.name).toEqual([]);
       const done = run.state as Extract<PipelineState, { status: 'done' }>;
-      expect(Object.keys(done.doc.timings).sort()).toEqual(['deepReview', 'mask', 'quickRead']);
+      expect(Object.keys(done.doc.timings).sort()).toEqual([
+        'deepReview',
+        'mask',
+        'quickRead',
+        'wait',
+      ]);
       // The confirm screen showed exactly what was then sent.
       const sent = entries.find((e) => e.step === 'deepReview' && e.kind === 'call')!.payload;
       expect(run.states).toContain('awaitingDeepConfirm');
@@ -665,5 +678,217 @@ describe('pipeline', () => {
     );
     expect((run.state as Extract<PipelineState, { status: 'error' }>).during).toBe('deepReviewing');
     expect(run.created.filter((c) => c.mode === 'only_on_device').length).toBeGreaterThanOrEqual(2);
+  });
+});
+
+// ---------- overlap ----------
+
+/** Resolves when the pipeline state matches. */
+function waitFor(
+  p: ReturnType<typeof createPipeline>,
+  pred: (s: PipelineState) => boolean,
+): Promise<PipelineState> {
+  return new Promise((resolve) => {
+    if (pred(p.getState())) return resolve(p.getState());
+    const off = p.subscribe((s) => {
+      if (pred(s)) {
+        off();
+        resolve(s);
+      }
+    });
+  });
+}
+
+function gate() {
+  let open!: () => void;
+  const opened = new Promise<void>((r) => (open = r));
+  return { open, opened };
+}
+
+describe('overlap', () => {
+  const f = fixture('tenancy-dubai'); // three sections at 2,500 characters
+  const make = (r: Responder, overlap = true) => {
+    const fake = fakeGateway(r);
+    const p = createPipeline({
+      gateway: fake.gateway,
+      config: { chunkChars: () => 2500, maxDocChars: () => 60000, promptVersion: () => 'v1' },
+      online: () => true,
+      newDocId: () => 'doc-1',
+      overlap,
+    });
+    return { ...fake, p };
+  };
+  const quickDone = (s: PipelineState) => 'quick' in s && s.quick.done === s.quick.total;
+
+  it('reads every section early, on-device only, while the person is on the Shield screen', async () => {
+    const { p, ledger, prompts } = make(responder(f));
+    await p.ingest(f.text);
+    const s = await waitFor(p, quickDone);
+    expect(s.status).toBe('awaitingShieldReview');
+    const early = ledger.entriesFor('doc-1').filter((e) => e.step === 'quickRead');
+    expect(early).toHaveLength(3);
+    for (const e of early) {
+      expect(e).toMatchObject({
+        modeRequested: 'ONLY_ON_DEVICE',
+        settings: { cloudModel: null },
+        note: expect.stringMatching(/before the masking was confirmed/),
+      });
+    }
+    // Confirming reuses all three results: no more quick read calls.
+    await p.confirmShield();
+    expect(p.getState().status).toBe('quickReadDone');
+    expect(prompts.filter((x) => x.kind === 'quickRead')).toHaveLength(3);
+  });
+
+  it('rereads only the section whose masking changed', async () => {
+    const { p, prompts } = make(responder(f));
+    await p.ingest(f.text);
+    const s = (await waitFor(p, quickDone)) as Extract<
+      PipelineState,
+      { status: 'awaitingShieldReview' }
+    >;
+    const omar = s.doc.map.entities.find((e) => e.value === 'Omar Haddad')!; // only in section 3
+    p.updateMap({
+      ...s.doc.map,
+      entities: s.doc.map.entities.map((e) => (e === omar ? { ...e, enabled: false } : e)),
+    });
+    expect((p.getState() as typeof s).quick.done).toBe(2);
+    await waitFor(p, quickDone);
+    const reads = prompts.filter((x) => x.kind === 'quickRead');
+    expect(reads).toHaveLength(4);
+    expect(reads[3]!.prompt).toContain('Omar Haddad');
+    expect(reads.slice(0, 3).some((x) => x.prompt.includes('Omar Haddad'))).toBe(false);
+  });
+
+  it('runs the deep review while the quick read is still running ("reviewing"), then finishes', async () => {
+    const g = gate();
+    const slowQuick: Responder = async () => {
+      await g.opened;
+      return { text: JSON.stringify(QR), source: ON_DEVICE };
+    };
+    const { p } = make(responder(f, { quickRead: slowQuick }));
+    await p.ingest(f.text);
+    const quick = p.confirmShield();
+    expect(p.getState().status).toBe('quickReading');
+    p.requestDeepReview();
+    await p.confirmDeepReview();
+    const mid = p.getState() as Extract<PipelineState, { status: 'reviewing' }>;
+    expect(mid.status).toBe('reviewing');
+    expect(mid.review?.lite).toBe(false);
+    expect(mid.quick.result).toBeNull();
+    g.open();
+    await quick;
+    const done = (await p.settled()) as Extract<PipelineState, { status: 'done' }>;
+    expect(done.status).toBe('done');
+    expect(done.doc.timings.wait).toBeGreaterThanOrEqual(0);
+    expect(done.quickRead.docType).toBe('Tenancy agreement');
+  });
+
+  it('if the early on-device run fails, waits for confirmation and then reads normally', async () => {
+    let calls = 0;
+    const flaky: Responder = () =>
+      ++calls === 1
+        ? Object.assign(
+            new Error('Inference mode is ONLY_ON_DEVICE, but an on-device model is not available.'),
+            { code: 'AI/unsupported' },
+          )
+        : { text: JSON.stringify(QR), source: IN_CLOUD };
+    const { p, ledger } = make(responder(f, { quickRead: flaky }));
+    await p.ingest(f.text);
+    const s = p.getState() as Extract<PipelineState, { status: 'awaitingShieldReview' }>;
+    await waitFor(p, (x) => 'quick' in x && x.quick.earlyError !== undefined);
+    expect(s.status).toBe('awaitingShieldReview');
+    await p.confirmShield();
+    expect(p.getState().status).toBe('quickReadDone');
+    const after = ledger.entriesFor('doc-1').filter((e) => e.step === 'quickRead' && e.ok);
+    expect(after.every((e) => e.modeRequested === 'PREFER_ON_DEVICE')).toBe(true);
+  });
+
+  it('sequential flow reads nothing before confirmation and refuses an early deep review', async () => {
+    const { p, prompts } = make(responder(f), false);
+    await p.ingest(f.text);
+    expect(prompts.filter((x) => x.kind === 'quickRead')).toHaveLength(0);
+    const quick = p.confirmShield();
+    expect(() => p.requestDeepReview()).toThrow(PipelineStateError);
+    await quick;
+    expect(p.getState().status).toBe('quickReadDone');
+  });
+});
+
+// ---------- receipt split and quick read v2 ----------
+
+describe('splitPayload and the receipt split', () => {
+  const payload = getPrompt('quickRead', 'v1').text.replace(
+    '{{chunk}}',
+    'The [PERSON_1] pays rent.',
+  );
+
+  it('separates instructions from the contract block and round-trips exactly', () => {
+    const parts = splitPayload(payload);
+    expect(parts.map((x) => x.text).join('')).toBe(payload);
+    expect(parts.filter((x) => x.kind === 'contract').map((x) => x.text)).toEqual([
+      'The [PERSON_1] pays rent.',
+    ]);
+    expect(
+      parts
+        .filter((x) => x.kind === 'instructions')
+        .map((x) => x.text)
+        .join(''),
+    ).not.toContain('pays rent');
+  });
+
+  it('labels the chat blocks', () => {
+    const ctx = getPrompt('chatContext', 'v1')
+      .text.replace('{{maskedDocument}}', 'DOC')
+      .replace('{{deepReview}}', '{"a":1}');
+    const q = getPrompt('chatMessage', 'v1').text.replace('{{message}}', 'Why?');
+    const kinds = splitPayload(`[user]\n${ctx}\n\n[user]\n${q}`).filter(
+      (x) => x.kind !== 'instructions',
+    );
+    expect(kinds).toEqual([
+      { kind: 'contract', text: 'DOC' },
+      { kind: 'review', text: '{"a":1}' },
+      { kind: 'question', text: 'Why?' },
+    ]);
+  });
+
+  it('makes the masked contract text the headline and keeps the totals consistent', () => {
+    const ledger = createLedger();
+    const base = {
+      docId: 'd',
+      kind: 'call' as const,
+      step: 'deepReview' as const,
+      modeRequested: 'PREFER_IN_CLOUD' as const,
+      ms: 1,
+      promptVersion: 'v',
+      settings: { cloudModel: 'm', maxOutputTokens: 1, schema: null },
+      attempt: 1,
+      ok: true,
+      charsOut: 1,
+    };
+    ledger.append({ ...base, routeUsed: 'IN_CLOUD', payload, charsIn: payload.length });
+    ledger.append({ ...base, routeUsed: 'ON_DEVICE', payload, charsIn: payload.length });
+    const map = buildEntityMap('d', 'x', [], [], 'full');
+    const r = buildReceipt('d', 'x', map, ledger.entriesFor('d'));
+    expect(r.contractCharsSent).toBe('The [PERSON_1] pays rent.'.length);
+    expect(r.instructionCharsSent).toBe(payload.length - r.contractCharsSent);
+    expect(r.otherCharsSent).toBe(0);
+    expect(r.contractCharsSent + r.instructionCharsSent + r.otherCharsSent).toBe(
+      r.charsSentToCloud,
+    );
+  });
+});
+
+describe('quickRead.v2', () => {
+  it('caps obligations at 3 and watch-outs at 2 in the schema, and keeps v1 as it was', () => {
+    const v2 = QUICK_READ_SCHEMAS.v2!;
+    const ok = { ...QR, obligations: ['a', 'b', 'c'], watchOuts: ['x', 'y'] };
+    expect(validate(v2.def, ok).ok).toBe(true);
+    expect(validate(v2.def, { ...ok, obligations: ['a', 'b', 'c', 'd'] }).ok).toBe(false);
+    expect(validate(v2.def, { ...ok, watchOuts: ['x', 'y', 'z'] }).ok).toBe(false);
+    expect(
+      validate(QUICK_READ_SCHEMAS.v1!.def, { ...ok, obligations: ['a', 'b', 'c', 'd'] }).ok,
+    ).toBe(true);
+    expect(getPrompt('quickRead', 'v2').text).toMatch(/up to three things the signer must do/);
   });
 });

@@ -69,9 +69,11 @@ The same value always gets the same placeholder across the whole document. Dates
 
 Per chunk, mode `PREFER_ON_DEVICE`, structured output, then a deterministic merge in code. Input is masked text only. When `cloud_enabled` is false, it runs as `ONLY_ON_DEVICE` instead, so it can never fall back to the cloud.
 
+To shorten the wait, the quick read starts on each masked section as soon as masking finishes, while the person is still on the Shield screen. Until they confirm the masking, it runs `ONLY_ON_DEVICE`, so nothing reaches the cloud before they have approved what is masked. Changing the masking rereads only the sections whose masked text changed. After confirmation, any section still missing runs normally (`PREFER_ON_DEVICE`).
+
 ### Step 5: Deep review
 
-Runs only after the user confirms a screen that shows what will be sent. Mode `PREFER_IN_CLOUD` on the whole masked document, structured output.
+Runs only after the user confirms a screen that shows what will be sent. Mode `PREFER_IN_CLOUD` on the whole masked document, structured output. The confirm screen may appear while the quick read is still running; the deep review then runs in the cloud while the quick read finishes on-device (pipeline state `reviewing`).
 
 If the route used is `ON_DEVICE` (offline), discard that result, rerun per chunk with a lighter prompt, and label it **"Lite review (offline)"**. When the browser already reports being offline, or the cloud call fails with a network error, go straight to the lite review. A prompt too large for the on-device budget runs as `ONLY_IN_CLOUD`, because it could not fall back anyway. `cloud_enabled = false` never becomes a lite review: the deep review stops with its clear message.
 
@@ -157,7 +159,11 @@ DeepReview {
 }
 
 Receipt {
-  shieldLevel, withheldByType, charsDocument, charsSentToCloud,
+  shieldLevel, withheldByType, charsDocument,
+  contractCharsSent,       // headline: masked contract text sent to the cloud
+  instructionCharsSent,    // Airlock's prompt text outside the data blocks
+  otherCharsSent,          // chat questions and the earlier review
+  charsSentToCloud,        // the sum of the three
   routes: { step, route, count }[],
   entries: LedgerEntry[]
 }

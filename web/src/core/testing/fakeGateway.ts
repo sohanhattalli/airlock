@@ -16,7 +16,7 @@ export function promptKind(prompt: string): PromptKind {
 }
 
 export type Reply = { text: string; source?: string } | Error;
-export type Responder = (prompt: string, kind: PromptKind) => Reply;
+export type Responder = (prompt: string, kind: PromptKind) => Reply | Promise<Reply>;
 
 export const ON_DEVICE = InferenceSource.ON_DEVICE;
 export const IN_CLOUD = InferenceSource.IN_CLOUD;
@@ -27,10 +27,10 @@ export function fakeGateway(responder: Responder, config: Partial<GatewayConfig>
   const prompts: { kind: PromptKind; prompt: string }[] = [];
   const created: HybridParams[] = [];
   const chatHistories: Content[][] = [];
-  const answer = (prompt: string) => {
+  const answer = async (prompt: string) => {
     const kind = promptKind(prompt);
     prompts.push({ kind, prompt });
-    const r = responder(prompt, kind);
+    const r = await responder(prompt, kind);
     if (r instanceof Error) throw r;
     return r;
   };
@@ -38,7 +38,7 @@ export function fakeGateway(responder: Responder, config: Partial<GatewayConfig>
     created.push(params);
     return {
       generateContent: async (prompt: string) => {
-        const r = answer(prompt);
+        const r = await answer(prompt);
         return { response: { text: () => r.text, inferenceSource: r.source ?? IN_CLOUD } };
       },
       initializeDeviceModel: async () => {},
@@ -46,7 +46,7 @@ export function fakeGateway(responder: Responder, config: Partial<GatewayConfig>
         chatHistories.push(history);
         return {
           sendMessageStream: async (message: string) => {
-            const r = answer(message);
+            const r = await answer(message);
             const half = Math.ceil(r.text.length / 2);
             async function* stream() {
               yield { text: () => r.text.slice(0, half) };
