@@ -237,6 +237,86 @@ export function detectUrls(text: string): Hit[] {
   return out;
 }
 
+// ---------- ORG ----------
+
+const LEGAL_SUFFIX =
+  'L\\.L\\.C\\.|LLC|Ltd\\.?|LTD\\.?|Limited|LIMITED|PJSC|PSC|Inc\\.?|INC\\.?|Corp\\.?|CORP\\.?|plc|PLC|FZ-LLC|FZE|GmbH|GMBH|SA|AG|LLP';
+// A capitalised word (any case after the first letter, so headings in capitals count), or "&".
+const ORG_WORD = "\\p{Lu}[\\p{L}\\p{N}'’.\\-]*|&";
+// Words are separated by spaces or tabs only, so a name never runs across a line break.
+const ORG_BY_SUFFIX = new RegExp(
+  `(?<![\\p{L}\\p{N}])(?:(?:${ORG_WORD})[ \\t]+(?:of[ \\t]+)?){1,5}(?:${LEGAL_SUFFIX})(?![\\p{L}\\p{N}])`,
+  'gu',
+);
+const ORG_WITH_BANK = new RegExp(
+  `(?<![\\p{L}\\p{N}])(?:(?:${ORG_WORD})[ \\t]+(?:of[ \\t]+)?){0,5}Bank(?:[ \\t]+(?:of[ \\t]+)?(?:${ORG_WORD})){0,5}(?![\\p{L}\\p{N}])`,
+  'gu',
+);
+// Position-capitalised words that may open a match but are not part of a name.
+const ORG_LEADING =
+  /^(?:(?:The|This|That|These|Each|Every|Any|All|No|On|In|At|By|For|From|To|Of|If|As|An|A|And|Or|But|SIGNED|Signed|Between|And)[ \t]+)+/u;
+
+function orgHits(text: string, re: RegExp, accept: (value: string) => boolean): Hit[] {
+  const out: Hit[] = [];
+  for (const m of text.matchAll(re)) {
+    const lead = ORG_LEADING.exec(m[0])?.[0] ?? '';
+    let value = m[0].slice(lead.length).replace(/[ \t]+$/, '');
+    // "Ltd. No fee is payable": the full stop ends the sentence, not the name.
+    const after = text.slice(m.index + m[0].length);
+    if (value.endsWith('.') && /^[ \t]+\p{Lu}/u.test(after)) value = value.slice(0, -1);
+    if (!accept(value)) continue;
+    const start = m.index + lead.length;
+    out.push({ value, type: 'ORG', start, end: start + value.length });
+  }
+  return out;
+}
+
+// Role words that cannot by themselves make an organisation's name ("the Company Ltd").
+const ORG_ROLE_WORDS = new Set([
+  'company',
+  'client',
+  'landlord',
+  'tenant',
+  'employer',
+  'employee',
+  'agent',
+  'party',
+  'contractor',
+  'consultant',
+  'freelancer',
+  'cooperative',
+  '&',
+]);
+const hasNameWord = (v: string, suffix: RegExp) =>
+  v
+    .split(/[ \t]+/)
+    .filter((w) => !suffix.test(w) && w !== 'of')
+    .some((w) => !ORG_ROLE_WORDS.has(w.toLowerCase()));
+
+/**
+ * Finds organisation names: 1 to 5 capitalised words (allowing "&" and "of") followed by a legal
+ * suffix such as LLC, Ltd, PJSC, Inc, plc, FZE or GmbH; or a capitalised sequence of 2 to 6 words
+ * containing "Bank". Never crosses a line break.
+ */
+export function detectOrganisations(text: string): Hit[] {
+  const suffix = new RegExp(`^(?:${LEGAL_SUFFIX})$`, 'u');
+  const bySuffix = orgHits(
+    text,
+    ORG_BY_SUFFIX,
+    (v) => v.split(/[ \t]+/).length >= 2 && hasNameWord(v, suffix),
+  );
+  const byBank = orgHits(text, ORG_WITH_BANK, (v) => {
+    const words = v.split(/[ \t]+/);
+    return (
+      words.length >= 2 &&
+      words.length <= 6 &&
+      !/^Bank[ \t]+Holidays?$/.test(v) &&
+      hasNameWord(v, /^Bank$/)
+    );
+  });
+  return [...bySuffix, ...byBank];
+}
+
 // ---------- DATE and MONEY (detected, not masked by default) ----------
 
 const MONTH =
@@ -285,6 +365,7 @@ const DETECTORS: ((text: string) => Hit[])[] = [
   detectEmails,
   detectUrls,
   detectPhones,
+  detectOrganisations,
   detectDates,
   detectMoney,
 ];

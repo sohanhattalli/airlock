@@ -33,6 +33,7 @@ Split on paragraph boundaries into chunks of at most `chunk_chars` characters. N
 - email addresses;
 - phone numbers;
 - IBAN-shaped strings: two letters, two digits, then 11 to 30 letters or digits (single spaces allowed). They are masked even when the mod-97 check fails, because a mistyped IBAN still identifies someone. Whether the check passed is recorded on the entity, for the lab report only;
+- organisations: 1 to 5 capitalised words (allowing "&" and "of") followed by a legal suffix (LLC, L.L.C., Ltd, Limited, PJSC, PSC, Inc, Corp, plc, FZE, FZ-LLC, GmbH, SA, AG, LLP), or a capitalised sequence of 2 to 6 words containing "Bank"; never across a line break, and not when every name word is a role word ("the Company Ltd"); typed ORG;
 - UK sort codes: `NN-NN-NN` starting within 20 characters after the words "sort code" (any case), typed ACCOUNT;
 - payment card numbers;
 - national ID patterns;
@@ -71,7 +72,7 @@ The same value always gets the same placeholder across the whole document. Dates
 
 Per chunk, mode `PREFER_ON_DEVICE`, structured output, then a deterministic merge in code. Input is masked text only. When `cloud_enabled` is false, it runs as `ONLY_ON_DEVICE` instead, so it can never fall back to the cloud.
 
-The quick read prompt is versioned separately; the default is `quickRead.v2` (at most 3 obligations and 2 watch-outs per section; the merge still caps the document at 5 and 3).
+The merge keeps a money amount or a date only if it contains a digit, and drops any item that mentions a placeholder not in the entity map. The quick read prompt is versioned separately; the default is `quickRead.v2` (at most 3 obligations and 2 watch-outs per section; the merge still caps the document at 5 and 3).
 
 To shorten the wait, the quick read starts on each masked section as soon as masking finishes, while the person is still on the Shield screen. Until they confirm the masking, it runs `ONLY_ON_DEVICE`, so nothing reaches the cloud before they have approved what is masked. Changing the masking rereads only the sections whose masked text changed. After confirmation, any section still missing runs normally (`PREFER_ON_DEVICE`).
 
@@ -79,7 +80,7 @@ To shorten the wait, the quick read starts on each masked section as soon as mas
 
 Runs only after the user confirms a screen that shows what will be sent. Cloud first on the whole masked document, structured output. The request is sent `ONLY_IN_CLOUD`: with `PREFER_IN_CLOUD` the SDK silently re-ran the whole review on the device after a cloud error such as 429 (it falls back on any fetch error). The on-device fallback is instead the explicit lite review below, which runs only when offline or after a network failure, records why, and waits for the quick read to finish so the on-device model is never used twice at once.
 
-On 429 (rate limit or quota) the deep review and chat never back off and retry the same model, and never fall back to the device: they retry once with `cloud_model_deep_fallback`, and if that also returns 429 they stop with "The cloud review is busy. Try again in a minute." The ledger records the status, the model, the retry-after value and the quota named in the response, when given. The confirm screen may appear while the quick read is still running; the deep review then runs in the cloud while the quick read finishes on-device (pipeline state `reviewing`).
+On 429 (rate limit or quota) the deep review and chat never back off and retry the same model, and never fall back to the device: they retry once with `cloud_model_deep_fallback`, and if that also returns 429 they stop with "The cloud review is busy. Try again in a minute." The ledger records the status, the model, the retry-after value and the quota named in the response, when given. The same one-time switch applies when a deep model has not answered within `deep_timeout_s` (the call is abandoned; if both are too slow: "The cloud review is slow right now. Try again in a minute.") and on HTTP 500, 502, 503 or 504 (switch immediately, no backoff; if both fail, the labelled lite review runs). The confirm screen may appear while the quick read is still running; the deep review then runs in the cloud while the quick read finishes on-device (pipeline state `reviewing`).
 
 If the review cannot reach the cloud, rerun per chunk with a lighter prompt on the device and label it **"Lite review"** with its reason: "Offline" or "Cloud unavailable while online". The lite prompt (`liteReview.v2`) refers to people only by contract role (enforced: a placeholder or name in "why" is retried once, then that section's flags are dropped and logged), allows zero flags per section, skips standard boilerplate, and the lite review shows at most six flags, highest severity first. When the browser already reports being offline, or the cloud call fails with a network error, go straight to the lite review. A prompt too large for the on-device budget runs as `ONLY_IN_CLOUD`, because it could not fall back anyway. `cloud_enabled = false` never becomes a lite review: the deep review stops with its clear message.
 
@@ -207,6 +208,7 @@ Everything stored in Firestore contains placeholders, never original values.
 | `chunk_chars` | `2500` | Maximum chunk size in characters |
 | `max_doc_chars` | `60000` | Maximum document size in characters |
 | `prompt_version` | `"v1"` | Prompt set in use |
+| `deep_timeout_s` | `60` | Seconds a deep model may take before the deep review abandons it and tries the other deep model once. |
 | `cloud_enabled` | `true` | Kill switch for every cloud route. When false: mask and transcribe are unaffected (on-device only), quick read runs `ONLY_ON_DEVICE`, and deep review and chat are refused with a clear message before anything is sent. |
 | `max_chat_turns` | `10` | Follow-up chat limit |
 | `ondevice_max_input_tokens` | `6000` | Safety budget below the documented on-device input limit |

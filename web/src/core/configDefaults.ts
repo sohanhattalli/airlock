@@ -10,6 +10,8 @@ export const CONFIG_DEFAULTS = {
   max_doc_chars: 60000,
   prompt_version: 'v1',
   cloud_enabled: true,
+  /** Seconds a deep model may take before it is abandoned and the other deep model is tried. */
+  deep_timeout_s: 60,
   max_chat_turns: 10,
   ondevice_max_input_tokens: 6000,
 } as const;

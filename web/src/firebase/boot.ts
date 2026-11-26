@@ -21,6 +21,7 @@ const gateway = createGateway({
     cloudModelFast: config.getCloudModelFast,
     cloudModelDeep: config.getCloudModelDeep,
     cloudModelDeepFallback: config.getCloudModelDeepFallback,
+    deepTimeoutMs: () => config.getDeepTimeoutS() * 1000,
     ondeviceMaxInputTokens: config.getOndeviceMaxInputTokens,
   },
 });

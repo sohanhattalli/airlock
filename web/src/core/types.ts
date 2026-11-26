@@ -108,6 +108,8 @@ export interface LedgerEntry {
   usage?: TokenUsage;
   /** Set when the cloud answered 429 (rate limit or quota). */
   rateLimit?: { status: number; model: string | null; retryAfter?: string; quota?: string };
+  /** Set when the call was abandoned because the model had not answered in time. */
+  timeout?: { afterMs: number; model: string | null };
 }
 
 /** Result of the quick read step, merged across chunks. */

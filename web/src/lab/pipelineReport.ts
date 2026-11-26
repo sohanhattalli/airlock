@@ -32,7 +32,7 @@ export function pipelineReport(
     '| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |',
     ...calls.map(
       (e) =>
-        `| ${e.step} | ${e.promptVersion} | ${e.settings.cloudModel ?? 'on-device'} | ${e.routeUsed ?? '—'} | ${e.ok ? 'yes' : 'no'} | ${e.finishReason ?? '—'} | ${e.usage?.thoughtsTokens ?? '—'} | ${e.usage?.outputTokens ?? '—'} | ${e.settings.maxOutputTokens ?? '—'} | ${e.rateLimit ? `429 retry ${e.rateLimit.retryAfter ?? '?'} ${e.rateLimit.quota ?? ''}` : '—'} | ${(e.ms / 1000).toFixed(1)} | ${cell(e.error ?? e.note ?? '')} |`,
+        `| ${e.step} | ${e.promptVersion} | ${e.settings.cloudModel ?? 'on-device'} | ${e.routeUsed ?? '—'} | ${e.ok ? 'yes' : 'no'} | ${e.finishReason ?? '—'} | ${e.usage?.thoughtsTokens ?? '—'} | ${e.usage?.outputTokens ?? '—'} | ${e.settings.maxOutputTokens ?? '—'} | ${e.rateLimit ? `429 retry ${e.rateLimit.retryAfter ?? '?'} ${e.rateLimit.quota ?? ''}` : e.timeout ? `timeout ${Math.round(e.timeout.afterMs / 1000)} s` : '—'} | ${(e.ms / 1000).toFixed(1)} | ${cell(e.error ?? e.note ?? '')} |`,
     ),
     '',
     `## Entities (${doc.map.entities.length}; shield ${doc.map.shieldLevel})`,

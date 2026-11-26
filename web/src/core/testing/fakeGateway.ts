@@ -59,8 +59,14 @@ export function fakeGateway(responder: Responder, config: Partial<GatewayConfig>
   const createModel = (params: HybridParams): ModelLike => {
     created.push(params);
     return {
-      generateContent: async (prompt: string) => {
-        const r = await answer(prompt);
+      generateContent: async (prompt: string, options?: { signal?: AbortSignal }) => {
+        // Honour the abort signal the way the SDK does: reject with an AbortError.
+        const aborted = new Promise<never>((_, reject) => {
+          options?.signal?.addEventListener('abort', () =>
+            reject(Object.assign(new Error('The operation was aborted.'), { name: 'AbortError' })),
+          );
+        });
+        const r = await Promise.race([answer(prompt), aborted]);
         return { response: asResponse(r) };
       },
       initializeDeviceModel: async () => {},

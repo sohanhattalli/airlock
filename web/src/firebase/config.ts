@@ -74,6 +74,10 @@ export function isCloudEnabled(): boolean {
     CONFIG_DEFAULTS.cloud_enabled,
   );
 }
+/** Seconds before a deep review call is abandoned for the other deep model. */
+export function getDeepTimeoutS(): number {
+  return num('deep_timeout_s');
+}
 /** Maximum follow-up chat turns. */
 export function getMaxChatTurns(): number {
   return num('max_chat_turns');

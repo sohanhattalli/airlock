@@ -142,6 +142,22 @@ export function rateLimitInfo(error: unknown): RateLimitInfo | null {
   return info;
 }
 
+/** Both deep models were too slow. Nothing was shown, and no on-device review ran in its place. */
+export class CloudSlowError extends GatewayError {
+  readonly afterMs: number;
+  constructor(afterMs: number) {
+    super('CloudSlowError', 'The cloud review is slow right now. Try again in a minute.');
+    this.afterMs = afterMs;
+  }
+}
+
+/** True for HTTP 500, 502, 503 or 504 from the cloud. */
+export function isServerError(error: unknown): boolean {
+  const e = error as { message?: unknown; customErrorData?: { status?: unknown } } | null;
+  const status = Number(e?.customErrorData?.status);
+  return [500, 502, 503, 504].includes(status) || /\[50[0234]\b/.test(String(e?.message ?? ''));
+}
+
 /** Both deep models answered 429. Nothing was shown, and no on-device review ran in its place. */
 export class CloudBusyError extends GatewayError {
   readonly info: RateLimitInfo;
@@ -273,6 +289,9 @@ function thinkingFor(spec: StepSpec, model: string | null): string | null {
   if (spec.thinkingLevel !== BY_MODEL) return spec.thinkingLevel;
   return model ? deepThinkingLevel(model) : null;
 }
+
+/** Used when the config does not provide deep_timeout_s. */
+export const DEFAULT_DEEP_TIMEOUT_MS = 60_000;
 
 const DIAGNOSTIC_MAX_OUTPUT_TOKENS = 2048;
 
@@ -435,7 +454,10 @@ export interface ResponseLike {
 }
 
 export interface ModelLike {
-  generateContent(prompt: string): Promise<{ response: ResponseLike }>;
+  generateContent(
+    prompt: string,
+    options?: { signal?: AbortSignal },
+  ): Promise<{ response: ResponseLike }>;
   initializeDeviceModel(onDownloadProgress?: (progressValue: number) => void): Promise<void>;
   startChat?(params: { history: Content[] }): ChatLike;
 }
@@ -452,8 +474,10 @@ export interface GatewayConfig {
   cloudEnabled(): boolean;
   cloudModelFast(): string;
   cloudModelDeep(): string;
-  /** Tried once when the deep model returns 429; omit to disable the switch. */
+  /** Tried once when the deep model returns 429, times out or fails with 5xx; omit to disable. */
   cloudModelDeepFallback?(): string;
+  /** How long a deep review call may take before it is abandoned (default 60 s). */
+  deepTimeoutMs?(): number;
   ondeviceMaxInputTokens(): number;
 }
 
@@ -582,6 +606,8 @@ export function createGateway(deps: GatewayDeps): Gateway {
     guard?: ((json: unknown, text: string) => string | null) | undefined;
     /** Deep steps stop on 429 (after one switch of model) instead of backing off. */
     busyStops?: boolean;
+    /** Abandon a call that has not answered in this many milliseconds (deep review only). */
+    timeoutMs?: number;
   }
 
   function refuse(ctx: CallContext, error: GatewayError): never {
@@ -650,8 +676,21 @@ export function createGateway(deps: GatewayDeps): Gateway {
       for (let transient = 0; ; transient++) {
         attempt++;
         const t0 = now();
+        const controller = ctx.timeoutMs ? new AbortController() : null;
+        let timedOut = false;
+        const timer =
+          controller && ctx.timeoutMs
+            ? setTimeout(() => {
+                timedOut = true;
+                controller.abort();
+              }, ctx.timeoutMs)
+            : null;
         try {
-          const result = await instance.generateContent(prompt);
+          const result = await instance.generateContent(
+            prompt,
+            controller ? { signal: controller.signal } : undefined,
+          );
+          if (timer) clearTimeout(timer);
           answer = {
             text: result.response.text(),
             route: toRoute(result.response.inferenceSource),
@@ -660,7 +699,9 @@ export function createGateway(deps: GatewayDeps): Gateway {
           };
           break;
         } catch (error) {
+          if (timer) clearTimeout(timer);
           const limited = rateLimitInfo(error);
+          const slow = timedOut && ctx.timeoutMs !== undefined;
           ledger.append({
             ...base,
             kind: 'call',
@@ -671,13 +712,20 @@ export function createGateway(deps: GatewayDeps): Gateway {
             ms: Math.round(now() - t0),
             attempt,
             ok: false,
-            error: describe(error),
+            error: slow
+              ? `TimeoutError: no answer from ${base.settings.cloudModel ?? 'the model'} within ${Math.round((ctx.timeoutMs ?? 0) / 1000)} s; abandoned.`
+              : describe(error),
             ...(limited ? { rateLimit: { ...limited, model: base.settings.cloudModel } } : {}),
+            ...(slow
+              ? { timeout: { afterMs: ctx.timeoutMs ?? 0, model: base.settings.cloudModel } }
+              : {}),
           });
-          // Deep steps on 429: never wait and retry the same model; try the other deep model once, then stop.
-          if (limited && ctx.busyStops) {
+          // Deep steps on 429, a timeout or a 5xx: never wait and retry the same model; try the
+          // other deep model once, then stop with a clear message (5xx: let the caller fall back).
+          if (ctx.busyStops && (limited || slow || isServerError(error))) {
             if (alternate && !switched) {
               switched = true;
+              const reason = limited ? '429' : slow ? 'timeout' : 'server error';
               instance = alternate.model();
               longer = alternate.longer;
               base = {
@@ -687,11 +735,13 @@ export function createGateway(deps: GatewayDeps): Gateway {
                   cloudModel: alternate.cloudModel,
                   thinkingLevel: alternate.thinkingLevel,
                 },
-                note: `429 from ${base.settings.cloudModel ?? 'the deep model'}; retried once with ${alternate.cloudModel}.`,
+                note: `${reason} from ${base.settings.cloudModel ?? 'the deep model'}; retried once with ${alternate.cloudModel}.`,
               };
               continue;
             }
-            throw new CloudBusyError(ctx.step, limited);
+            if (limited) throw new CloudBusyError(ctx.step, limited);
+            if (slow) throw new CloudSlowError(ctx.timeoutMs ?? 0);
+            throw error;
           }
           const delay = BACKOFF_MS[transient];
           if (delay !== undefined && isTransient(error)) {
@@ -814,6 +864,9 @@ export function createGateway(deps: GatewayDeps): Gateway {
         step: req.step,
         guard: req.guard,
         busyStops: spec.cloudModel === 'deep',
+        ...(req.step === 'deepReview'
+          ? { timeoutMs: config.deepTimeoutMs?.() ?? DEFAULT_DEEP_TIMEOUT_MS }
+          : {}),
       };
       if (req.allowRaw && !spec.raw) {
         refuse(

@@ -9,6 +9,7 @@ import {
   detectLicences,
   detectLongDigitRuns,
   detectMoney,
+  detectOrganisations,
   detectPassports,
   detectPhones,
   detectSortCodes,
@@ -18,6 +19,8 @@ import {
   luhnValid,
   type Hit,
 } from './detectors';
+import { loadFixtures } from './testing/fixtures';
+import { normKey } from './text';
 
 type Detector = (text: string) => Hit[];
 
@@ -287,5 +290,50 @@ describe('detect', () => {
     const hits = detect(text);
     for (const h of hits) expect(text.slice(h.start, h.end)).toBe(h.value);
     expect(hits.map((h) => h.type)).toEqual(['PHONE', 'EMAIL', 'DATE', 'MONEY']);
+  });
+});
+
+describe('detectOrganisations', () => {
+  const values = (t: string) => detectOrganisations(t).map((h) => h.value);
+
+  it.each([
+    ["rent to the Landlord's account at Gulf Crescent Bank PJSC, IBAN", 'Gulf Crescent Bank PJSC'],
+    [
+      'sent to Saffron Dunes Property Management LLC, Office 305',
+      'Saffron Dunes Property Management LLC',
+    ],
+    ['(1) Halden & Rowe Engineering Ltd, a company', 'Halden & Rowe Engineering Ltd'],
+    [
+      'introduced by Kestrel Recruitment Partners Ltd. No fee is payable',
+      'Kestrel Recruitment Partners Ltd',
+    ],
+    [
+      'We are pleased to join Brightwater Analytics Inc. (the "Company")',
+      'Brightwater Analytics Inc.',
+    ],
+    ['BRIGHTWATER ANALYTICS INC.\n4100 Quarry Hill Avenue', 'BRIGHTWATER ANALYTICS INC.'],
+    ['paid by Bank of Ireland today', 'Bank of Ireland'],
+    ['Acme Widgets GmbH and Zeta Holdings LLP signed', 'Acme Widgets GmbH'],
+    ['through Coastal Savings Bank to', 'Coastal Savings Bank'],
+  ])('finds %j', (text, value) => {
+    expect(values(text)).toContain(value);
+  });
+
+  it.each([
+    'a limited company with no name',
+    'paid by bank transfer',
+    'closed on a Bank Holiday weekend',
+    'The Company Ltd',
+    'RESIDENTIAL TENANCY AGREEMENT\nLtd',
+  ])('ignores %j', (text) => {
+    expect(values(text)).toEqual([]);
+  });
+
+  it('finds no false positives on any fixture, and only finds truth organisations', () => {
+    for (const f of loadFixtures()) {
+      const truth = f.truth.entities.filter((e) => e.type === 'ORG').map((e) => normKey(e.value));
+      for (const h of detectOrganisations(f.text))
+        expect(truth, `${f.name}: ${h.value}`).toContain(normKey(h.value));
+    }
   });
 });

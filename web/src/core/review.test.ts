@@ -16,6 +16,7 @@ import { buildEntityMap } from './entityMap';
 import {
   CloudBusyError,
   CloudDisabledError,
+  CloudSlowError,
   deepThinkingLevel,
   OutputGuardError,
   rateLimitInfo,
@@ -1345,5 +1346,166 @@ describe('429 from the cloud', () => {
     expect(
       ((await p.settled()) as Extract<PipelineState, { status: 'done' }>).review.liteReason,
     ).toBe('Offline: the review ran on this device.');
+  });
+});
+
+// ---------- organisations, timeouts, 5xx and quick read filters ----------
+
+describe('missed organisation (tenancy-dubai leak)', () => {
+  it('the organisation detector masks Gulf Crescent Bank PJSC even when the model misses it', async () => {
+    const f = fixture('tenancy-dubai');
+    const missBank: Responder = (prompt, kind) => {
+      if (kind !== 'mask') return responder(f)(prompt, kind);
+      const chunk = block(prompt);
+      const entities = f.truth.entities
+        .filter(
+          (e) =>
+            ['PERSON', 'ORG', 'ADDRESS', 'ID'].includes(e.type) &&
+            e.value !== 'Gulf Crescent Bank PJSC' &&
+            chunk.includes(e.value),
+        )
+        .map((e) => ({ text: e.value, type: e.type }));
+      return { text: JSON.stringify({ entities }), source: ON_DEVICE };
+    };
+    const run = await runAll(f, missBank);
+    const done = run.state as Extract<PipelineState, { status: 'done' }>;
+    expect(done.status).toBe('done');
+    expect(done.doc.map.entities.find((e) => e.value === 'Gulf Crescent Bank PJSC')).toMatchObject({
+      type: 'ORG',
+      source: 'detector',
+    });
+    expect(cloudPayloadLeaks(run.ledger.entriesFor('doc-1'), f.truth)).toEqual([]);
+  });
+});
+
+describe('deep review timeout and server errors', () => {
+  const f = fixture('tenancy-dubai');
+  const map = buildEntityMap(
+    'd',
+    f.text,
+    [],
+    f.truth.entities.map((e) => ({ text: e.value, type: e.type })),
+    'full',
+  );
+  const masked = mask(f.text, map);
+  const opts = { promptVersion: 'v1', chunkChars: 2500, online: true };
+  const cfg = {
+    cloudModelDeep: () => 'gemini-3.8-flash',
+    cloudModelDeepFallback: () => 'gemini-4-hydrogen',
+    deepTimeoutMs: () => 40,
+  };
+  const never: Responder = () => new Promise(() => {});
+
+  it('abandons a slow model after the timeout and tries the other one once', async () => {
+    let n = 0;
+    const fake = fakeGateway(
+      responder(f, {
+        deepReview: (p) =>
+          ++n === 1
+            ? never(p, 'deepReview')
+            : { text: honestReview(f, block(p)), source: IN_CLOUD },
+      }),
+      cfg,
+    );
+    const r = await deepReview('d', masked, map, fake.gateway, opts);
+    expect(r.lite).toBe(false);
+    const calls = fake.ledger.entriesFor('d').filter((e) => e.step === 'deepReview');
+    expect(calls[0]).toMatchObject({
+      ok: false,
+      timeout: { afterMs: 40, model: 'gemini-3.8-flash' },
+      error: expect.stringMatching(/^TimeoutError: no answer from gemini-3.8-flash within 0 s/),
+    });
+    expect(calls[1]).toMatchObject({
+      ok: true,
+      settings: { cloudModel: 'gemini-4-hydrogen' },
+      note: expect.stringMatching(/^timeout from gemini-3.8-flash/),
+    });
+  });
+
+  it('shows "The cloud review is slow right now" when both models time out, without a lite review', async () => {
+    const fake = fakeGateway(responder(f, { deepReview: never }), cfg);
+    const err = await deepReview('d', masked, map, fake.gateway, opts).catch((e: unknown) => e);
+    expect(err).toBeInstanceOf(CloudSlowError);
+    expect((err as Error).message).toBe(
+      'The cloud review is slow right now. Try again in a minute.',
+    );
+    expect(
+      fake.ledger
+        .entriesFor('d')
+        .filter((e) => e.timeout)
+        .map((e) => e.timeout!.model),
+    ).toEqual(['gemini-3.8-flash', 'gemini-4-hydrogen']);
+    expect(fake.prompts.some((p) => p.kind === 'liteReview')).toBe(false);
+  });
+
+  it('switches model immediately on a 500, with no backoff retry on the same model', async () => {
+    const server = () =>
+      Object.assign(new Error('[500 Internal Server Error] oops'), {
+        code: 'AI/fetch-error',
+        customErrorData: { status: 500 },
+      });
+    let n = 0;
+    const fake = fakeGateway(
+      responder(f, {
+        deepReview: (p) =>
+          ++n === 1 ? server() : { text: honestReview(f, block(p)), source: IN_CLOUD },
+      }),
+      cfg,
+    );
+    const r = await deepReview('d', masked, map, fake.gateway, opts);
+    expect(r.lite).toBe(false);
+    expect(fake.created.map((c) => c.inCloudParams?.model)).toEqual([
+      'gemini-3.8-flash',
+      'gemini-4-hydrogen',
+    ]);
+    expect(fake.prompts.filter((p) => p.kind === 'deepReview')).toHaveLength(2);
+    // Two 500s: the lite review runs, labelled.
+    const both = fakeGateway(responder(f, { deepReview: () => server() }), cfg);
+    const lite = await deepReview('d', masked, map, both.gateway, opts);
+    expect(lite.liteReason).toMatch(/^Cloud unavailable while online/);
+    expect(both.prompts.filter((p) => p.kind === 'deepReview')).toHaveLength(2);
+  });
+});
+
+describe('quick read merge filters', () => {
+  const part = (p: Partial<QuickReadChunk>) => ({
+    result: {
+      docType: 'Lease',
+      parties: [],
+      keyDates: [],
+      money: [],
+      obligations: [],
+      watchOuts: [],
+      ...p,
+    },
+    route: 'ON_DEVICE' as const,
+  });
+
+  it('keeps money and dates only with a digit, and drops unknown placeholders', () => {
+    const known = new Set(['[PERSON_1]', '[ORG_1]']);
+    const qr = mergeQuickReads(
+      [
+        part({
+          parties: ['[PERSON_1]', '[PERSON_7]', 'the Tenant'],
+          money: [
+            { label: 'Rent', amount: 'AED 96,000' },
+            { label: "Three months' rent", amount: "three months' rent" },
+            { label: 'Paid to [ORG_9]', amount: 'AED 10' },
+          ],
+          keyDates: [
+            { label: 'Start', date: '15 January 2027' },
+            { label: 'Renewal', date: 'on renewal' },
+          ],
+          obligations: ['Pay [PERSON_1] rent', 'Tell [PERSON_4] first'],
+          watchOuts: ['[ORG_1] may enter'],
+        }),
+      ],
+      known,
+    );
+    expect(qr.parties).toEqual(['[PERSON_1]', 'the Tenant']);
+    expect(qr.money).toEqual([{ label: 'Rent', amount: 'AED 96,000' }]);
+    expect(qr.keyDates).toEqual([{ label: 'Start', date: '15 January 2027' }]);
+    expect(qr.obligations).toEqual(['Pay [PERSON_1] rent']);
+    expect(qr.watchOuts).toEqual(['[ORG_1] may enter']);
   });
 });

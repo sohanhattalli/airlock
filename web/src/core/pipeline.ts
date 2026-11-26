@@ -305,12 +305,13 @@ export function createPipeline(deps: PipelineDeps): Pipeline {
       .map((m) => cache.get(key(m)))
       .filter((r): r is SectionResult => r !== undefined);
     const complete = done.length === doc.sections.length;
-    const partial = done.length > 0 ? mergeQuickReads(done) : null;
+    const known = new Set(doc.map.entities.map((e) => e.placeholder));
+    const partial = done.length > 0 ? mergeQuickReads(done, known) : null;
     return {
       done: done.length,
       total: doc.sections.length,
       partial,
-      result: complete ? (partial ?? mergeQuickReads([])) : null,
+      result: complete ? (partial ?? mergeQuickReads([], known)) : null,
       ...(earlyError !== undefined && early ? { earlyError } : {}),
     };
   };

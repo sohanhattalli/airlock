@@ -1,6 +1,6 @@
 import { useMemo, useRef, useState, type ReactNode } from 'react';
 import { ChatLimitError, ChatOfflineError, createReviewChat, type ReviewChat } from '../core/chat';
-import { CloudBusyError } from '../core/gateway';
+import { CloudBusyError, CloudSlowError } from '../core/gateway';
 import { createPipeline, type PipelineState } from '../core/pipeline';
 import { DEFAULT_QUICK_READ_VERSION } from '../core/quickRead';
 import { buildReceipt, receiptSummary, splitPayload } from '../core/receipt';
@@ -316,6 +316,12 @@ export function PipelinePanel({
           <p className="font-semibold">
             {ranName ?? 'Run'} failed during {state.during}
           </p>
+          {state.error instanceof CloudSlowError && (
+            <p className="mt-1 rounded border border-amber-300 bg-amber-50 p-2 text-base">
+              {state.error.message} (Both deep models took longer than{' '}
+              {Math.round(state.error.afterMs / 1000)} s.)
+            </p>
+          )}
           {state.error instanceof CloudBusyError && (
             <p className="mt-1 rounded border border-amber-300 bg-amber-50 p-2 text-base">
               {state.error.message}
@@ -344,7 +350,7 @@ export function PipelinePanel({
                 <th>limit</th>
                 <th>thinking</th>
                 <th>model</th>
-                <th>429</th>
+                <th>429 / timeout</th>
                 <th>s</th>
               </tr>
             </thead>
@@ -367,7 +373,9 @@ export function PipelinePanel({
                   <td>
                     {e.rateLimit
                       ? `429${e.rateLimit.retryAfter ? `, retry ${e.rateLimit.retryAfter}` : ''}${e.rateLimit.quota ? `, ${e.rateLimit.quota}` : ''}`
-                      : '—'}
+                      : e.timeout
+                        ? `timeout after ${Math.round(e.timeout.afterMs / 1000)} s`
+                        : '—'}
                   </td>
                   <td>{(e.ms / 1000).toFixed(1)}</td>
                 </tr>
