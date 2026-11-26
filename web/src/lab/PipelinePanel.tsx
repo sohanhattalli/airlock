@@ -127,6 +127,7 @@ export function PipelinePanel({
 
   // The fixture the displayed result came from. Scoring always uses this one, never the dropdown.
   const [ranName, setRanName] = useState<string | null>(null);
+  const [docId, setDocId] = useState<string | null>(null);
   const [settings, setSettings] = useState<RunSettings>({
     overlap: true,
     shieldSeconds: 20,
@@ -143,6 +144,7 @@ export function PipelinePanel({
     setTotalMs(null);
     setState({ status: 'idle' });
     setRanName(null);
+    setDocId(null);
   };
 
   const run = async () => {
@@ -151,7 +153,13 @@ export function PipelinePanel({
     clear();
     setRanName(chosen.name);
     setRanSettings(settings);
-    setTotalMs(await runToEnd(services, chosen.text, settings, setState));
+    setTotalMs(
+      await runToEnd(services, chosen.text, settings, (s) => {
+        if ('docId' in s) setDocId(s.docId);
+        else if ('doc' in s) setDocId(s.doc.docId);
+        setState(s);
+      }),
+    );
   };
 
   const ask = async (done: Done) => {
@@ -184,7 +192,9 @@ export function PipelinePanel({
 
   const busy = !['idle', 'done', 'error'].includes(state.status);
   const done = state.status === 'done' ? state : null;
-  const entries = done ? services.ledger.entriesFor(done.doc.docId) : [];
+  // Read for failed runs too: that is when the finish reason matters most.
+  const entries = docId ? services.ledger.entriesFor(docId) : [];
+  const calls = entries.filter((e) => e.kind === 'call');
   const leaks = done && fixture ? cloudPayloadLeaks(entries, fixture.truth) : [];
   const planted =
     done && fixture ? plantedIssuesFound(done.review, fixture.truth, done.doc.map) : [];
@@ -278,6 +288,50 @@ export function PipelinePanel({
           </p>
           <ErrorView error={state.error} online={online} />
         </div>
+      )}
+
+      {calls.length > 0 && !busy && (
+        <details className="mt-3 text-sm" open={state.status === 'error'}>
+          <summary className="cursor-pointer font-semibold">Model calls ({calls.length})</summary>
+          <table className="mt-1 w-full text-left font-mono text-xs">
+            <thead className="text-slate-500">
+              <tr>
+                <th>step</th>
+                <th>route</th>
+                <th>ok</th>
+                <th>finish</th>
+                <th>thinking tokens</th>
+                <th>output tokens</th>
+                <th>limit</th>
+                <th>thinking</th>
+                <th>s</th>
+              </tr>
+            </thead>
+            <tbody>
+              {calls.map((e) => (
+                <tr
+                  key={e.id}
+                  className={`border-t ${e.finishReason === 'MAX_TOKENS' ? 'bg-red-50' : ''}`}
+                  title={e.error ?? e.note ?? ''}
+                >
+                  <td>{e.step}</td>
+                  <td>{e.routeUsed ?? '—'}</td>
+                  <td>{e.ok ? 'yes' : 'no'}</td>
+                  <td>{e.finishReason ?? '—'}</td>
+                  <td>{e.usage?.thoughtsTokens?.toLocaleString('en') ?? '—'}</td>
+                  <td>{e.usage?.outputTokens?.toLocaleString('en') ?? '—'}</td>
+                  <td>{e.settings.maxOutputTokens?.toLocaleString('en') ?? '—'}</td>
+                  <td>{e.settings.thinkingLevel ?? '—'}</td>
+                  <td>{(e.ms / 1000).toFixed(1)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+          <p className="mt-1 text-xs text-slate-500">
+            On-device calls report no finish reason or token counts. Hover a row for its error or
+            note.
+          </p>
+        </details>
       )}
 
       {done && fixture && receipt && shown && (
@@ -437,7 +491,8 @@ export function PipelinePanel({
                 <details key={e.id} className="mt-2 rounded border p-2">
                   <summary className="cursor-pointer font-mono text-xs">
                     {e.step} · {e.promptVersion} · {e.charsIn.toLocaleString('en')} characters ·
-                    attempt {e.attempt}
+                    attempt {e.attempt} · finish {e.finishReason ?? '—'} · thinking tokens{' '}
+                    {e.usage?.thoughtsTokens ?? '—'}
                   </summary>
                   <pre className="mt-1 max-h-96 overflow-auto whitespace-pre-wrap text-xs">
                     {splitPayload(e.payload).map((part, i) => (

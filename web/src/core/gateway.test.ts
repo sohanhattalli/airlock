@@ -303,13 +303,14 @@ describe('gateway after calling', () => {
       mode: InferenceMode.PREFER_ON_DEVICE,
       inCloudParams: {
         model: 'gemini-3.5-flash-lite',
-        generationConfig: { maxOutputTokens: 1024, responseMimeType: 'application/json' },
+        generationConfig: { maxOutputTokens: 4096, responseMimeType: 'application/json' },
       },
     });
     expect(ledger.entriesFor('doc')[0]!.settings).toEqual({
       cloudModel: 'gemini-3.5-flash-lite',
-      maxOutputTokens: 1024,
+      maxOutputTokens: 4096,
       schema: 'test.quickRead',
+      thinkingLevel: null,
     });
   });
 

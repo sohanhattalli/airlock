@@ -68,6 +68,16 @@ export interface ModelSettings {
   maxOutputTokens: number | null;
   /** Name of the response schema, or null for free text. */
   schema: string | null;
+  /** Cloud thinking level, or null for the model's default (and for on-device steps). */
+  thinkingLevel?: string | null;
+}
+
+/** Token counts the cloud reports for one response. On-device responses report none. */
+export interface TokenUsage {
+  promptTokens?: number;
+  outputTokens?: number;
+  /** Thinking tokens, which count against maxOutputTokens. */
+  thoughtsTokens?: number;
 }
 
 /** One record in the outbound ledger: written for every model call, refusal and pipeline event. */
@@ -93,6 +103,9 @@ export interface LedgerEntry {
   ok: boolean;
   error?: string;
   note?: string;
+  /** Why the model stopped, for example "STOP" or "MAX_TOKENS". Cloud responses only. */
+  finishReason?: string;
+  usage?: TokenUsage;
 }
 
 /** Result of the quick read step, merged across chunks. */

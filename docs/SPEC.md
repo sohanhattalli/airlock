@@ -79,6 +79,8 @@ If the route used is `ON_DEVICE` (offline), discard that result, rerun per chunk
 
 Each flag's quote is checked against the masked document (whitespace and quotation marks normalised). A near match (at least 80% of the quote's words in one sentence) is replaced by that sentence and marked repaired; anything else is kept and labelled unverified.
 
+Thinking counts against the output limit, and `gemini-4-hydrogen` cannot turn thinking off, so the cloud steps set explicit limits: deep review 16,384 output tokens with thinking level HIGH, chat 8,192 with HIGH, quick read fallback 4,096 with the fast model's default. A cloud response that stops with finish reason `MAX_TOKENS` is never retried with the same settings: it is retried once with double the limit, then fails with a clear "review was too long" error. On-device responses report no finish reason; a cut-off one fails the schema check and is retried once.
+
 An output guard rejects a response that contains a placeholder not in the entity map, a URL or email address not in the masked document, an original value from the entity map, or more than ten flags. It retries once, then fails with a clear error; the broken rule is written to the ledger.
 
 ### Step 6: Follow-up chat
@@ -131,8 +133,10 @@ LedgerEntry {
   kind: call | blocked | event,   // blocked: refused before sending; event: e.g. a re-chunk
   step, modeRequested, routeUsed,
   charsIn, charsOut, payload, ms, at, promptVersion,
-  settings: { cloudModel, maxOutputTokens, schema },   // AGENTS.md R11
-  attempt, ok, error?, note?
+  settings: { cloudModel, maxOutputTokens, schema, thinkingLevel },   // AGENTS.md R11
+  attempt, ok, error?, note?,
+  finishReason?,                                   // cloud only, e.g. STOP or MAX_TOKENS
+  usage?: { promptTokens?, outputTokens?, thoughtsTokens? }   // cloud only
 }
 
 QuickRead {

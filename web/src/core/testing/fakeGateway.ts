@@ -15,7 +15,26 @@ export function promptKind(prompt: string): PromptKind {
   return 'other';
 }
 
-export type Reply = { text: string; source?: string } | Error;
+export type Reply =
+  { text: string; source?: string; finishReason?: string; thoughtsTokens?: number } | Error;
+
+/** The response shape the SDK returns, including finishReason and usage when given. */
+function asResponse(r: Exclude<Reply, Error>) {
+  return {
+    text: () => r.text,
+    inferenceSource: r.source ?? IN_CLOUD,
+    ...(r.finishReason ? { candidates: [{ finishReason: r.finishReason }] } : {}),
+    ...(r.thoughtsTokens !== undefined
+      ? {
+          usageMetadata: {
+            promptTokenCount: 100,
+            candidatesTokenCount: 50,
+            thoughtsTokenCount: r.thoughtsTokens,
+          },
+        }
+      : {}),
+  };
+}
 export type Responder = (prompt: string, kind: PromptKind) => Reply | Promise<Reply>;
 
 export const ON_DEVICE = InferenceSource.ON_DEVICE;
@@ -39,7 +58,7 @@ export function fakeGateway(responder: Responder, config: Partial<GatewayConfig>
     return {
       generateContent: async (prompt: string) => {
         const r = await answer(prompt);
-        return { response: { text: () => r.text, inferenceSource: r.source ?? IN_CLOUD } };
+        return { response: asResponse(r) };
       },
       initializeDeviceModel: async () => {},
       startChat: ({ history }) => {
@@ -54,10 +73,7 @@ export function fakeGateway(responder: Responder, config: Partial<GatewayConfig>
             }
             return {
               stream: stream(),
-              response: Promise.resolve({
-                text: () => r.text,
-                inferenceSource: r.source ?? IN_CLOUD,
-              }),
+              response: Promise.resolve(asResponse(r)),
             };
           },
         };

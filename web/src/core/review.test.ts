@@ -12,7 +12,7 @@ import {
 import { ChatLimitError, ChatOfflineError, createReviewChat } from './chat';
 import { deepReview } from './deepReview';
 import { buildEntityMap } from './entityMap';
-import { CloudDisabledError, OutputGuardError } from './gateway';
+import { CloudDisabledError, OutputGuardError, ResponseTooLongError, SchemaError } from './gateway';
 import { createLedger } from './ledger';
 import { mask } from './mask';
 import { createPipeline, IngestError, PipelineStateError, type PipelineState } from './pipeline';
@@ -890,5 +890,137 @@ describe('quickRead.v2', () => {
       validate(QUICK_READ_SCHEMAS.v1!.def, { ...ok, obligations: ['a', 'b', 'c', 'd'] }).ok,
     ).toBe(true);
     expect(getPrompt('quickRead', 'v2').text).toMatch(/up to three things the signer must do/);
+  });
+});
+
+// ---------- truncated responses ----------
+
+describe('truncated responses (finishReason MAX_TOKENS)', () => {
+  const f = fixture('tenancy-dubai');
+  const map = buildEntityMap(
+    'd',
+    f.text,
+    [],
+    f.truth.entities.map((e) => ({ text: e.value, type: e.type })),
+    'full',
+  );
+  const masked = mask(f.text, map);
+  const opts = { promptVersion: 'v1', chunkChars: 2500 };
+  const cut = (p: string) => {
+    const full = honestReview(f, block(p));
+    return {
+      text: full.slice(0, Math.floor(full.length / 2)),
+      source: IN_CLOUD,
+      finishReason: 'MAX_TOKENS',
+      thoughtsTokens: 15800,
+    };
+  };
+
+  it('sets explicit limits and thinking for the cloud steps', async () => {
+    const fake = fakeGateway(responder(f));
+    await deepReview('d', masked, map, fake.gateway, opts);
+    expect(fake.created.find((c) => c.inCloudParams?.model === 'gemini-4-hydrogen')).toMatchObject({
+      inCloudParams: {
+        generationConfig: { maxOutputTokens: 16384, thinkingConfig: { thinkingLevel: 'HIGH' } },
+      },
+    });
+    expect(fake.ledger.entriesFor('d')[0]!.settings).toMatchObject({
+      maxOutputTokens: 16384,
+      thinkingLevel: 'HIGH',
+    });
+  });
+
+  it('retries once with a higher limit, then succeeds, and records finishReason and thinking tokens', async () => {
+    let n = 0;
+    const fake = fakeGateway(
+      responder(f, {
+        deepReview: (p) =>
+          ++n === 1
+            ? cut(p)
+            : {
+                text: honestReview(f, block(p)),
+                source: IN_CLOUD,
+                finishReason: 'STOP',
+                thoughtsTokens: 9000,
+              },
+      }),
+    );
+    const r = await deepReview('d', masked, map, fake.gateway, opts);
+    expect(r.lite).toBe(false);
+    const calls = fake.ledger.entriesFor('d').filter((e) => e.step === 'deepReview');
+    expect(calls).toHaveLength(2);
+    expect(calls[0]).toMatchObject({
+      ok: false,
+      finishReason: 'MAX_TOKENS',
+      usage: { thoughtsTokens: 15800 },
+      error: expect.stringMatching(/^MAX_TOKENS: stopped at 16384/),
+    });
+    expect(calls[1]).toMatchObject({
+      ok: true,
+      finishReason: 'STOP',
+      usage: { thoughtsTokens: 9000 },
+      settings: { maxOutputTokens: 32768 },
+    });
+    expect(fake.created.map((c) => c.inCloudParams?.generationConfig?.maxOutputTokens)).toEqual([
+      16384, 32768,
+    ]);
+  });
+
+  it('fails with "review was too long", not SchemaError, if the higher limit is not enough either', async () => {
+    const fake = fakeGateway(responder(f, { deepReview: cut }));
+    const err = await deepReview('d', masked, map, fake.gateway, opts).catch((e: unknown) => e);
+    expect(err).toBeInstanceOf(ResponseTooLongError);
+    expect(err).not.toBeInstanceOf(SchemaError);
+    expect((err as Error).message).toMatch(
+      /The review was too long to finish within 32768 output tokens/,
+    );
+    // Exactly two calls: never a retry with the same settings.
+    expect(fake.prompts.filter((p) => p.kind === 'deepReview')).toHaveLength(2);
+    // And no lite review: a too-long review is not a network problem.
+    expect(fake.prompts.some((p) => p.kind === 'liteReview')).toBe(false);
+  });
+
+  it('chat: a cut-off reply is retried once in a fresh session with a higher limit', async () => {
+    let n = 0;
+    const chatReply: Responder = () =>
+      ++n === 1
+        ? { text: 'Clause 4.2 says', source: IN_CLOUD, finishReason: 'MAX_TOKENS' }
+        : { text: 'Clause 4.2 says [PERSON_1] pays.', source: IN_CLOUD, finishReason: 'STOP' };
+    const fake = fakeGateway(responder(f, { chat: chatReply }));
+    const review: DeepReview = {
+      summary: 'S',
+      flags: [],
+      missingClauses: [],
+      negotiationPoints: [],
+      lite: false,
+      route: 'IN_CLOUD',
+    };
+    const chat = createReviewChat('d', masked, review, map, fake.gateway, {
+      promptVersion: 'v1',
+      maxTurns: 3,
+      online: () => true,
+    });
+    const a = await chat.ask('What does clause 4.2 say?');
+    expect(a.reply).toBe('Clause 4.2 says Khalid Rashid Al Mansoori pays.');
+    expect(fake.chatHistories).toHaveLength(2);
+    expect(fake.created.map((c) => c.inCloudParams?.generationConfig?.maxOutputTokens)).toEqual([
+      8192, 16384,
+    ]);
+    // The fresh session starts from history without the cut-off reply.
+    expect(fake.chatHistories[1]).toHaveLength(2);
+  });
+
+  it('on-device responses have no finishReason: a cut-off one is a schema failure, retried once', async () => {
+    const half = JSON.stringify({
+      flags: [{ clauseQuote: 'x', severity: 'high', why: 'y' }],
+    }).slice(0, 20);
+    const fake = fakeGateway(
+      responder(f, { liteReview: () => ({ text: half, source: ON_DEVICE }) }),
+    );
+    const err = await deepReview('d', masked, map, fake.gateway, { ...opts, online: false }).catch(
+      (e: unknown) => e,
+    );
+    expect(err).toBeInstanceOf(SchemaError);
+    expect(fake.prompts.filter((p) => p.kind === 'liteReview')).toHaveLength(2);
   });
 });

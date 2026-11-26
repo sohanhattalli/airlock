@@ -1,9 +1,11 @@
 // The model gateway: the only module that creates models or calls them (AGENTS.md R4b).
 // Every call is checked (kill switch, leak, budget, route) and written to the ledger.
 import {
+  FinishReason,
   getGenerativeModel,
   InferenceMode,
   Schema,
+  ThinkingLevel,
   type AI,
   type Content,
   type HybridParams,
@@ -15,7 +17,7 @@ import { readDeviceStatus, type DeviceStatus } from './deviceStatus';
 import type { Ledger, NewLedgerEntry } from './ledger';
 import { findLeaks } from './mask';
 import { toRoute } from './route';
-import type { EntityMap, ModeRequested, ModelSettings, Route, Step } from './types';
+import type { EntityMap, ModeRequested, ModelSettings, Route, Step, TokenUsage } from './types';
 
 // ---------- errors ----------
 
@@ -95,6 +97,18 @@ export class OutputGuardError extends GatewayError {
   }
 }
 
+/** The response stopped at the output limit even after one retry with a higher limit. */
+export class ResponseTooLongError extends GatewayError {
+  constructor(step: Step, maxOutputTokens: number | null) {
+    super(
+      'ResponseTooLongError',
+      step === 'deepReview'
+        ? `The review was too long to finish within ${maxOutputTokens ?? 'the'} output tokens, even after one retry with a higher limit. Nothing was shown, so you never see a cut-off review.`
+        : `The ${step} response was too long to finish within ${maxOutputTokens ?? 'the'} output tokens, even after one retry with a higher limit.`,
+    );
+  }
+}
+
 /** The gateway was called in a way the code must never do (a bug, not a runtime condition). */
 export class GatewayMisuseError extends GatewayError {
   constructor(message: string) {
@@ -112,6 +126,10 @@ interface StepSpec {
   raw: boolean;
   cloudModel: CloudModelKey | null;
   maxOutputTokens: number | null;
+  /** If a cloud response stops at maxOutputTokens, one retry uses this higher limit. */
+  retryMaxOutputTokens: number | null;
+  /** Cloud thinking level (Gemini 3.x and later); null keeps the model's default. */
+  thinkingLevel: string | null;
   needsSchema: boolean;
   inputs: LanguageModelExpected[];
 }
@@ -128,6 +146,8 @@ const STEP_SPECS: Record<Exclude<Step, 'diagnostic'>, StepSpec> = {
     raw: true,
     cloudModel: null,
     maxOutputTokens: null,
+    retryMaxOutputTokens: null,
+    thinkingLevel: null,
     needsSchema: false,
     inputs: IMAGE_AND_TEXT,
   },
@@ -136,6 +156,8 @@ const STEP_SPECS: Record<Exclude<Step, 'diagnostic'>, StepSpec> = {
     raw: true,
     cloudModel: null,
     maxOutputTokens: null,
+    retryMaxOutputTokens: null,
+    thinkingLevel: null,
     needsSchema: true,
     inputs: EN_TEXT,
   },
@@ -143,7 +165,10 @@ const STEP_SPECS: Record<Exclude<Step, 'diagnostic'>, StepSpec> = {
     mode: InferenceMode.PREFER_ON_DEVICE,
     raw: false,
     cloudModel: 'fast',
-    maxOutputTokens: 1024,
+    maxOutputTokens: 4096,
+    retryMaxOutputTokens: 8192,
+    // The fast model's default thinking level is used (MINIMAL for gemini-3.5-flash-lite).
+    thinkingLevel: null,
     needsSchema: true,
     inputs: EN_TEXT,
   },
@@ -151,7 +176,11 @@ const STEP_SPECS: Record<Exclude<Step, 'diagnostic'>, StepSpec> = {
     mode: InferenceMode.PREFER_IN_CLOUD,
     raw: false,
     cloudModel: 'deep',
-    maxOutputTokens: 4096,
+    // Thinking counts against this limit, and gemini-4-hydrogen cannot turn thinking off. A
+    // ten-flag review is about 2,000 tokens; the rest is room for thinking.
+    maxOutputTokens: 16384,
+    retryMaxOutputTokens: 32768,
+    thinkingLevel: ThinkingLevel.HIGH,
     needsSchema: true,
     inputs: EN_TEXT,
   },
@@ -160,6 +189,8 @@ const STEP_SPECS: Record<Exclude<Step, 'diagnostic'>, StepSpec> = {
     raw: false,
     cloudModel: null,
     maxOutputTokens: null,
+    retryMaxOutputTokens: null,
+    thinkingLevel: null,
     needsSchema: true,
     inputs: EN_TEXT,
   },
@@ -167,13 +198,15 @@ const STEP_SPECS: Record<Exclude<Step, 'diagnostic'>, StepSpec> = {
     mode: InferenceMode.ONLY_IN_CLOUD,
     raw: false,
     cloudModel: 'deep',
-    maxOutputTokens: 1024,
+    maxOutputTokens: 8192,
+    retryMaxOutputTokens: 16384,
+    thinkingLevel: ThinkingLevel.HIGH,
     needsSchema: false,
     inputs: EN_TEXT,
   },
 };
 
-const DIAGNOSTIC_MAX_OUTPUT_TOKENS = 512;
+const DIAGNOSTIC_MAX_OUTPUT_TOKENS = 2048;
 
 /** Exponential backoff before retries 1, 2 and 3 of a busy, quota or network failure. */
 export const BACKOFF_MS = [500, 1500, 4000] as const;
@@ -241,6 +274,7 @@ function hybridParams(
   schema: NamedSchema | undefined,
   inputs: LanguageModelExpected[],
   systemInstruction?: string,
+  thinkingLevel?: string | null,
 ): HybridParams {
   const fb = schema ? toFirebaseSchema(schema.def) : undefined;
   const params: HybridParams = { mode };
@@ -250,6 +284,7 @@ function hybridParams(
       ...(systemInstruction !== undefined ? { systemInstruction } : {}),
       generationConfig: {
         ...(maxOutputTokens !== null ? { maxOutputTokens } : {}),
+        ...(thinkingLevel ? { thinkingConfig: { thinkingLevel } } : {}),
         ...(fb ? { responseMimeType: 'application/json', responseSchema: fb } : {}),
       },
     };
@@ -285,6 +320,20 @@ export function isTransient(error: unknown): boolean {
   );
 }
 
+/** finishReason and token usage as recorded in the ledger. */
+function responseMeta(r: ResponseLike): { finishReason?: string; usage?: TokenUsage } {
+  const finishReason = r.candidates?.[0]?.finishReason;
+  const u = r.usageMetadata;
+  const usage: TokenUsage = {};
+  if (u?.promptTokenCount !== undefined) usage.promptTokens = u.promptTokenCount;
+  if (u?.candidatesTokenCount !== undefined) usage.outputTokens = u.candidatesTokenCount;
+  if (u?.thoughtsTokenCount !== undefined) usage.thoughtsTokens = u.thoughtsTokenCount;
+  return {
+    ...(finishReason !== undefined ? { finishReason } : {}),
+    ...(Object.keys(usage).length > 0 ? { usage } : {}),
+  };
+}
+
 function describe(error: unknown): string {
   if (error instanceof Error) return `${error.name}: ${error.message}`;
   return String(error);
@@ -305,10 +354,20 @@ function parseJson(text: string): { ok: true; value: unknown } | { ok: false; re
 // ---------- gateway ----------
 
 /** The parts of a GenerativeModel the gateway uses. Tests supply fakes. */
+/** The parts of a response the gateway reads. On-device responses have no finishReason or usage. */
+export interface ResponseLike {
+  text(): string;
+  inferenceSource?: string;
+  candidates?: { finishReason?: string }[];
+  usageMetadata?: {
+    promptTokenCount?: number;
+    candidatesTokenCount?: number;
+    thoughtsTokenCount?: number;
+  };
+}
+
 export interface ModelLike {
-  generateContent(
-    prompt: string,
-  ): Promise<{ response: { text(): string; inferenceSource?: string } }>;
+  generateContent(prompt: string): Promise<{ response: ResponseLike }>;
   initializeDeviceModel(onDownloadProgress?: (progressValue: number) => void): Promise<void>;
   startChat?(params: { history: Content[] }): ChatLike;
 }
@@ -317,7 +376,7 @@ export interface ModelLike {
 export interface ChatLike {
   sendMessageStream(message: string): Promise<{
     stream: AsyncIterable<{ text(): string }>;
-    response: Promise<{ text(): string; inferenceSource?: string }>;
+    response: Promise<ResponseLike>;
   }>;
 }
 
@@ -469,7 +528,18 @@ export function createGateway(deps: GatewayDeps): Gateway {
     throw error;
   }
 
-  async function execute(ctx: CallContext, prompt: string, m: () => ModelLike): Promise<RunResult> {
+  /** A second model instance with a higher output limit, used once if a response stops at MAX_TOKENS. */
+  interface Longer {
+    maxOutputTokens: number;
+    model: () => ModelLike;
+  }
+
+  async function execute(
+    ctx: CallContext,
+    prompt: string,
+    m: () => ModelLike,
+    longer?: Longer,
+  ): Promise<RunResult> {
     if (canReachCloud(ctx.mode) && !config.cloudEnabled())
       refuse(ctx, new CloudDisabledError(ctx.step));
     if (!ctx.allowRaw && ctx.entityMap) {
@@ -482,11 +552,18 @@ export function createGateway(deps: GatewayDeps): Gateway {
       if (estimate > budget) refuse(ctx, new BudgetError(estimate, budget));
     }
 
-    const instance = m();
+    let instance = m();
+    let base = ctx.base;
+    let raised = false;
     let attempt = 0;
     for (let schemaTry = 0; ; schemaTry++) {
       // One logical call, retried on transient failures.
-      let answer: { text: string; route: Route | null; ms: number };
+      let answer: {
+        text: string;
+        route: Route | null;
+        ms: number;
+        meta: ReturnType<typeof responseMeta>;
+      };
       for (let transient = 0; ; transient++) {
         attempt++;
         const t0 = now();
@@ -496,11 +573,12 @@ export function createGateway(deps: GatewayDeps): Gateway {
             text: result.response.text(),
             route: toRoute(result.response.inferenceSource),
             ms: Math.round(now() - t0),
+            meta: responseMeta(result.response),
           };
           break;
         } catch (error) {
           ledger.append({
-            ...ctx.base,
+            ...base,
             kind: 'call',
             routeUsed: null,
             charsIn: prompt.length,
@@ -522,7 +600,7 @@ export function createGateway(deps: GatewayDeps): Gateway {
 
       const record = (ok: boolean, charsOut: number, error?: string) =>
         ledger.append({
-          ...ctx.base,
+          ...base,
           kind: 'call',
           routeUsed: answer.route,
           charsIn: prompt.length,
@@ -532,11 +610,35 @@ export function createGateway(deps: GatewayDeps): Gateway {
           attempt,
           ok,
           ...(error !== undefined ? { error } : {}),
+          ...answer.meta,
         });
 
       if (ctx.raw && answer.route !== 'ON_DEVICE') {
         const error = new RawRouteError(ctx.step, answer.route);
         record(false, 0, describe(error));
+        throw error;
+      }
+      // A cut-off response is never retried with the same settings: once with a higher limit, then fail.
+      if (answer.meta.finishReason === FinishReason.MAX_TOKENS) {
+        const limit = base.settings.maxOutputTokens;
+        if (!raised && longer && answer.route === 'IN_CLOUD') {
+          record(
+            false,
+            answer.text.length,
+            `MAX_TOKENS: stopped at ${limit} output tokens; retrying once with ${longer.maxOutputTokens}.`,
+          );
+          raised = true;
+          instance = longer.model();
+          base = {
+            ...base,
+            settings: { ...base.settings, maxOutputTokens: longer.maxOutputTokens },
+            note: `Retry with a higher output limit after MAX_TOKENS at ${limit}.`,
+          };
+          schemaTry--;
+          continue;
+        }
+        const error = new ResponseTooLongError(ctx.step, limit);
+        record(false, answer.text.length, describe(error));
         throw error;
       }
       if (!ctx.schema) {
@@ -565,8 +667,9 @@ export function createGateway(deps: GatewayDeps): Gateway {
     cloudModel: string | null,
     maxOutputTokens: number | null,
     schema: NamedSchema | undefined,
+    thinkingLevel: string | null = null,
   ): ModelSettings {
-    return { cloudModel, maxOutputTokens, schema: schema?.name ?? null };
+    return { cloudModel, maxOutputTokens, schema: schema?.name ?? null, thinkingLevel };
   }
 
   return {
@@ -589,13 +692,14 @@ export function createGateway(deps: GatewayDeps): Gateway {
       }
       const cloudModel = canReachCloud(mode) ? cloudModelFor(spec.cloudModel) : null;
       const maxOutputTokens = canReachCloud(mode) ? spec.maxOutputTokens : null;
+      const thinkingLevel = canReachCloud(mode) ? spec.thinkingLevel : null;
       const ctx: CallContext = {
         base: {
           docId: req.docId,
           step: req.step,
           modeRequested: modeName(mode),
           promptVersion: req.promptVersion,
-          settings: settings(cloudModel, maxOutputTokens, schema),
+          settings: settings(cloudModel, maxOutputTokens, schema, thinkingLevel),
           ...(note !== undefined ? { note } : {}),
         },
         mode,
@@ -620,10 +724,18 @@ export function createGateway(deps: GatewayDeps): Gateway {
       if (spec.needsSchema && !schema) {
         refuse(ctx, new GatewayMisuseError(`No schema is registered for step "${req.step}" yet.`));
       }
-      return execute(ctx, req.prompt, () =>
-        model(`${req.step}|${mode}|${cloudModel ?? ''}|${schema?.name ?? ''}`, () =>
-          hybridParams(mode, cloudModel, maxOutputTokens, schema, spec.inputs),
-        ),
+      const instanceFor = (limit: number | null) => () =>
+        model(`${req.step}|${mode}|${cloudModel ?? ''}|${schema?.name ?? ''}|${limit ?? ''}`, () =>
+          hybridParams(mode, cloudModel, limit, schema, spec.inputs, undefined, thinkingLevel),
+        );
+      const retryLimit = canReachCloud(mode) ? spec.retryMaxOutputTokens : null;
+      return execute(
+        ctx,
+        req.prompt,
+        instanceFor(maxOutputTokens),
+        retryLimit !== null
+          ? { maxOutputTokens: retryLimit, model: instanceFor(retryLimit) }
+          : undefined,
       );
     },
 
@@ -677,7 +789,7 @@ export function createGateway(deps: GatewayDeps): Gateway {
     prepareDeviceModel(onProgress) {
       const spec = STEP_SPECS.mask;
       // Same cache key as runModel uses for the mask step, so the prepared instance is reused.
-      const instance = model(`mask|${spec.mode}||${schemas.mask?.name ?? ''}`, () =>
+      const instance = model(`mask|${spec.mode}||${schemas.mask?.name ?? ''}|`, () =>
         hybridParams(spec.mode, null, null, schemas.mask, spec.inputs),
       );
       return instance.initializeDeviceModel(onProgress);
@@ -702,7 +814,7 @@ export function createGateway(deps: GatewayDeps): Gateway {
           step: 'chat',
           modeRequested: modeName(mode),
           promptVersion: req.promptVersion,
-          settings: settings(cloudModel, maxOutputTokens, undefined),
+          settings: settings(cloudModel, maxOutputTokens, undefined, spec.thinkingLevel),
         },
         mode,
         entityMap: req.entityMap,
@@ -711,27 +823,30 @@ export function createGateway(deps: GatewayDeps): Gateway {
         schema: undefined,
         step: 'chat',
       };
+      let base = ctx.base;
+      let limit = maxOutputTokens;
+      let raised = false;
       // Our own copy of what has been sent, for the leak check and the exact ledger payload.
       const history: Content[] = [
         { role: 'user', parts: [{ type: 'text', text: req.context }] },
         { role: 'model', parts: [{ type: 'text', text: req.contextReply }] },
       ];
       let session: ChatLike | null = null;
-      const getSession = (): ChatLike => {
-        if (session) return session;
-        const m = model(`chat|${mode}|${cloudModel}|${req.promptVersion}`, () =>
+      // A new session starts from our own history, which never contains a cut-off reply.
+      const newSession = (lim: number | null): ChatLike => {
+        const m = model(`chat|${mode}|${cloudModel}|${req.promptVersion}|${lim ?? ''}`, () =>
           hybridParams(
             mode,
             cloudModel,
-            maxOutputTokens,
+            lim,
             undefined,
             spec.inputs,
             req.systemInstruction,
+            spec.thinkingLevel,
           ),
         );
         if (!m.startChat) throw new GatewayMisuseError('The model instance does not support chat.');
-        session = m.startChat({ history: structuredClone(history) });
-        return session;
+        return m.startChat({ history: structuredClone(history) });
       };
       const textOf = (c: Content) => c.parts.map((p) => ('text' in p ? p.text : '')).join('');
 
@@ -747,14 +862,14 @@ export function createGateway(deps: GatewayDeps): Gateway {
           const leaks = findLeaks(payload, req.entityMap);
           if (leaks.length > 0) refuse(ctx, new LeakError(leaks.map((e) => e.placeholder)));
 
-          const chat = getSession();
+          session ??= newSession(limit);
           let attempt = 0;
           for (let transient = 0; ; transient++) {
             attempt++;
             const t0 = now();
             let streamed = false;
             try {
-              const result = await chat.sendMessageStream(prompt);
+              const result = await session.sendMessageStream(prompt);
               let soFar = '';
               for await (const piece of result.stream) {
                 streamed = true;
@@ -765,25 +880,50 @@ export function createGateway(deps: GatewayDeps): Gateway {
               const text = response.text();
               const route = toRoute(response.inferenceSource);
               const ms = Math.round(now() - t0);
-              ledger.append({
-                ...ctx.base,
-                kind: 'call',
+              const meta = responseMeta(response);
+              const entry = {
+                ...base,
+                kind: 'call' as const,
                 routeUsed: route,
                 charsIn: payload.length,
                 charsOut: text.length,
                 payload,
                 ms,
                 attempt,
-                ok: true,
-              });
+                ...meta,
+              };
+              if (meta.finishReason === FinishReason.MAX_TOKENS) {
+                if (!raised && spec.retryMaxOutputTokens !== null) {
+                  ledger.append({
+                    ...entry,
+                    ok: false,
+                    error: `MAX_TOKENS: stopped at ${limit} output tokens; retrying once with ${spec.retryMaxOutputTokens}.`,
+                  });
+                  raised = true;
+                  limit = spec.retryMaxOutputTokens;
+                  base = {
+                    ...base,
+                    settings: { ...base.settings, maxOutputTokens: limit },
+                    note: 'Retry with a higher output limit after MAX_TOKENS.',
+                  };
+                  session = newSession(limit);
+                  onDelta?.('');
+                  continue;
+                }
+                const error = new ResponseTooLongError('chat', limit);
+                ledger.append({ ...entry, ok: false, error: describe(error) });
+                throw error;
+              }
+              ledger.append({ ...entry, ok: true });
               history.push(
                 { role: 'user', parts: [{ type: 'text', text: prompt }] },
                 { role: 'model', parts: [{ type: 'text', text }] },
               );
               return { text, route, ms };
             } catch (error) {
+              if (error instanceof ResponseTooLongError) throw error;
               ledger.append({
-                ...ctx.base,
+                ...base,
                 kind: 'call',
                 routeUsed: null,
                 charsIn: payload.length,
