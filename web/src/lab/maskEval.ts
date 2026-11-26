@@ -1,6 +1,8 @@
 // Scores a masked document against its truth file, and writes the lab reports. Pure.
 // DATE and MONEY are not scored. Fixtures are fictional, so reports may quote them.
 import { findMatches, mask } from '../core/mask';
+import { sentenceAround } from '../core/sentences';
+export { sentenceAround };
 import { rejectReason } from '../core/spanFilters';
 import type { Truth } from '../core/testing/fixtures';
 import { findOccurrences, normKey } from '../core/text';
@@ -48,27 +50,6 @@ export interface Score {
   missed: Miss[];
   /** Masked text that overlaps no truth value, one row per distinct text. */
   falsePositives: FalsePositive[];
-}
-
-/** The sentence (bounded by . ! ? or a blank line, at most 240 characters each side) around [start, end). */
-export function sentenceAround(text: string, start: number, end: number): [number, number] {
-  let s = start;
-  while (s > 0 && start - s < 240) {
-    const before = text.slice(Math.max(0, s - 2), s);
-    if (/[.!?]\s/.test(before) || before === '\n\n') break;
-    s--;
-  }
-  let e = end;
-  while (e < text.length && e - end < 240) {
-    if (text.slice(e, e + 2) === '\n\n') break;
-    // A sentence ends at . ! or ? followed by whitespace or the end of the text.
-    if (/[.!?]/.test(text.charAt(e)) && /^\s?$/.test(text.charAt(e + 1))) {
-      e++;
-      break;
-    }
-    e++;
-  }
-  return [s, e];
 }
 
 /**
@@ -248,6 +229,8 @@ export interface DetailInput extends EvalRow {
   placeholderSpans: string[];
   /** Address pieces joined into one span. */
   joined: { from: string[]; to: string }[];
+  /** Missed-name safety net: confirmed and masked as PERSON, or shown as possible names. */
+  nameNet?: { confirmed: string[]; possible: string[] };
 }
 
 const cell = (s: string) => s.replace(/\|/g, '\\|').replace(/\s+/g, ' ');
@@ -275,6 +258,14 @@ export function detailReport(rows: DetailInput[]): string {
     }
     out.push('', `### Filtered spans (${r.filteredSpans.length})`);
     for (const f of r.filteredSpans) out.push(`- "${f.text}": ${f.reason}`);
+    if (r.nameNet) {
+      out.push(
+        '',
+        `### Name safety net: masked ${r.nameNet.confirmed.length}, possible ${r.nameNet.possible.length}`,
+      );
+      for (const n of r.nameNet.confirmed) out.push(`- masked as PERSON: "${n}"`);
+      for (const n of r.nameNet.possible) out.push(`- possible name (not masked): "${n}"`);
+    }
     out.push('', `### Addresses joined (${r.joined.length})`);
     for (const j of r.joined) out.push(`- ${j.from.map((f) => `"${f}"`).join(' + ')} → "${j.to}"`);
     out.push('', `### Spans dropped for containing a placeholder (${r.placeholderSpans.length})`);

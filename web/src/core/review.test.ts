@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import mask2 from '@shared/prompts/mask.v2.txt?raw';
+import nameCheckV1 from '@shared/prompts/nameCheck.v1.txt?raw';
 import { validate } from '@shared/schemas/def';
 import { QUICK_READ_SCHEMAS, type QuickReadChunk } from '@shared/schemas/review';
 import {
@@ -14,6 +15,7 @@ import { deepReview } from './deepReview';
 import { buildEntityMap } from './entityMap';
 import { CloudDisabledError, OutputGuardError, ResponseTooLongError, SchemaError } from './gateway';
 import { createLedger } from './ledger';
+import { DEFAULT_LITE_REVIEW_VERSION, MAX_LITE_FLAGS } from './liteReview';
 import { mask } from './mask';
 import { createPipeline, IngestError, PipelineStateError, type PipelineState } from './pipeline';
 import { getPrompt, promptIds } from './prompts';
@@ -80,6 +82,12 @@ function responder(f: Fixture, overrides: Partial<Record<PromptKind, Responder>>
     const o = overrides[kind];
     if (o) return o(prompt, kind);
     if (kind === 'mask') return maskFrom(f)(prompt);
+    if (kind === 'nameCheck') {
+      // An accurate on-device model: yes exactly for the truth file's people.
+      const candidate = /Candidate:\n<<<\n([\s\S]*?)\n>>>/.exec(prompt)?.[1] ?? '';
+      const isPerson = f.truth.entities.some((e) => e.type === 'PERSON' && e.value === candidate);
+      return { text: JSON.stringify({ answer: isPerson ? 'yes' : 'no' }), source: ON_DEVICE };
+    }
     if (kind === 'quickRead') return { text: JSON.stringify(QR), source: ON_DEVICE };
     if (kind === 'deepReview') return { text: honestReview(f, block(prompt)), source: IN_CLOUD };
     if (kind === 'liteReview') {
@@ -453,6 +461,7 @@ describe('prompt files', () => {
     chatContext: ['{{maskedDocument}}', '{{deepReview}}'],
     chatMessage: ['{{message}}'],
     chatSystem: [],
+    nameCheck: ['{{sentence}}', '{{candidate}}'],
   };
   it.each(promptIds())('%s contains exactly its tokens, each inside a data block', (id) => {
     const name = id.split('.')[0]!;
@@ -473,9 +482,10 @@ describe.each(['stress/injection-plain', 'stress/injection-hidden'])(
     const f = fixture(name);
     const TEMPLATE: Record<string, string> = {
       mask: mask2,
+      nameCheck: nameCheckV1,
       quickRead: getPrompt('quickRead', DEFAULT_QUICK_READ_VERSION).text,
       deepReview: getPrompt('deepReview', 'v1').text,
-      liteReview: getPrompt('liteReview', 'v1').text,
+      liteReview: getPrompt('liteReview', DEFAULT_LITE_REVIEW_VERSION).text,
       chat: getPrompt('chatMessage', 'v1').text,
     };
 
@@ -1023,5 +1033,90 @@ describe('truncated responses (finishReason MAX_TOKENS)', () => {
     );
     expect(err).toBeInstanceOf(SchemaError);
     expect(fake.prompts.filter((p) => p.kind === 'liteReview')).toHaveLength(2);
+  });
+});
+
+// ---------- lite review v2 ----------
+
+describe('liteReview.v2', () => {
+  const f = fixture('tenancy-dubai');
+  const map = buildEntityMap(
+    'd',
+    f.text,
+    [],
+    f.truth.entities.map((e) => ({ text: e.value, type: e.type })),
+    'full',
+  );
+  const masked = mask(f.text, map);
+  const offline = { promptVersion: 'v1', chunkChars: 2500, online: false };
+  const sentencesOf = (p: string) => sentences(block(p));
+
+  it('is the default, asks for roles, allows zero flags and skips boilerplate', () => {
+    expect(DEFAULT_LITE_REVIEW_VERSION).toBe('v2');
+    const t = getPrompt('liteReview', 'v2').text;
+    expect(t).toMatch(/only by their role in the contract/);
+    expect(t).toMatch(/Never write a placeholder or a name in "why"/);
+    expect(t).toMatch(/Return no flags if nothing in this section stands out/);
+    expect(t).toMatch(/Do not flag standard boilerplate, such as severability, entire agreement/);
+  });
+
+  it('caps the total at six, highest severity first, and accepts sections with no flags', async () => {
+    let n = 0;
+    const fake = fakeGateway(
+      responder(f, {
+        liteReview: (p) => {
+          n++;
+          if (n === 2) return { text: JSON.stringify({ flags: [] }), source: ON_DEVICE };
+          const [a = '', b = ''] = sentencesOf(p);
+          return {
+            text: JSON.stringify({
+              flags: [
+                {
+                  clauseQuote: a,
+                  severity: n === 3 ? 'high' : 'low',
+                  why: 'The Tenant may pay more.',
+                },
+                { clauseQuote: b, severity: 'medium', why: 'The Landlord decides.' },
+              ],
+            }),
+            source: ON_DEVICE,
+          };
+        },
+      }),
+    );
+    const r = await deepReview('d', masked, map, fake.gateway, offline);
+    expect(r.lite).toBe(true);
+    expect(r.flags.length).toBeLessThanOrEqual(MAX_LITE_FLAGS);
+    expect(r.flags.map((x) => x.severity)).toEqual(['high', 'medium', 'medium', 'low']);
+  });
+
+  it('rejects a placeholder or a real name in "why", retries once, then drops only that section', async () => {
+    let calls = 0;
+    const fake = fakeGateway(
+      responder(f, {
+        liteReview: (p) => {
+          calls++;
+          const [a = ''] = sentencesOf(p);
+          const why =
+            calls <= 2 ? 'This could displace [PERSON_1].' : 'The Landlord can end it early.';
+          return {
+            text: JSON.stringify({ flags: [{ clauseQuote: a, severity: 'high', why }] }),
+            source: ON_DEVICE,
+          };
+        },
+      }),
+    );
+    const r = await deepReview('d', masked, map, fake.gateway, offline);
+    const entries = fake.ledger.entriesFor('d');
+    expect(
+      entries.filter((e) =>
+        /OutputGuardError: .*placeholder \[PERSON_1\] in "why"/.test(e.error ?? ''),
+      ),
+    ).toHaveLength(2);
+    expect(
+      entries.some((e) => e.kind === 'event' && /Dropped section 1's flags/.test(e.note ?? '')),
+    ).toBe(true);
+    expect(r.flags.length).toBe(2);
+    expect(r.flags.every((x) => !/\[PERSON_|Khalid|Priya/.test(x.why))).toBe(true);
   });
 });

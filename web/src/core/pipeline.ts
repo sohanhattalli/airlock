@@ -16,6 +16,7 @@ import {
   quickReadSection,
   type SectionResult,
 } from './quickRead';
+import type { NameCandidate } from './nameCandidates';
 import { runShield } from './shield';
 import type { DeepReview, EntityMap, QuickRead } from './types';
 
@@ -28,6 +29,8 @@ export interface DocState {
   maskedText: string;
   /** Quick read sections as [start, end) offsets in the original text. */
   sections: { start: number; end: number }[];
+  /** Capitalised sequences the on-device model did not confirm as names: shown, not masked. */
+  possibleNames: NameCandidate[];
   /** Milliseconds. wait runs from confirming the masking to the full review appearing. */
   timings: Partial<Record<'mask' | 'quickRead' | 'deepReview' | 'wait', number>>;
 }
@@ -46,7 +49,14 @@ export interface QuickState {
 export type PipelineState =
   | { status: 'idle' }
   | { status: 'ingesting'; docId: string }
-  | { status: 'masking'; docId: string; done: number; total: number }
+  | {
+      status: 'masking';
+      docId: string;
+      done: number;
+      total: number;
+      /** Name-check progress, after the sections are done. */
+      names?: { done: number; total: number };
+    }
   | { status: 'awaitingShieldReview'; doc: DocState; quick: QuickState }
   | { status: 'quickReading'; doc: DocState; quick: QuickState }
   | { status: 'quickReadDone'; doc: DocState; quickRead: QuickRead }
@@ -106,10 +116,15 @@ export function startIngest(state: PipelineState, docId: string): PipelineState 
 }
 
 /** ingesting or masking → masking with progress. */
-export function maskingProgress(state: PipelineState, done: number, total: number): PipelineState {
+export function maskingProgress(
+  state: PipelineState,
+  done: number,
+  total: number,
+  names?: { done: number; total: number },
+): PipelineState {
   if (state.status !== 'ingesting' && state.status !== 'masking')
     throw new PipelineStateError('report masking progress', state.status);
-  return { status: 'masking', docId: state.docId, done, total };
+  return { status: 'masking', docId: state.docId, done, total, ...(names ? { names } : {}) };
 }
 
 /** masking or ingesting → awaitingShieldReview. */
@@ -122,7 +137,9 @@ export function shieldReady(state: PipelineState, doc: DocState, quick: QuickSta
 /** awaitingShieldReview → awaitingShieldReview with a new map; the masked text is recomputed. */
 export function editMap(state: PipelineState, map: EntityMap): PipelineState {
   const s = expect(state, 'awaitingShieldReview', 'edit the entity map');
-  return { ...s, doc: { ...s.doc, map, maskedText: mask(s.doc.originalText, map) } };
+  // A possible name the person has now masked is no longer "possible".
+  const possibleNames = s.doc.possibleNames.filter((c) => mask(c.text, map) === c.text);
+  return { ...s, doc: { ...s.doc, map, maskedText: mask(s.doc.originalText, map), possibleNames } };
 }
 
 /** awaitingShieldReview → quickReading, or quickReadDone when every section is already read. */
@@ -390,10 +407,22 @@ export function createPipeline(deps: PipelineDeps): Pipeline {
           );
         }
         const t0 = now();
-        const { map } = await runShield(source, docId, deps.gateway, deps.config.chunkChars(), {
-          promptVersion: deps.maskPromptVersion ?? DEFAULT_MASK_PROMPT_VERSION,
-          onProgress: (p) => set(maskingProgress(state, p.done, p.total)),
-        });
+        let sectionsDone = { done: 0, total: 0 };
+        const { map, nameNet } = await runShield(
+          source,
+          docId,
+          deps.gateway,
+          deps.config.chunkChars(),
+          {
+            promptVersion: deps.maskPromptVersion ?? DEFAULT_MASK_PROMPT_VERSION,
+            onProgress: (p) => {
+              sectionsDone = { done: p.done, total: p.total };
+              set(maskingProgress(state, p.done, p.total));
+            },
+            onNameCheck: (done, total) =>
+              set(maskingProgress(state, sectionsDone.done, sectionsDone.total, { done, total })),
+          },
+        );
         const sections = chunk(source, deps.config.chunkChars()).map((c) => ({
           start: c.start,
           end: c.end,
@@ -404,6 +433,7 @@ export function createPipeline(deps: PipelineDeps): Pipeline {
           map,
           maskedText: mask(source, map),
           sections,
+          possibleNames: nameNet.possible,
           timings: { mask: Math.round(now() - t0) },
         };
         set(shieldReady(state, doc, quickState(doc)));

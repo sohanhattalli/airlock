@@ -3,11 +3,14 @@ import { InferenceSource, type Content, type HybridParams } from 'firebase/ai';
 import { createGateway, type GatewayConfig, type ModelLike } from '../gateway';
 import { createLedger } from '../ledger';
 
-export type PromptKind = 'mask' | 'quickRead' | 'deepReview' | 'liteReview' | 'chat' | 'other';
+export type PromptKind =
+  'mask' | 'nameCheck' | 'quickRead' | 'deepReview' | 'liteReview' | 'chat' | 'other';
 
 /** Identifies a prompt by its opening line. */
 export function promptKind(prompt: string): PromptKind {
   if (prompt.startsWith('You extract identifying details')) return 'mask';
+  if (prompt.startsWith('Decide whether a piece of text from a contract is the name of a person'))
+    return 'nameCheck';
   if (prompt.startsWith('You are reading one section of a contract')) return 'quickRead';
   if (prompt.startsWith('You help a person understand a contract before')) return 'deepReview';
   if (prompt.startsWith('You help a person understand one section')) return 'liteReview';

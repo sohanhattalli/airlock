@@ -19,7 +19,7 @@ export type RejectReason =
   | 'common word'
   | 'too short';
 
-const ROLE_WORDS = new Set(
+export const ROLE_WORDS = new Set(
   (
     'landlord|tenant|tenants|employer|employee|employees|client|clients|contractor|contractors|consultant|' +
     'freelancer|company|agent|managing agent|letting agent|property manager|member|members|cooperative|licensee|' +
@@ -28,7 +28,7 @@ const ROLE_WORDS = new Set(
   ).split('|'),
 );
 
-const DEFINED_TERMS = new Set(
+export const DEFINED_TERMS = new Set(
   (
     'agreement|lease|contract|premises|property|services|deliverables|project|workspace|report|schedule|' +
     'inventory|term|initial term|fixed term|summary|notice|notices|deposit|security deposit|rent|fee|fees|' +
@@ -81,7 +81,7 @@ export const PLACES = new Set([
 
 // Words that only ever make up a job title. "Head of People" and "Engineering Manager" are made only
 // of these; "Kestrel Recruitment Partners Ltd" is not, because "kestrel" is not in the list.
-const TITLE_WORDS = new Set(
+export const TITLE_WORDS = new Set(
   (
     'senior junior lead chief head deputy assistant associate principal of the and for director manager officer ' +
     'analyst engineer designer coordinator secretary partner executive president vice ceo cfo coo cto hr people ' +

@@ -9,22 +9,40 @@ import {
 } from './entities';
 import { buildEntityMap } from './entityMap';
 import type { Gateway } from './gateway';
+import { findNameCandidates, type NameCandidate } from './nameCandidates';
+import { confirmNames } from './nameCheck';
 import type { EntityMap } from './types';
+
+export interface NameNet {
+  /** Capitalised sequences that were not masked after extraction. */
+  candidates: NameCandidate[];
+  /** Confirmed by the on-device model and masked as PERSON. */
+  confirmed: NameCandidate[];
+  /** Not confirmed: shown on the Shield screen as "possible name", not masked. */
+  possible: NameCandidate[];
+  errors: unknown[];
+}
 
 export interface ShieldResult {
   map: EntityMap;
   extraction: DocumentExtraction;
+  nameNet: NameNet;
 }
 
 export interface ShieldOptions {
   promptVersion?: MaskPromptVersion;
   /** Called after each section finishes, in document order. */
   onProgress?: (p: ExtractionProgress) => void;
+  /** Called after each name candidate is checked. */
+  onNameCheck?: (done: number, total: number) => void;
+  /** Default true. False skips the missed-name safety net (for comparison in the lab). */
+  nameNet?: boolean;
 }
 
 /**
  * Builds the entity map; the shield is "full" only when on-device extraction succeeded for every
- * chunk. From mask.v2 on, detector hits (including dates and amounts) are replaced before the model
+ * chunk. Afterwards, capitalised sequences that are still visible are checked on-device: confirmed
+ * names are masked as PERSON, the rest are returned as possible names for the Shield screen. From mask.v2 on, detector hits (including dates and amounts) are replaced before the model
  * sees each chunk, so it only has to find names, organisations, addresses and other identifiers.
  */
 export async function runShield(
@@ -47,12 +65,23 @@ export async function runShield(
     ...(premask ? { premask } : {}),
     ...(options.onProgress ? { onProgress: options.onProgress } : {}),
   });
+  const shieldLevel = extraction.complete ? 'full' : 'basic';
+  const firstMap = buildEntityMap(docId, source, hits, extraction.hits, shieldLevel);
+
+  // Missed-name safety net: capitalised sequences still visible are checked on-device.
+  const nameNet: NameNet = { candidates: [], confirmed: [], possible: [], errors: [] };
+  if (options.nameNet === false) return { map: firstMap, extraction, nameNet };
+  nameNet.candidates = findNameCandidates(source, firstMap);
+  if (nameNet.candidates.length === 0) return { map: firstMap, extraction, nameNet };
+  const outcome = await confirmNames(nameNet.candidates, docId, gateway, options.onNameCheck);
+  Object.assign(nameNet, outcome);
+  const confirmedHits = outcome.confirmed.map((c) => ({ text: c.text, type: 'PERSON' as const }));
   const map = buildEntityMap(
     docId,
     source,
     hits,
-    extraction.hits,
-    extraction.complete ? 'full' : 'basic',
+    [...extraction.hits, ...confirmedHits],
+    shieldLevel,
   );
-  return { map, extraction };
+  return { map, extraction, nameNet };
 }

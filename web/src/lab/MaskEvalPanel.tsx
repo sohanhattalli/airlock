@@ -36,7 +36,7 @@ async function evaluate(
 ): Promise<Result> {
   const started = performance.now();
   const docId = `lab-eval:${f.name}:${promptVersion}:${new Date().toISOString()}`;
-  const { map, extraction } = await runShield(f.text, docId, gateway, chunkChars, {
+  const { map, extraction, nameNet } = await runShield(f.text, docId, gateway, chunkChars, {
     promptVersion,
     onProgress: (p) => onSection(p.done, p.total),
   });
@@ -51,6 +51,10 @@ async function evaluate(
     filteredSpans: extraction.filtered,
     placeholderSpans: extraction.placeholderSpans,
     joined: extraction.joined,
+    nameNet: {
+      confirmed: nameNet.confirmed.map((c) => c.text),
+      possible: nameNet.possible.map((c) => c.text),
+    },
     chunkMs: extraction.chunks.filter((c) => c.error === undefined).map((c) => c.ms),
     totalMs: Math.round(performance.now() - started),
     shieldLevel: map.shieldLevel,

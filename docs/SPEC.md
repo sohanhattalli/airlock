@@ -63,6 +63,8 @@ The same value always gets the same placeholder across the whole document. Dates
 - `full`: 3b ran on-device for every chunk;
 - `basic`: the on-device model was unavailable and only 3a ran.
 
+**3f. Missed-name safety net.** After 3b and 3c, code lists capitalised sequences of 2 to 4 words that are still visible (hyphens, apostrophes, initials and particles such as "bin" or "van der" allowed), excluding position-capitalised leading words, role words, defined terms, months and days, places, job titles, common words, and organisation, legal and address keywords. For each, the on-device model answers "is this exact text the name of a person?" (yes or no, `ONLY_ON_DEVICE`, part of the mask step). Confirmed names are masked as PERSON. The rest are shown on the Shield screen as "possible name", not masked. Single-word names cannot be caught this way.
+
 **3e. Review.** The user reviews the masked document and can unmask an item, or mask a new selection, before continuing.
 
 ### Step 4: Quick read
@@ -77,7 +79,7 @@ To shorten the wait, the quick read starts on each masked section as soon as mas
 
 Runs only after the user confirms a screen that shows what will be sent. Mode `PREFER_IN_CLOUD` on the whole masked document, structured output. The confirm screen may appear while the quick read is still running; the deep review then runs in the cloud while the quick read finishes on-device (pipeline state `reviewing`).
 
-If the route used is `ON_DEVICE` (offline), discard that result, rerun per chunk with a lighter prompt, and label it **"Lite review (offline)"**. When the browser already reports being offline, or the cloud call fails with a network error, go straight to the lite review. A prompt too large for the on-device budget runs as `ONLY_IN_CLOUD`, because it could not fall back anyway. `cloud_enabled = false` never becomes a lite review: the deep review stops with its clear message.
+If the route used is `ON_DEVICE` (offline), discard that result, rerun per chunk with a lighter prompt, and label it **"Lite review (offline)"**. The lite prompt (`liteReview.v2`) refers to people only by contract role (enforced: a placeholder or name in "why" is retried once, then that section's flags are dropped and logged), allows zero flags per section, skips standard boilerplate, and the lite review shows at most six flags, highest severity first. When the browser already reports being offline, or the cloud call fails with a network error, go straight to the lite review. A prompt too large for the on-device budget runs as `ONLY_IN_CLOUD`, because it could not fall back anyway. `cloud_enabled = false` never becomes a lite review: the deep review stops with its clear message.
 
 Each flag's quote is checked against the masked document (whitespace and quotation marks normalised). A near match (at least 80% of the quote's words in one sentence) is replaced by that sentence and marked repaired; anything else is kept and labelled unverified.
 

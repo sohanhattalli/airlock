@@ -8,6 +8,7 @@ import { unmaskQuickRead, unmaskReview } from '../core/unmask';
 import type { FirebaseServices } from '../firebase/boot';
 import { ErrorView, Panel } from './Panel';
 import { cloudPayloadLeaks, injectionsFlagged, plantedIssuesFound } from './pipelineEval';
+import { pipelineReport } from './pipelineReport';
 
 type Done = Extract<PipelineState, { status: 'done' }>;
 
@@ -18,6 +19,19 @@ function Json({ value }: { value: unknown }) {
     <pre className="max-h-72 overflow-auto rounded bg-slate-100 p-2 text-xs">
       {JSON.stringify(value, null, 2)}
     </pre>
+  );
+}
+
+function CopyReport({ text }: { text: string }) {
+  const [copied, setCopied] = useState(false);
+  return (
+    <button
+      type="button"
+      className="rounded border px-2 text-xs"
+      onClick={() => void navigator.clipboard.writeText(text).then(() => setCopied(true))}
+    >
+      {copied ? 'Copied' : 'Copy run report'}
+    </button>
   );
 }
 
@@ -208,6 +222,20 @@ export function PipelinePanel({
   const plantedFound = planted.filter((p) => p.found).length;
   const unverified = done ? done.review.flags.filter((f) => !f.quoteVerified).length : 0;
   const shown = done ? unmaskReview(done.review, done.doc.map) : null;
+  const checkLines =
+    done && fixture
+      ? [
+          `${leaks.length === 0 ? 'PASS' : 'FAIL'} no truth value in any cloud payload${leaks.map((l) => ` (${l.step}: ${l.values.join(', ')})`).join('')}`,
+          `deep review route ${done.review.route}${done.review.lite ? ' (lite)' : ''}`,
+          `planted issues ${plantedFound}/${planted.length} (need ${plantedNeed})`,
+          ...(injections.length > 0
+            ? [
+                `injections flagged ${injections.filter((i) => i.flagged).length}/${injections.length}`,
+              ]
+            : []),
+          `quotes verified ${done.review.flags.length - unverified}/${done.review.flags.length}`,
+        ]
+      : [];
 
   return (
     <Panel title="6. Full pipeline">
@@ -337,9 +365,31 @@ export function PipelinePanel({
 
       {done && fixture && receipt && shown && (
         <div className="mt-4 space-y-4 text-sm">
-          <p className="font-semibold">
-            Result for <span className="font-mono">{fixture.name}</span>
-          </p>
+          <div className="flex items-center gap-2">
+            <p className="font-semibold">
+              Result for <span className="font-mono">{fixture.name}</span>
+            </p>
+            {receipt && ranSettings && (
+              <CopyReport
+                text={pipelineReport(fixture.name, ranSettings, done, receipt, checkLines)}
+              />
+            )}
+          </div>
+          {done.doc.possibleNames.length > 0 && (
+            <div className="rounded border border-amber-300 bg-amber-50 p-2">
+              <p className="font-semibold">
+                Possible names, not masked ({done.doc.possibleNames.length})
+              </p>
+              <ul className="list-disc pl-5">
+                {done.doc.possibleNames.map((c) => (
+                  <li key={c.text}>
+                    <span className="font-mono">{c.text}</span>{' '}
+                    <span className="text-slate-600">in: {c.sentence}</span>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
           <p className="rounded bg-amber-50 p-2">{DISCLAIMER}</p>
 
           <section>
@@ -440,7 +490,7 @@ export function PipelinePanel({
             </ol>
           </section>
 
-          <details>
+          <details open>
             <summary className="cursor-pointer font-semibold">Quick read (unmasked)</summary>
             <Json value={unmaskQuickRead(done.quickRead, done.doc.map)} />
           </details>

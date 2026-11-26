@@ -1,16 +1,21 @@
 // Lite review (docs/SPEC.md step 5, offline): per chunk, ONLY_ON_DEVICE, at most two flags each.
 import { LITE_REVIEW_SCHEMAS, type LiteReviewRaw } from '@shared/schemas/review';
 import { chunk } from './chunker';
-import type { Gateway } from './gateway';
+import { OutputGuardError, type Gateway } from './gateway';
 import { fillTemplate, getPrompt } from './prompts';
+import { findLeaks } from './mask';
 import { checkQuote, normaliseQuote } from './quoteCheck';
 import type { DeepReview, EntityMap, Flag, QuickRead, Severity } from './types';
 
 export const MAX_FLAGS = 10;
+/** A lite review shows at most six flags, highest severity first. */
+export const MAX_LITE_FLAGS = 6;
+/** liteReview.v2: roles instead of placeholders or names, zero flags allowed, no boilerplate. */
+export const DEFAULT_LITE_REVIEW_VERSION = 'v2';
 const ORDER: Record<Severity, number> = { high: 0, medium: 1, low: 2 };
 
-/** Flags sorted high to low (stable), de-duplicated by normalised quote, capped at ten. */
-export function orderFlags(flags: Flag[]): Flag[] {
+/** Flags sorted high to low (stable), de-duplicated by normalised quote, capped at the limit (ten by default). */
+export function orderFlags(flags: Flag[], limit = MAX_FLAGS): Flag[] {
   const seen = new Set<string>();
   return flags
     .filter((f) => {
@@ -22,7 +27,7 @@ export function orderFlags(flags: Flag[]): Flag[] {
     .map((f, i) => ({ f, i }))
     .sort((a, b) => ORDER[a.f.severity] - ORDER[b.f.severity] || a.i - b.i)
     .map(({ f }) => f)
-    .slice(0, MAX_FLAGS);
+    .slice(0, limit);
 }
 
 /** Runs the quote check on a flag and records the result on it. */
@@ -67,6 +72,22 @@ export function buildLitePrompt(
   return { id, prompt: fillTemplate(text, { chunk: chunkText }) };
 }
 
+/**
+ * For liteReview.v2: "why" must name people only by role, so a placeholder or an original value in
+ * it breaks the rule (the gateway then retries once). Quotes may contain placeholders.
+ */
+export function liteWhyGuard(entityMap: EntityMap) {
+  return (json: unknown): string | null => {
+    for (const f of (json as LiteReviewRaw).flags ?? []) {
+      const p = /\[[A-Z]+_\d+\]/.exec(f.why);
+      if (p) return `placeholder ${p[0]} in "why"; roles only`;
+      if (findLeaks(f.why, entityMap).length > 0)
+        return 'a name or other original value in "why"; roles only';
+    }
+    return null;
+  };
+}
+
 /** Reviews the masked document section by section on-device and returns a DeepReview with lite = true. */
 export async function liteReview(
   docId: string,
@@ -74,25 +95,40 @@ export async function liteReview(
   entityMap: EntityMap,
   gateway: Gateway,
   options: {
-    promptVersion: string;
     chunkChars: number;
     quickRead?: QuickRead | Promise<QuickRead>;
+    /** Defaults to DEFAULT_LITE_REVIEW_VERSION. */
+    liteVersion?: string;
   },
 ): Promise<DeepReview> {
-  const schema = LITE_REVIEW_SCHEMAS[options.promptVersion];
-  if (!schema)
-    throw new Error(`No lite review schema for prompt_version "${options.promptVersion}".`);
+  const version = options.liteVersion ?? DEFAULT_LITE_REVIEW_VERSION;
+  const schema = LITE_REVIEW_SCHEMAS[version];
+  if (!schema) throw new Error(`No lite review schema for version "${version}".`);
   const flags: Flag[] = [];
   for (const c of chunk(maskedText, options.chunkChars)) {
-    const { id, prompt } = buildLitePrompt(c.text, options.promptVersion);
-    const res = await gateway.runModel({
-      docId,
-      step: 'liteReview',
-      prompt,
-      entityMap,
-      promptVersion: id,
-      schema,
-    });
+    const { id, prompt } = buildLitePrompt(c.text, version);
+    let res;
+    try {
+      res = await gateway.runModel({
+        docId,
+        step: 'liteReview',
+        prompt,
+        entityMap,
+        promptVersion: id,
+        schema,
+        ...(version !== 'v1' ? { guard: liteWhyGuard(entityMap) } : {}),
+      });
+    } catch (error) {
+      // Wording that breaks the roles rule twice costs that section's flags, not the whole review.
+      if (!(error instanceof OutputGuardError)) throw error;
+      gateway.recordEvent({
+        docId,
+        step: 'liteReview',
+        promptVersion: id,
+        note: `Dropped section ${c.index + 1}'s flags: ${error.message}`,
+      });
+      continue;
+    }
     for (const f of (res.json as LiteReviewRaw).flags.slice(0, 2)) {
       flags.push(verifyFlag({ ...f, askBeforeSigning: '' }, maskedText));
     }
@@ -101,7 +137,7 @@ export async function liteReview(
     // The quick read may still be running; wait for it. If it failed, the pipeline reports that
     // failure itself, so the summary falls back to the generic note here.
     summary: summaryFromQuickRead(await Promise.resolve(options.quickRead).catch(() => undefined)),
-    flags: orderFlags(flags),
+    flags: orderFlags(flags, MAX_LITE_FLAGS),
     missingClauses: [],
     negotiationPoints: [],
     lite: true,
