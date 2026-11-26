@@ -1,0 +1,237 @@
+# Airlock design system
+
+This file records the visual identity, the motion system and the performance rules, and how each is checked. Code lives in `web/src/ui/theme`, `web/src/ui/motion`, `web/src/ui/components`, `web/src/ui/primitives` and `web/src/ui/shell`. Every token, component and state is shown on the hidden page `/lab/design`.
+
+## 1. Concept
+
+**A lit document in a dark, quiet room.** Airlock is a pressure chamber between a private document and the cloud. The screen is a near-black, softly lit space, and the document is the brightest object in it, like paper under a desk lamp. Depth comes from light and layering, not decoration. The tone is calm and exact: closer to a precision instrument or a private bank than to a consumer app.
+
+Two signature moments carry the brand. Everything else stays quiet so they land.
+
+1. **The decrypt.** Each detected detail is marked by a tinted sweep, then resolves into its placeholder chip, with the label decrypting letter by letter in reading order (`MaskedValue`, built on React Bits `DecryptedText`). The landing hero loops it on canned data; the Shield screen will drive it from masking progress.
+2. **The airlock crossing.** Masked text travels across a visible boundary from "This device" to "Cloud", and only placeholders are visible on the cloud side. It appears in the hero ticket and the "Reviewed without your identity" card, and is reserved for the deep-review send.
+
+Never used: gradient blobs, glassmorphism, emoji, stock illustration, rainbow text, testimonials, logos, user counts, invented numbers or lorem ipsum.
+
+## 2. Tokens
+
+The source of truth is `web/src/ui/theme/palette.ts` (colour as data) and `web/src/ui/theme/tokens.css` (CSS variables plus the Tailwind `@theme`). `web/tests/tokens.test.ts` fails if the two disagree or if any pair below drops under WCAG AA.
+
+### Colour
+
+Dark is the default. `<html data-theme="light">` switches to light; the choice is saved in `localStorage` (`airlock-theme`) and applied by an inline script before first paint.
+
+| Token | Dark | Light | Use |
+| --- | --- | --- | --- |
+| `--bg-base` | `#07080A` | `#E7E5E0` | Page background |
+| `--surface-raised` | `#0E1013` | `#EEECE7` | Cards, top bar |
+| `--surface-overlay` | `#15181C` | `#F3F1EC` | Popovers, dialogs, toasts, ticket |
+| `--paper` | `#F6F3EC` | `#F6F3EC` | The document: always the brightest surface |
+| `--ink` / `--ink-muted` | `#1A1C1E` / `#55595E` | same | Text on paper |
+| `--text-primary` | `#ECEEF0` | `#15171A` | |
+| `--text-secondary` | `#9BA1A8` | `#4C525A` | |
+| `--text-tertiary` | `#7D838B` | `#5E646C` | See note 1 |
+| `--accent` | `#3DDBB4` | `#3DDBB4` | The one signal colour as a fill: on device, primary action |
+| `--accent-ink` | `#3DDBB4` | `#0A6E58` | The signal colour as text and focus ring |
+| `--accent-on-paper` | `#0A6E58` | `#0A6E58` | The signal colour on paper |
+| `--cloud` / `--cloud-ink` | `#7C93B8` / `#7C93B8` | `#7C93B8` / `#4A6287` | Cloud |
+| `--sev-high` | `#F0645A` | `#A8392A` | Severity |
+| `--sev-medium` | `#F2A65A` | `#8A4F0C` | Severity |
+| `--sev-low` | `#9BA1A8` | `#5E646C` | Severity |
+| `--line` | 8% white | 10% ink | 1px borders |
+| `--highlight` | 6% white | 75% white | 1px top inner highlight on raised surfaces |
+
+Note 1: the brief's tertiary grey `#6B7178` measures 4.06:1 on the base layer, below AA for body text, so it was lifted to `#7D838B` (at least 4.66:1 on all three dark layers).
+
+Note 2: in the light theme the brief's teal, slate blue and severity colours are too light to read as text, so each signal colour has an `-ink` variant for text and thin marks. Fills keep the brand values.
+
+**Entity chips** sit on paper, so they are the same in both themes. Each has a low-saturation background, a 1px inner border and a dark ink. The chip text is the placeholder itself (`PERSON_1`), and screen readers hear "Person hidden as PERSON_1", so colour is never the only signal.
+
+| Family | Types | Background | Border | Ink |
+| --- | --- | --- | --- | --- |
+| Person | PERSON | `#F2DED6` | `#DDB6A8` | `#6B2D1D` |
+| Organisation | ORG | `#F0E3C6` | `#D8BF8C` | `#5E4210` |
+| Address | ADDRESS | `#E0E7CF` | `#BACA9A` | `#3C4E16` |
+| ID number | ID | `#DBE2ED` | `#B1BFD6` | `#2C4163` |
+| Contact | EMAIL, PHONE, URL | `#E5DFED` | `#C4B7D7` | `#473463` |
+| Account | ACCOUNT | `#D4E9E5` | `#A4CEC5` | `#1B5047` |
+
+On dark surfaces (the cloud ticket, lists) chips use the same family at 14% over the surface, with the light tint as text.
+
+### Typography
+
+Self-hosted Latin subsets in `web/public/fonts` (SIL OFL 1.1), two of them preloaded: **Geist Sans** for interface and display, **Geist Mono** for numbers, payloads and placeholders, **Source Serif 4** for document text. Every figure uses tabular numbers (`font-variant-numeric: tabular-nums` on `body`).
+
+Six sizes, no more:
+
+| Token | Size | Line height | Tracking | Use |
+| --- | --- | --- | --- | --- |
+| `text-display` | clamp(44px → 84px) | 1.0 | -0.035em | Hero headline |
+| `text-heading` | clamp(30px → 44px) | 1.08 | -0.026em | Section headings |
+| `text-title` | 22px | 1.3 | -0.012em | Card titles, questions, lead |
+| `text-doc` | 17px | 1.6 | | Document text (serif) |
+| `text-body` | 16px | 1.6 | | Body |
+| `text-caption` | 13px | 1.45 | | Captions, metadata |
+
+Mono labels use 11 to 12px inside the caption step. `tailwind-merge` is taught the scale (`web/src/ui/lib/cn.ts`) so `text-caption` never cancels a text colour.
+
+### Shape, spacing and depth
+
+- 4px grid (Tailwind's spacing scale).
+- Radii: 10px controls (`rounded-control`), 14px cards (`rounded-card`), 20px sheets and the document (`rounded-sheet`). Inline chips use 7px so they read as marks in running text, not as pills.
+- Shadows have two layers, a tight contact shadow and a long soft one: `--elev-surface`, `--elev-float`, `--elev-paper`. Raised surfaces add the 1px top highlight (`.surface`, `.surface-overlay`).
+- A static SVG noise grain covers the whole app at 3.5% opacity in dark (4.5% in light). It is never animated.
+- The "lamp" is a radial light behind the document area (`.lamp`).
+
+## 3. Motion
+
+One vocabulary, exported from `web/src/ui/motion/presets.ts`:
+
+| Preset | Value | Use |
+| --- | --- | --- |
+| `spring.snappy` | stiffness 520, damping 40, mass 0.7 | Controls, chips |
+| `spring.gentle` | stiffness 190, damping 28, mass 1 | Surfaces, layout, the document sheet |
+| `fade.in` | 220 ms, ease-out `(0.22, 1, 0.36, 1)` | Entrances |
+| `fade.out` | 140 ms, ease-in | Exits are quicker than entrances |
+| `fade.reduced` | 120 ms linear | Every state change under reduced motion |
+| `STAGGER` | 45 ms | Lists |
+| `enter` | opacity, 10px rise, 6px blur that clears | Small elements |
+| `enterSurface` | opacity, 12px rise, no blur | Large surfaces (no animated filters on big areas) |
+| `MAX_TILT_DEG` | 4 | Card tilt toward the cursor (`LitCard`); never on the document |
+
+- **Continuity.** The document sheet (`DocumentSheet`) carries `layoutId="document-sheet"` and the routes share one `LayoutGroup`, so the sheet travels Home → Shield → Results while routes cross-fade (`routeFade`).
+- **Numbers.** React Bits `CountUp` counts up once on entering the viewport.
+- **Loops.** `useLoop` runs a demo timeline only while it is on screen, the tab is visible and motion is allowed. At rest it shows the finished frame, never a blank one.
+- **Reduced motion.** `MotionConfig reducedMotion="user"` plus `useCalm()`: decorative loops stop on their final frame, entrances become 120 ms fades, the decrypt becomes an instant swap, the headline renders without BlurText, CountUp shows the final value, Magnet and tilt are off, and the landing WebGL is replaced by the static lamp gradient. CSS transitions are capped at 120 ms.
+
+## 4. Performance rules
+
+Chrome's on-device model shares the GPU with WebGL, so these are non-negotiable.
+
+1. **WebGL only on the landing page.** The one effect is React Bits `LightRays` behind the hero (`AmbientRays`). It is lazy-loaded after `load` plus idle, only on viewports at least 1024px wide, in the dark theme, without reduced motion. It caps device pixel ratio at 1.5 and pauses when the tab is hidden, when it is off screen, and whenever the inference busy signal is up. The hidden `/lab/design` page also mounts it, as a test fixture for that pause.
+2. **App screens use CSS and motion only**: transform and opacity, no animated blur or filter on large areas, no layout thrash. The decrypt swaps inside one grid cell, so nothing moves.
+3. **Inference busy signal.** `web/src/ui/motion/inferenceBusy.ts` is a tiny store with no React or Firebase imports. `withBusySignal` (`busyGateway.ts`) wraps the one gateway in `firebase/boot.ts`, so every call that may use the device model holds the signal for its whole duration: mask, quick read, lite review, on-device and prefer-on-device diagnostics, and the model download. Cloud-only steps (deep review, chat) do not. `useInferenceBusy()` subscribes any effect to it. `web/src/core` is unchanged.
+4. **Firebase starts on demand.** `useFirebase()` starts the SDK the first time a component needs it, so the landing page never loads Firebase, App Check or reCAPTCHA unless someone opens the model download.
+5. **Targets:** 60 fps during masking, zero layout shift.
+
+### Measured on 26 Nov 2026 (MacBook Air M3, Chrome, production build via `vite preview`)
+
+| Check | Result |
+| --- | --- |
+| Lighthouse desktop, two runs | Performance 100, Accessibility 100, Best practices 100, SEO 100; CLS 0; LCP 0.6–0.7 s; TBT 0 ms |
+| Lighthouse mobile (default throttling), two runs | Performance 93–94, Accessibility 100, Best practices 100, SEO 100; CLS 0; LCP 2.8–2.9 s; TBT 40–50 ms |
+| `scripts/fx-check.mjs` (dev server, headless Chrome, 1440px) | 60 fps over 5 s with the demo looping and WebGL drawing; 95th percentile frame 17.6 ms; 0 frames over 25 ms; layout shift 0 over a full loop |
+| WebGL pause | 0 frames drawn in 2 s with the busy signal up; resumed after; 0 frames while the tab was hidden |
+
+Not measured: frame rate during a real masking run (the Shield screen does not exist yet), and the pause during a real Gemini Nano call (headless Chrome has no on-device model). `/lab/design` has a "Run one real on-device call" button and a live frame counter for checking that by hand.
+
+## 5. Contrast (WCAG AA)
+
+Generated by `node web/scripts/design-contrast.mjs` from `palette.ts`. Text needs 4.5:1; focus rings and other UI marks need 3:1.
+
+#### Dark (default) theme
+
+| Pair | Foreground | Background | Ratio | Needs | Result |
+| --- | --- | --- | --- | --- | --- |
+| Primary text on bg-base | `#ECEEF0` | `#07080A` | 17.23:1 | 4.5:1 | Pass |
+| Primary text on surface-raised | `#ECEEF0` | `#0E1013` | 16.38:1 | 4.5:1 | Pass |
+| Primary text on surface-overlay | `#ECEEF0` | `#15181C` | 15.31:1 | 4.5:1 | Pass |
+| Secondary text on bg-base | `#9BA1A8` | `#07080A` | 7.69:1 | 4.5:1 | Pass |
+| Secondary text on surface-raised | `#9BA1A8` | `#0E1013` | 7.31:1 | 4.5:1 | Pass |
+| Secondary text on surface-overlay | `#9BA1A8` | `#15181C` | 6.83:1 | 4.5:1 | Pass |
+| Tertiary text on bg-base | `#7D838B` | `#07080A` | 5.24:1 | 4.5:1 | Pass |
+| Tertiary text on surface-raised | `#7D838B` | `#0E1013` | 4.98:1 | 4.5:1 | Pass |
+| Tertiary text on surface-overlay | `#7D838B` | `#15181C` | 4.66:1 | 4.5:1 | Pass |
+| On-device label on bg-base | `#3DDBB4` | `#07080A` | 11.44:1 | 4.5:1 | Pass |
+| On-device label on surface-raised | `#3DDBB4` | `#0E1013` | 10.88:1 | 4.5:1 | Pass |
+| On-device label on surface-overlay | `#3DDBB4` | `#15181C` | 10.17:1 | 4.5:1 | Pass |
+| Cloud label on bg-base | `#7C93B8` | `#07080A` | 6.41:1 | 4.5:1 | Pass |
+| Cloud label on surface-raised | `#7C93B8` | `#0E1013` | 6.10:1 | 4.5:1 | Pass |
+| Cloud label on surface-overlay | `#7C93B8` | `#15181C` | 5.70:1 | 4.5:1 | Pass |
+| High severity on bg-base | `#F0645A` | `#07080A` | 6.37:1 | 4.5:1 | Pass |
+| High severity on surface-raised | `#F0645A` | `#0E1013` | 6.06:1 | 4.5:1 | Pass |
+| High severity on surface-overlay | `#F0645A` | `#15181C` | 5.66:1 | 4.5:1 | Pass |
+| Medium severity on bg-base | `#F2A65A` | `#07080A` | 9.90:1 | 4.5:1 | Pass |
+| Medium severity on surface-raised | `#F2A65A` | `#0E1013` | 9.42:1 | 4.5:1 | Pass |
+| Medium severity on surface-overlay | `#F2A65A` | `#15181C` | 8.80:1 | 4.5:1 | Pass |
+| Low severity on bg-base | `#9BA1A8` | `#07080A` | 7.69:1 | 4.5:1 | Pass |
+| Low severity on surface-raised | `#9BA1A8` | `#0E1013` | 7.31:1 | 4.5:1 | Pass |
+| Low severity on surface-overlay | `#9BA1A8` | `#15181C` | 6.83:1 | 4.5:1 | Pass |
+| Focus ring on bg-base | `#3DDBB4` | `#07080A` | 11.44:1 | 3:1 | Pass |
+| Primary button label | `#04140F` | `#3DDBB4` | 10.78:1 | 4.5:1 | Pass |
+| Document text on paper | `#1A1C1E` | `#F6F3EC` | 15.42:1 | 4.5:1 | Pass |
+| Document metadata on paper | `#55595E` | `#F6F3EC` | 6.37:1 | 4.5:1 | Pass |
+| Person chip (person) label | `#6B2D1D` | `#F2DED6` | 8.02:1 | 4.5:1 | Pass |
+| Organisation chip (org) label | `#5E4210` | `#F0E3C6` | 7.30:1 | 4.5:1 | Pass |
+| Address chip (address) label | `#3C4E16` | `#E0E7CF` | 7.19:1 | 4.5:1 | Pass |
+| ID number chip (id) label | `#2C4163` | `#DBE2ED` | 7.89:1 | 4.5:1 | Pass |
+| Contact chip (contact) label | `#473463` | `#E5DFED` | 8.31:1 | 4.5:1 | Pass |
+| Account chip (account) label | `#1B5047` | `#D4E9E5` | 7.26:1 | 4.5:1 | Pass |
+
+#### Light theme
+
+| Pair | Foreground | Background | Ratio | Needs | Result |
+| --- | --- | --- | --- | --- | --- |
+| Primary text on bg-base | `#15171A` | `#E7E5E0` | 14.27:1 | 4.5:1 | Pass |
+| Primary text on surface-raised | `#15171A` | `#EEECE7` | 15.21:1 | 4.5:1 | Pass |
+| Primary text on surface-overlay | `#15171A` | `#F3F1EC` | 15.91:1 | 4.5:1 | Pass |
+| Secondary text on bg-base | `#4C525A` | `#E7E5E0` | 6.27:1 | 4.5:1 | Pass |
+| Secondary text on surface-raised | `#4C525A` | `#EEECE7` | 6.68:1 | 4.5:1 | Pass |
+| Secondary text on surface-overlay | `#4C525A` | `#F3F1EC` | 6.99:1 | 4.5:1 | Pass |
+| Tertiary text on bg-base | `#5E646C` | `#E7E5E0` | 4.75:1 | 4.5:1 | Pass |
+| Tertiary text on surface-raised | `#5E646C` | `#EEECE7` | 5.06:1 | 4.5:1 | Pass |
+| Tertiary text on surface-overlay | `#5E646C` | `#F3F1EC` | 5.29:1 | 4.5:1 | Pass |
+| On-device label on bg-base | `#0A6E58` | `#E7E5E0` | 4.93:1 | 4.5:1 | Pass |
+| On-device label on surface-raised | `#0A6E58` | `#EEECE7` | 5.26:1 | 4.5:1 | Pass |
+| On-device label on surface-overlay | `#0A6E58` | `#F3F1EC` | 5.50:1 | 4.5:1 | Pass |
+| Cloud label on bg-base | `#4A6287` | `#E7E5E0` | 4.92:1 | 4.5:1 | Pass |
+| Cloud label on surface-raised | `#4A6287` | `#EEECE7` | 5.25:1 | 4.5:1 | Pass |
+| Cloud label on surface-overlay | `#4A6287` | `#F3F1EC` | 5.49:1 | 4.5:1 | Pass |
+| High severity on bg-base | `#A8392A` | `#E7E5E0` | 5.08:1 | 4.5:1 | Pass |
+| High severity on surface-raised | `#A8392A` | `#EEECE7` | 5.42:1 | 4.5:1 | Pass |
+| High severity on surface-overlay | `#A8392A` | `#F3F1EC` | 5.67:1 | 4.5:1 | Pass |
+| Medium severity on bg-base | `#8A4F0C` | `#E7E5E0` | 5.21:1 | 4.5:1 | Pass |
+| Medium severity on surface-raised | `#8A4F0C` | `#EEECE7` | 5.55:1 | 4.5:1 | Pass |
+| Medium severity on surface-overlay | `#8A4F0C` | `#F3F1EC` | 5.81:1 | 4.5:1 | Pass |
+| Low severity on bg-base | `#5E646C` | `#E7E5E0` | 4.75:1 | 4.5:1 | Pass |
+| Low severity on surface-raised | `#5E646C` | `#EEECE7` | 5.06:1 | 4.5:1 | Pass |
+| Low severity on surface-overlay | `#5E646C` | `#F3F1EC` | 5.29:1 | 4.5:1 | Pass |
+| Focus ring on bg-base | `#0A6E58` | `#E7E5E0` | 4.93:1 | 3:1 | Pass |
+| Primary button label | `#04140F` | `#3DDBB4` | 10.78:1 | 4.5:1 | Pass |
+| Document text on paper | `#1A1C1E` | `#F6F3EC` | 15.42:1 | 4.5:1 | Pass |
+| Document metadata on paper | `#55595E` | `#F6F3EC` | 6.37:1 | 4.5:1 | Pass |
+| Person chip (person) label | `#6B2D1D` | `#F2DED6` | 8.02:1 | 4.5:1 | Pass |
+| Organisation chip (org) label | `#5E4210` | `#F0E3C6` | 7.30:1 | 4.5:1 | Pass |
+| Address chip (address) label | `#3C4E16` | `#E0E7CF` | 7.19:1 | 4.5:1 | Pass |
+| ID number chip (id) label | `#2C4163` | `#DBE2ED` | 7.89:1 | 4.5:1 | Pass |
+| Contact chip (contact) label | `#473463` | `#E5DFED` | 8.31:1 | 4.5:1 | Pass |
+| Account chip (account) label | `#1B5047` | `#D4E9E5` | 7.26:1 | 4.5:1 | Pass |
+
+## 6. Third-party components
+
+React Bits `BlurText`, `DecryptedText`, `CountUp`, `SpotlightCard`, `Magnet` and `LightRays` were installed with the shadcn CLI (TypeScript + Tailwind variants) into `web/src/ui/vendor/reactbits/`. Airlock's changes are listed at the top of each file: strict TypeScript fixes, settings synced in layout effects, and token-based palettes. `LightRays` also gained `paused` and `onFrame`. Radix primitives come from `radix-ui` and are styled in `web/src/ui/primitives/`. Licences are recorded in `CREDITS.md`.
+
+## 7. Screenshot review
+
+`web/scripts/screenshots.mjs` captures the landing page and `/lab/design` at 390, 1024 and 1440px, in both themes, with and without reduced motion, into `docs/screenshots/` as JPEG (plus above-the-fold shots of the landing page). The App Check 403s in the console during these runs are expected: reCAPTCHA rejects automated Chrome, and no debug token is configured.
+
+Issues found in the screenshots and fixed:
+
+1. The hero's "sent to cloud" ticket covered the sheet's masking status line. The status moved into the sheet header, and the sheet got bottom room for the ticket.
+2. The ticket's title wrapped onto two lines at 1440px. The copy was shortened and the title set to one line.
+3. Looping bento cards captured off screen showed an empty frame (blank receipt, empty quick read). Loops now rest on their finished frame.
+4. On phones the eyebrow pill wrapped onto two lines inside a rounded pill. The copy was shortened.
+5. On phones the device status pill collapsed to an unlabelled dot. It now shows a short label ("Unavailable", "Ready").
+6. On phones the hybrid diagram lost its column header, so the lanes had no meaning. Each row now labels "This device" and "Cloud" under 768px. A clipped bar label was shortened.
+7. On phones the results table clipped its Run column. Below 640px the run moves under the description.
+8. The footer stacked three link columns on phones. It now uses two columns.
+9. Lighthouse flagged `aria-label` on plain chip spans. The type is now visually hidden text, so the chip reads "Person hidden as PERSON_1".
+10. Lighthouse found three sub-0.001 layout shifts:
+    - Proof numbers sat in a bottom-anchored `flex-col-reverse`, so they moved when labels reflowed on font swap.
+    - The right-aligned hero status changed width as its text changed.
+    - The decrypt's exit was taken out of flow.
+
+    All three now hold their position; CLS is 0.
+11. axe caught the original name mid-fade at low contrast. The swap is now a cut inside one grid cell, and the chip scales in at full opacity.
+12. At 1024px the hero's two buttons wrapped onto separate rows. The hero now uses equal columns from 1024px and the 5:6 split from 1280px.
+13. Frame tracing of the hero → Shield navigation showed the morph running, but the document text stretched while the sheet changed size. The sheet's content now has its own layout node, so motion corrects the scale.

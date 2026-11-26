@@ -5,9 +5,20 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta
       name="description"
-      content="Understand a contract before you sign it, without it leaving your device."
+      content="Airlock explains your contract before you sign it. Your name, ID and address never leave your device."
     />
-    <title>Airlock</title>
+    <meta name="theme-color" content="#07080A" />
+    <title>Airlock: read it before you sign it</title>
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <link rel="preload" href="/fonts/geist-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin />
+    <link rel="preload" href="/fonts/source-serif-4-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin />
+    <script>
+      // Apply the saved theme before first paint, so there is no flash. Dark is the default.
+      try {
+        if (localStorage.getItem('airlock-theme') === 'light')
+          document.documentElement.dataset.theme = 'light';
+      } catch (e) {}
+    </script>
   </head>
   <body>
     <div id="root"></div>

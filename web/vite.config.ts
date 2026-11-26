@@ -65,11 +65,12 @@ function airlockRecordings(): Plugin {
 }
 
 const sharedDir = fileURLToPath(new URL('../shared', import.meta.url));
+const srcDir = fileURLToPath(new URL('./src', import.meta.url));
 
 export default defineConfig({
   plugins: [react(), tailwindcss(), airlockRecordings()],
   resolve: {
-    alias: { '@shared': sharedDir },
+    alias: { '@shared': sharedDir, '@': srcDir },
   },
   server: {
     // Allow the dev server to serve files from /shared, one level above /web.

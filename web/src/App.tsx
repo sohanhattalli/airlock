@@ -1,24 +1,61 @@
-import { lazy, Suspense } from 'react';
-import { Route, Routes } from 'react-router';
-import { Home } from './ui/Home';
-import { NotFound } from './ui/NotFound';
+import { AnimatePresence, LayoutGroup, MotionConfig, motion } from 'motion/react';
+import { lazy, Suspense, useEffect, type ReactNode } from 'react';
+import { Route, Routes, useLocation } from 'react-router';
+import { NotFoundPage } from './NotFoundPage';
+import LandingPage from './ui/landing/LandingPage';
+import { routeFade } from './ui/motion/presets';
+import { PendingScreen } from './ui/PendingScreen';
+import { ToastProvider } from './ui/primitives/Toast';
+import { TooltipProvider } from './ui/primitives/Tooltip';
 
 const LabPage = lazy(() => import('./lab/LabPage'));
+const DesignLab = lazy(() => import('./lab/design/DesignLab'));
 
-/** Renders the route table. /lab is a hidden diagnostics page, not linked from the UI. */
+const lazyPage = (node: ReactNode) => (
+  <Suspense fallback={<p className="p-6 text-fg-2">Loading…</p>}>{node}</Suspense>
+);
+
+/** Scrolls to the top on a new path; hash links keep the browser's own behaviour. */
+function useScrollReset(pathname: string, hash: string) {
+  useEffect(() => {
+    if (!hash) window.scrollTo(0, 0);
+  }, [pathname, hash]);
+}
+
+/**
+ * The route table. Routes cross-fade; the document sheet keeps continuity between them through
+ * its shared layoutId. /lab and /lab/design are hidden diagnostics pages, not linked from the UI.
+ */
 export function App() {
+  const location = useLocation();
+  useScrollReset(location.pathname, location.hash);
   return (
-    <Routes>
-      <Route path="/" element={<Home />} />
-      <Route
-        path="/lab"
-        element={
-          <Suspense fallback={<p className="p-6">Loading lab…</p>}>
-            <LabPage />
-          </Suspense>
-        }
-      />
-      <Route path="*" element={<NotFound />} />
-    </Routes>
+    <MotionConfig reducedMotion="user">
+      <TooltipProvider>
+        <ToastProvider>
+          <LayoutGroup>
+            <AnimatePresence mode="wait" initial={false}>
+              <motion.div
+                key={location.pathname}
+                variants={routeFade}
+                initial="hidden"
+                animate="shown"
+                exit="gone"
+              >
+                <Routes location={location}>
+                  <Route path="/" element={<LandingPage />} />
+                  <Route path="/shield/:id" element={<PendingScreen screen="shield" />} />
+                  <Route path="/review/:id" element={<PendingScreen screen="review" />} />
+                  <Route path="/history" element={<PendingScreen screen="history" />} />
+                  <Route path="/lab" element={lazyPage(<LabPage />)} />
+                  <Route path="/lab/design" element={lazyPage(<DesignLab />)} />
+                  <Route path="*" element={<NotFoundPage />} />
+                </Routes>
+              </motion.div>
+            </AnimatePresence>
+          </LayoutGroup>
+        </ToastProvider>
+      </TooltipProvider>
+    </MotionConfig>
   );
 }

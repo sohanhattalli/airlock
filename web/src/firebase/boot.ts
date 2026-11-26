@@ -10,23 +10,29 @@ import { createGateway } from '../core/gateway';
 import { createLedger } from '../core/ledger';
 import { idbLedgerStore } from '../core/ledgerStore';
 import { storageSkips } from '../core/modelSkips';
+import { withBusySignal } from '../ui/motion/busyGateway';
 
 const ledger = createLedger(idbLedgerStore());
 
-/** The one gateway instance; every model call in the app goes through it. */
-const gateway = createGateway({
-  ai,
-  ledger,
-  // Deep models that hit their per-day quota are remembered in this browser until the reset.
-  skips: storageSkips(typeof localStorage === 'undefined' ? null : localStorage),
-  config: {
-    cloudEnabled: config.isCloudEnabled,
-    cloudModelFast: config.getCloudModelFast,
-    deepModels: config.getDeepModels,
-    deepTimeoutMs: () => config.getDeepTimeoutS() * 1000,
-    ondeviceMaxInputTokens: config.getOndeviceMaxInputTokens,
-  },
-});
+/**
+ * The one gateway instance; every model call in the app goes through it. Wrapped so on-device work
+ * raises the UI's inference busy signal (heavy visual effects pause while Gemini Nano runs).
+ */
+const gateway = withBusySignal(
+  createGateway({
+    ai,
+    ledger,
+    // Deep models that hit their per-day quota are remembered in this browser until the reset.
+    skips: storageSkips(typeof localStorage === 'undefined' ? null : localStorage),
+    config: {
+      cloudEnabled: config.isCloudEnabled,
+      cloudModelFast: config.getCloudModelFast,
+      deepModels: config.getDeepModels,
+      deepTimeoutMs: () => config.getDeepTimeoutS() * 1000,
+      ondeviceMaxInputTokens: config.getOndeviceMaxInputTokens,
+    },
+  }),
+);
 
 /** All started Firebase services; importing this module starts them. */
 export const services = {

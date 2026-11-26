@@ -1,23 +1,26 @@
-import { useEffect, useState, type ReactNode } from 'react';
+import { useCallback, useMemo, useRef, useState, type ReactNode } from 'react';
 import { FirebaseContext, type FirebaseState } from './firebaseContext';
 
-/** Starts Firebase once on first load and shares the result; a start-up failure becomes state, not a crash. */
+/**
+ * Starts Firebase once, the first time a component asks for it (useFirebase), and shares the
+ * result; a start-up failure becomes state, not a crash.
+ */
 export function FirebaseProvider({ children }: { children: ReactNode }) {
   const [state, setState] = useState<FirebaseState>({ status: 'loading' });
+  const started = useRef(false);
 
-  useEffect(() => {
-    let cancelled = false;
+  const start = useCallback(() => {
+    if (started.current) return;
+    started.current = true;
     import('../firebase/boot').then(
-      (m) => !cancelled && setState({ status: 'ready', services: m.services }),
+      (m) => setState({ status: 'ready', services: m.services }),
       (error: unknown) => {
         console.error('Firebase failed to start', error);
-        if (!cancelled) setState({ status: 'error', error });
+        setState({ status: 'error', error });
       },
     );
-    return () => {
-      cancelled = true;
-    };
   }, []);
 
-  return <FirebaseContext.Provider value={state}>{children}</FirebaseContext.Provider>;
+  const value = useMemo(() => ({ state, start }), [state, start]);
+  return <FirebaseContext.Provider value={value}>{children}</FirebaseContext.Provider>;
 }

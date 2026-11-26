@@ -35,10 +35,10 @@ Other scripts in `web/`: `npm run build`, `npm run test`, `npm run lint`, `npm r
 | `shared/prompts` | Versioned prompt text files |
 | `shared/schemas` | JSON schema definitions as TypeScript |
 | `shared/fixtures` | Fictional contracts and ground truth |
-| `docs/` | Specification and design notes |
+| `docs/` | Specification, design system (`DESIGN.md`) and screenshots |
 
 All sample contracts in `shared/fixtures` are fictional.
 
 ## Licence
 
-Apache 2.0. See [LICENSE](LICENSE).
+Apache 2.0. See [LICENSE](LICENSE). Third-party components, fonts and libraries are listed in [CREDITS.md](CREDITS.md).
