@@ -15,7 +15,7 @@ export async function loadRecording(
   const r = await load();
   return {
     raw: r.review,
-    label: `recorded ${r.recordedAt.slice(0, 10)} from ${r.model ?? 'the cloud'} (${r.promptVersion})`,
+    label: `recorded ${r.recordedAt.slice(0, 10)} from ${r.model ?? 'the cloud'} (${r.promptVersion})${r.note ? `, ${r.note}` : ''}`,
   };
 }
 

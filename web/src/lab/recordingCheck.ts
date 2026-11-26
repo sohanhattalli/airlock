@@ -6,6 +6,8 @@ export interface Recording {
   recordedAt: string;
   model: string | null;
   promptVersion: string;
+  /** Where the recording came from when it was not saved live, e.g. rebuilt from a run report. */
+  note?: string;
   review: {
     summary: string;
     flags: {
