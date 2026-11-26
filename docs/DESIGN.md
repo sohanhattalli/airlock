@@ -9,7 +9,12 @@ This file records the visual identity, the motion system and the performance rul
 Two signature moments carry the brand. Everything else stays quiet so they land.
 
 1. **The decrypt.** Each detected detail is marked by a tinted sweep, then resolves into its placeholder chip, with the label decrypting letter by letter in reading order (`MaskedValue`, built on React Bits `DecryptedText`). The landing hero loops it on canned data; the Shield screen will drive it from masking progress.
-2. **The airlock crossing.** Masked text travels across a visible boundary from "This device" to "Cloud", and only placeholders are visible on the cloud side. It appears in the hero ticket and the "Reviewed without your identity" card, and is reserved for the deep-review send.
+2. **The airlock crossing.** `AirlockCrossing` (`web/src/ui/components/AirlockCrossing.tsx`) shows three zones: This device, the chamber, and Cloud. One packet travels between them. The component takes a `stage` prop (`crossing.ts`): masking, prepared, entering, checking, cleared, sent, reviewing, answered, returning, home, restored.
+   - **Doors.** The two chamber doors are visible leaves with a seam. Open, they retract into the frame and leave stubs, so the boundary never disappears.
+   - **Leak check.** A scan line sweeps the sealed packet, and the chamber tints teal when no original value is found.
+   - **Return trip.** The answer comes back the same way, and the chips decrypt back into names on the device.
+   - **Layout.** Side by side from 768 px, stacked with horizontal doors below that.
+   - **Where it appears.** The landing page gives it a full-width section ("The airlock") between "How it works" and "The hybrid design". That section loops through the stages on canned data, with a step list that explains each stage, jumps to it and pauses the loop. The bento card keeps a small still. The real version, driven by the pipeline in the deep review dialog (prompt 5B), is the priority signature moment and should be the best motion in the app.
 
 Never used: gradient blobs, glassmorphism, emoji, stock illustration, rainbow text, testimonials, logos, user counts, invented numbers or lorem ipsum.
 
@@ -32,9 +37,10 @@ Dark is the default. `<html data-theme="light">` switches to light; the choice i
 | `--text-secondary` | `#9BA1A8` | `#4C525A` | |
 | `--text-tertiary` | `#7D838B` | `#5E646C` | See note 1 |
 | `--accent` | `#3DDBB4` | `#3DDBB4` | The one signal colour as a fill: on device, primary action |
-| `--accent-ink` | `#3DDBB4` | `#0A6E58` | The signal colour as text and focus ring |
+| `--accent-ink` | `#3DDBB4` | `#08624F` | The signal colour as text and focus ring |
 | `--accent-on-paper` | `#0A6E58` | `#0A6E58` | The signal colour on paper |
-| `--cloud` / `--cloud-ink` | `#7C93B8` / `#7C93B8` | `#7C93B8` / `#4A6287` | Cloud |
+| `--cloud` / `--cloud-ink` | `#7C93B8` / `#7C93B8` | `#7C93B8` / `#42587A` | Cloud |
+| `--accent-wash` / `--cloud-wash` | 10% / 12% of the signal colour | 10% / 12% of the ink colour | Tinted zones (chamber, lanes); text on them is tested composited over the base |
 | `--sev-high` | `#F0645A` | `#A8392A` | Severity |
 | `--sev-medium` | `#F2A65A` | `#8A4F0C` | Severity |
 | `--sev-low` | `#9BA1A8` | `#5E646C` | Severity |
@@ -43,7 +49,7 @@ Dark is the default. `<html data-theme="light">` switches to light; the choice i
 
 Note 1: the brief's tertiary grey `#6B7178` measures 4.06:1 on the base layer, below AA for body text, so it was lifted to `#7D838B` (at least 4.66:1 on all three dark layers).
 
-Note 2: in the light theme the brief's teal, slate blue and severity colours are too light to read as text, so each signal colour has an `-ink` variant for text and thin marks. Fills keep the brand values.
+Note 2: in the light theme the brief's teal, slate blue and severity colours are too light to read as text, so each signal colour has an `-ink` variant for text and thin marks. Fills keep the brand values. The light theme only needs to work and pass contrast. Dark is the default and what judges see, so the light theme is not tuned beyond that.
 
 **Entity chips** sit on paper, so they are the same in both themes. Each has a low-saturation background, a 1px inner border and a dark ink. The chip text is the placeholder itself (`PERSON_1`), and screen readers hear "Person hidden as PERSON_1", so colour is never the only signal.
 
@@ -122,12 +128,13 @@ Chrome's on-device model shares the GPU with WebGL, so these are non-negotiable.
 | Lighthouse mobile (default throttling), two runs | Performance 93–94, Accessibility 100, Best practices 100, SEO 100; CLS 0; LCP 2.8–2.9 s; TBT 40–50 ms |
 | `scripts/fx-check.mjs` (dev server, headless Chrome, 1440px) | 60 fps over 5 s with the demo looping and WebGL drawing; 95th percentile frame 17.6 ms; 0 frames over 25 ms; layout shift 0 over a full loop |
 | WebGL pause | 0 frames drawn in 2 s with the busy signal up; resumed after; 0 frames while the tab was hidden |
+| Airlock section, one full 13 s loop in view (1440 px and 390 px) | Layout shift 0 at both widths; 60 fps; one frame over 25 ms at 1440 px, none at 390 px |
 
 Not measured: frame rate during a real masking run (the Shield screen does not exist yet), and the pause during a real Gemini Nano call (headless Chrome has no on-device model). `/lab/design` has a "Run one real on-device call" button and a live frame counter for checking that by hand.
 
 ## 5. Contrast (WCAG AA)
 
-Generated by `node web/scripts/design-contrast.mjs` from `palette.ts`. Text needs 4.5:1; focus rings and other UI marks need 3:1.
+Generated by `node web/scripts/design-contrast.mjs` from `palette.ts`. Text needs 4.5:1; focus rings and other UI marks need 3:1. Washes are composited over the base layer before measuring.
 
 #### Dark (default) theme
 
@@ -161,6 +168,14 @@ Generated by `node web/scripts/design-contrast.mjs` from `palette.ts`. Text need
 | Primary button label | `#04140F` | `#3DDBB4` | 10.78:1 | 4.5:1 | Pass |
 | Document text on paper | `#1A1C1E` | `#F6F3EC` | 15.42:1 | 4.5:1 | Pass |
 | Document metadata on paper | `#55595E` | `#F6F3EC` | 6.37:1 | 4.5:1 | Pass |
+| text-primary on the accent wash | `#ECEEF0` | `#0C1D1B` | 14.96:1 | 4.5:1 | Pass |
+| text-secondary on the accent wash | `#9BA1A8` | `#0C1D1B` | 6.67:1 | 4.5:1 | Pass |
+| accent-ink on the accent wash | `#3DDBB4` | `#0C1D1B` | 9.93:1 | 4.5:1 | Pass |
+| cloud-ink on the accent wash | `#7C93B8` | `#0C1D1B` | 5.57:1 | 4.5:1 | Pass |
+| text-primary on the cloud wash | `#ECEEF0` | `#15191F` | 15.16:1 | 4.5:1 | Pass |
+| text-secondary on the cloud wash | `#9BA1A8` | `#15191F` | 6.77:1 | 4.5:1 | Pass |
+| accent-ink on the cloud wash | `#3DDBB4` | `#15191F` | 10.07:1 | 4.5:1 | Pass |
+| cloud-ink on the cloud wash | `#7C93B8` | `#15191F` | 5.65:1 | 4.5:1 | Pass |
 | Person chip (person) label | `#6B2D1D` | `#F2DED6` | 8.02:1 | 4.5:1 | Pass |
 | Organisation chip (org) label | `#5E4210` | `#F0E3C6` | 7.30:1 | 4.5:1 | Pass |
 | Address chip (address) label | `#3C4E16` | `#E0E7CF` | 7.19:1 | 4.5:1 | Pass |
@@ -181,12 +196,12 @@ Generated by `node web/scripts/design-contrast.mjs` from `palette.ts`. Text need
 | Tertiary text on bg-base | `#5E646C` | `#E7E5E0` | 4.75:1 | 4.5:1 | Pass |
 | Tertiary text on surface-raised | `#5E646C` | `#EEECE7` | 5.06:1 | 4.5:1 | Pass |
 | Tertiary text on surface-overlay | `#5E646C` | `#F3F1EC` | 5.29:1 | 4.5:1 | Pass |
-| On-device label on bg-base | `#0A6E58` | `#E7E5E0` | 4.93:1 | 4.5:1 | Pass |
-| On-device label on surface-raised | `#0A6E58` | `#EEECE7` | 5.26:1 | 4.5:1 | Pass |
-| On-device label on surface-overlay | `#0A6E58` | `#F3F1EC` | 5.50:1 | 4.5:1 | Pass |
-| Cloud label on bg-base | `#4A6287` | `#E7E5E0` | 4.92:1 | 4.5:1 | Pass |
-| Cloud label on surface-raised | `#4A6287` | `#EEECE7` | 5.25:1 | 4.5:1 | Pass |
-| Cloud label on surface-overlay | `#4A6287` | `#F3F1EC` | 5.49:1 | 4.5:1 | Pass |
+| On-device label on bg-base | `#08624F` | `#E7E5E0` | 5.81:1 | 4.5:1 | Pass |
+| On-device label on surface-raised | `#08624F` | `#EEECE7` | 6.20:1 | 4.5:1 | Pass |
+| On-device label on surface-overlay | `#08624F` | `#F3F1EC` | 6.48:1 | 4.5:1 | Pass |
+| Cloud label on bg-base | `#42587A` | `#E7E5E0` | 5.74:1 | 4.5:1 | Pass |
+| Cloud label on surface-raised | `#42587A` | `#EEECE7` | 6.12:1 | 4.5:1 | Pass |
+| Cloud label on surface-overlay | `#42587A` | `#F3F1EC` | 6.40:1 | 4.5:1 | Pass |
 | High severity on bg-base | `#A8392A` | `#E7E5E0` | 5.08:1 | 4.5:1 | Pass |
 | High severity on surface-raised | `#A8392A` | `#EEECE7` | 5.42:1 | 4.5:1 | Pass |
 | High severity on surface-overlay | `#A8392A` | `#F3F1EC` | 5.67:1 | 4.5:1 | Pass |
@@ -196,10 +211,18 @@ Generated by `node web/scripts/design-contrast.mjs` from `palette.ts`. Text need
 | Low severity on bg-base | `#5E646C` | `#E7E5E0` | 4.75:1 | 4.5:1 | Pass |
 | Low severity on surface-raised | `#5E646C` | `#EEECE7` | 5.06:1 | 4.5:1 | Pass |
 | Low severity on surface-overlay | `#5E646C` | `#F3F1EC` | 5.29:1 | 4.5:1 | Pass |
-| Focus ring on bg-base | `#0A6E58` | `#E7E5E0` | 4.93:1 | 3:1 | Pass |
+| Focus ring on bg-base | `#08624F` | `#E7E5E0` | 5.81:1 | 3:1 | Pass |
 | Primary button label | `#04140F` | `#3DDBB4` | 10.78:1 | 4.5:1 | Pass |
 | Document text on paper | `#1A1C1E` | `#F6F3EC` | 15.42:1 | 4.5:1 | Pass |
 | Document metadata on paper | `#55595E` | `#F6F3EC` | 6.37:1 | 4.5:1 | Pass |
+| text-primary on the accent wash | `#15171A` | `#D1D9D2` | 12.46:1 | 4.5:1 | Pass |
+| text-secondary on the accent wash | `#4C525A` | `#D1D9D2` | 5.47:1 | 4.5:1 | Pass |
+| accent-ink on the accent wash | `#08624F` | `#D1D9D2` | 5.08:1 | 4.5:1 | Pass |
+| cloud-ink on the accent wash | `#42587A` | `#D1D9D2` | 5.01:1 | 4.5:1 | Pass |
+| text-primary on the cloud wash | `#15171A` | `#D4D5D5` | 12.21:1 | 4.5:1 | Pass |
+| text-secondary on the cloud wash | `#4C525A` | `#D4D5D5` | 5.36:1 | 4.5:1 | Pass |
+| accent-ink on the cloud wash | `#08624F` | `#D4D5D5` | 4.97:1 | 4.5:1 | Pass |
+| cloud-ink on the cloud wash | `#42587A` | `#D4D5D5` | 4.91:1 | 4.5:1 | Pass |
 | Person chip (person) label | `#6B2D1D` | `#F2DED6` | 8.02:1 | 4.5:1 | Pass |
 | Organisation chip (org) label | `#5E4210` | `#F0E3C6` | 7.30:1 | 4.5:1 | Pass |
 | Address chip (address) label | `#3C4E16` | `#E0E7CF` | 7.19:1 | 4.5:1 | Pass |
@@ -235,3 +258,13 @@ Issues found in the screenshots and fixed:
 11. axe caught the original name mid-fade at low contrast. The swap is now a cut inside one grid cell, and the chip scales in at full opacity.
 12. At 1024px the hero's two buttons wrapped onto separate rows. The hero now uses equal columns from 1024px and the 5:6 split from 1280px.
 13. Frame tracing of the hero → Shield navigation showed the morph running, but the document text stretched while the sheet changed size. The sheet's content now has its own layout node, so motion corrects the scale.
+14. The airlock crossing was cramped inside its bento card. It now has its own full-width section with room for the packet to travel and clearly visible doors, and the bento card shows a still.
+15. The scan line and the "reviewing" dots never animated: motion keyframe arrays there silently stayed at their first frame (opacity 0). Both are now CSS keyframes, transform and opacity only, which the global reduced-motion rule also covers.
+16. Lighthouse found tertiary grey on the teal chamber tint at 4.21:1. Zone sub-labels now use secondary text. The contrast test now covers text on both washes, which also showed the light theme's accent and cloud inks at 4.30:1, so those were darkened to `#08624F` and `#42587A`.
+
+## 8. Follow-ups
+
+- When the Shield, Results and History screens exist, point both hero buttons (`web/src/ui/landing/paths.ts`) and the History links (top bar, footer) at them, and delete `web/src/ui/PendingScreen.tsx`.
+- Build the real airlock crossing in the deep review dialog (5B) on `AirlockCrossing`, with stages set from the pipeline. It is the priority signature moment.
+- The hero and bento loops have no pause control; reduced motion stops them, but WCAG 2.2.2 asks for a pause on auto-moving content longer than five seconds. The airlock section already has one.
+

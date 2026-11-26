@@ -5,7 +5,7 @@ import { EntityChip } from '../components/EntityChip';
 import { LitCard } from '../components/LitCard';
 import { MaskedValue } from '../components/MaskedValue';
 import { cn } from '../lib/cn';
-import { fade, spring } from '../motion/presets';
+import { fade } from '../motion/presets';
 import { useLoop } from '../motion/useLoop';
 import { BENTO_SENTENCE } from './demoData';
 import { Section } from './Section';
@@ -34,7 +34,7 @@ export function HowItWorks() {
           title="Reviewed without your identity"
           body="The cloud model reads the clauses, not the people. Payment terms, dates and notice periods stay visible because the review needs them."
         >
-          <CrossingDemo />
+          <CrossingStill />
         </Card>
         <Card
           className="md:col-span-2"
@@ -126,49 +126,30 @@ function MaskingDemo() {
   );
 }
 
-// ---------- 2. The airlock crossing ----------
+// ---------- 2. A still of the airlock crossing (the moving version has its own section) ----------
 
-const CROSS_MARKS: readonly number[] = [400, 1500, 2600];
-const CROSS_PERIOD = 4600;
-
-function CrossingDemo() {
-  const { ref, step } = useLoop<HTMLDivElement>(CROSS_MARKS, CROSS_PERIOD, 3);
-  const open = step === 1 || step === 2;
-  // The packet is 44% of the box wide; 109% of its own width carries it from 4% to 52%.
-  const x = step === 0 ? '0%' : step === 1 ? '55%' : '109%';
+function CrossingStill() {
   return (
-    <div ref={ref} className="absolute inset-0">
-      <div className="absolute inset-y-0 left-0 w-1/2 bg-accent-wash" />
-      <div className="absolute inset-y-0 right-0 w-1/2 bg-cloud-wash" />
-      <p className="absolute top-3 left-3 flex items-center gap-1.5 font-mono text-[0.6875rem] text-accent-ink">
-        <Laptop className="size-3.5" /> This device
-      </p>
-      <p className="absolute top-3 right-3 flex items-center gap-1.5 font-mono text-[0.6875rem] text-cloud-ink">
-        Cloud <Cloud className="size-3.5" />
-      </p>
-      {/* The boundary: two door leaves that part while the packet passes. */}
-      <motion.span
-        className="absolute top-0 left-1/2 h-1/2 w-px -translate-x-1/2 bg-line-strong"
-        animate={{ scaleY: open ? 0.35 : 1 }}
-        style={{ originY: 0 }}
-        transition={spring.snappy}
-      />
-      <motion.span
-        className="absolute bottom-0 left-1/2 h-1/2 w-px -translate-x-1/2 bg-line-strong"
-        animate={{ scaleY: open ? 0.35 : 1 }}
-        style={{ originY: 1 }}
-        transition={spring.snappy}
-      />
-      <motion.div
-        className="surface-overlay absolute top-[38%] left-[4%] w-[44%] rounded-[10px] p-2.5"
-        animate={{ x }}
-        transition={step === 0 ? { duration: 0 } : spring.gentle}
-      >
-        <p className="flex flex-wrap items-center gap-1 font-mono text-[0.6875rem] leading-5 text-fg-2">
-          <EntityChip surface="dark" kind="person" placeholder="[PERSON_2]" /> pays
-          <span className="text-fg">AED 96,000</span>
+    <div className="absolute inset-0 grid grid-cols-[1fr_auto_1fr] items-center">
+      <div className="flex h-full flex-col justify-between bg-accent-wash/60 p-3">
+        <p className="flex items-center gap-1.5 font-mono text-[0.6875rem] text-accent-ink">
+          <Laptop className="size-3.5" /> Device
         </p>
-      </motion.div>
+        <p className="font-serif text-[0.8125rem] leading-5 text-fg-2">Priya Venkataraman</p>
+      </div>
+      <div className="relative h-full w-5">
+        <span className="absolute inset-y-3 left-0 w-[3px] rounded-full bg-fg-3" />
+        <span className="absolute top-3 right-0 h-[30%] w-[3px] rounded-full bg-fg-3" />
+        <span className="absolute right-0 bottom-3 h-[30%] w-[3px] rounded-full bg-fg-3" />
+      </div>
+      <div className="flex h-full flex-col justify-between bg-cloud-wash/60 p-3">
+        <p className="flex items-center justify-end gap-1.5 font-mono text-[0.6875rem] text-cloud-ink">
+          Cloud <Cloud className="size-3.5" />
+        </p>
+        <p className="flex justify-end">
+          <EntityChip surface="dark" kind="person" placeholder="[PERSON_2]" />
+        </p>
+      </div>
     </div>
   );
 }

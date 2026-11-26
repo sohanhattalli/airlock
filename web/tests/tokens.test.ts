@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { aaThreshold, contrastRatio, over } from '../src/ui/theme/contrast';
-import { CHIPS, THEMES, contrastPairs, type ThemeName } from '../src/ui/theme/palette';
+import { CHIPS, THEMES, WASHES, contrastPairs, type ThemeName } from '../src/ui/theme/palette';
 
 // Read from disk: Vitest stubs CSS imports, even with ?raw.
 const css = readFileSync(
@@ -43,6 +43,25 @@ describe('tokens.css matches palette.ts', () => {
       }
     });
   }
+
+  it('has the same washes', () => {
+    const wash = (selector: string, name: string) => {
+      const start = css.indexOf(`${selector} {`);
+      const m = new RegExp(`--${name}-wash: rgb\\((\\d+) (\\d+) (\\d+) / ([\\d.]+)\\)`).exec(
+        css.slice(start, css.indexOf('\n}', start)),
+      );
+      if (!m) throw new Error(`No --${name}-wash in ${selector}`);
+      const hex = `#${[m[1], m[2], m[3]].map((v) => Number(v).toString(16).padStart(2, '0')).join('')}`;
+      return [hex.toUpperCase(), Number(m[4])];
+    };
+    for (const [theme, selector] of [
+      ['dark', ':root'],
+      ['light', ":root[data-theme='light']"],
+    ] as const) {
+      expect(wash(selector, 'accent')).toEqual(WASHES[theme].accent);
+      expect(wash(selector, 'cloud')).toEqual(WASHES[theme].cloud);
+    }
+  });
 
   it('has every chip colour', () => {
     for (const [kind, c] of Object.entries(CHIPS)) {

@@ -2,6 +2,8 @@ import { InferenceMode } from 'firebase/ai';
 import { AlertTriangle, FileText, Inbox } from 'lucide-react';
 import { motion } from 'motion/react';
 import { useEffect, useState, type ReactNode } from 'react';
+import { AirlockCrossing } from '../../ui/components/AirlockCrossing';
+import { CROSSING_STAGES, type CrossingStage } from '../../ui/components/crossing';
 import { DocumentSheet } from '../../ui/components/DocumentSheet';
 import { EntityChip } from '../../ui/components/EntityChip';
 import { LitCard } from '../../ui/components/LitCard';
@@ -64,6 +66,7 @@ export default function DesignLab() {
         <Controls />
         <Chips />
         <Sheet />
+        <Crossing />
         <States />
         <Shell />
         <Motion />
@@ -373,6 +376,44 @@ function Sheet() {
         , holder of passport{' '}
         <MaskedValue value="Z0000417" kind="id" placeholder="[ID_1]" state={state} />.
       </DocumentSheet>
+    </Block>
+  );
+}
+
+function Crossing() {
+  const [stage, setStage] = useState<CrossingStage>('checking');
+  return (
+    <Block
+      title="Airlock crossing"
+      note="Every stage of the round trip. The landing section loops through them; the deep review dialog will set them from the pipeline."
+    >
+      <div className="mb-4 flex flex-wrap gap-2">
+        {CROSSING_STAGES.map((s) => (
+          <Button
+            key={s}
+            size="sm"
+            variant={stage === s ? 'primary' : 'secondary'}
+            onClick={() => setStage(s)}
+          >
+            {s}
+          </Button>
+        ))}
+      </div>
+      <AirlockCrossing
+        stage={stage}
+        checkText="Checking against 3 masked values"
+        device={
+          <div className="rounded-[12px] bg-paper p-4 font-serif text-ink">
+            Document on this device
+          </div>
+        }
+        outbound={
+          <p className="font-mono text-[0.6875rem] text-fg-2">
+            <EntityChip surface="dark" kind="person" placeholder="[PERSON_1]" /> masked text
+          </p>
+        }
+        answer={<p className="text-caption text-fg-2">The answer, still masked.</p>}
+      />
     </Block>
   );
 }

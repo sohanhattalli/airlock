@@ -12,13 +12,15 @@ export function useLoop<T extends Element>(
   marks: readonly number[],
   period: number,
   calmStep: number = marks.length,
+  /** False stops the loop (for example while the person has paused it). */
+  enabled = true,
 ): { ref: RefObject<T | null>; step: number; calm: boolean } {
   const ref = useRef<T | null>(null);
   const inView = useInView(ref, { amount: 0.25 });
   const visible = usePageVisible();
   const calm = useCalm();
   const [step, setStep] = useState(0);
-  const running = inView && visible && !calm;
+  const running = inView && visible && !calm && enabled;
 
   useEffect(() => {
     if (!running) return;

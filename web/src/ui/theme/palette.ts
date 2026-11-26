@@ -1,3 +1,5 @@
+import { over } from './contrast';
+
 // Airlock's colour tokens as data. tokens.css must hold the same values (palette.test.ts checks),
 // and scripts/design-contrast.ts turns CONTRAST_PAIRS into the table in docs/DESIGN.md.
 
@@ -59,10 +61,10 @@ export const THEMES: Record<ThemeName, ThemeColours> = {
     'text-secondary': '#4C525A',
     'text-tertiary': '#5E646C',
     accent: '#3DDBB4',
-    'accent-ink': '#0A6E58',
+    'accent-ink': '#08624F',
     'on-accent': '#04140F',
     cloud: '#7C93B8',
-    'cloud-ink': '#4A6287',
+    'cloud-ink': '#42587A',
     'sev-high': '#A8392A',
     'sev-medium': '#8A4F0C',
     'sev-low': '#5E646C',
@@ -80,6 +82,12 @@ export const CHIPS: Record<ChipKind, { bg: string; line: string; ink: string; la
   id: { bg: '#DBE2ED', line: '#B1BFD6', ink: '#2C4163', label: 'ID number' },
   contact: { bg: '#E5DFED', line: '#C4B7D7', ink: '#473463', label: 'Contact' },
   account: { bg: '#D4E9E5', line: '#A4CEC5', ink: '#1B5047', label: 'Account' },
+};
+
+/** The translucent washes in tokens.css: colour and alpha per theme (palette.test checks them). */
+export const WASHES: Record<ThemeName, { accent: [string, number]; cloud: [string, number] }> = {
+  dark: { accent: ['#3DDBB4', 0.1], cloud: ['#7C93B8', 0.12] },
+  light: { accent: ['#0A6E58', 0.1], cloud: ['#4A6287', 0.12] },
 };
 
 export interface ContrastPair {
@@ -120,6 +128,13 @@ export function contrastPairs(theme: ThemeName): ContrastPair[] {
     use: p.use,
     where: p.where,
   }));
+  // Text on the tinted washes (the airlock chamber, the lanes), composited over the base layer.
+  for (const [wash, [colour, alpha]] of Object.entries(WASHES[theme])) {
+    const bg = over(colour, alpha, t['bg-base']);
+    for (const fg of ['text-primary', 'text-secondary', 'accent-ink', 'cloud-ink'] as const) {
+      rows.push({ fg: t[fg], bg, use: 'text', where: `${fg} on the ${wash} wash` });
+    }
+  }
   for (const [kind, c] of Object.entries(CHIPS)) {
     rows.push({ fg: c.ink, bg: c.bg, use: 'text', where: `${c.label} chip (${kind}) label` });
   }

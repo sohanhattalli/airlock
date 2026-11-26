@@ -119,8 +119,8 @@
   --text-primary: #15171a;
   --text-secondary: #4c525a;
   --text-tertiary: #5e646c;
-  --accent-ink: #0a6e58;
-  --cloud-ink: #4a6287;
+  --accent-ink: #08624f;
+  --cloud-ink: #42587a;
   --sev-high: #a8392a;
   --sev-medium: #8a4f0c;
   --sev-low: #5e646c;
@@ -311,6 +311,34 @@ body::after {
   to {
     height: 0;
     opacity: 0;
+  }
+}
+@keyframes airlock-scan {
+  0% {
+    transform: translateY(0);
+    opacity: 0;
+  }
+  12% {
+    opacity: 1;
+  }
+  50% {
+    transform: translateY(150px);
+  }
+  88% {
+    opacity: 1;
+  }
+  100% {
+    transform: translateY(0);
+    opacity: 0;
+  }
+}
+@keyframes airlock-dot {
+  0%,
+  100% {
+    opacity: 0.25;
+  }
+  50% {
+    opacity: 1;
   }
 }
 @keyframes toast-in {

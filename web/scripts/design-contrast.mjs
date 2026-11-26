@@ -1,7 +1,19 @@
 // Prints the WCAG AA contrast table for docs/DESIGN.md, computed from src/ui/theme/palette.ts.
 // Usage: node scripts/design-contrast.mjs
-import { aaThreshold, contrastRatio } from '../src/ui/theme/contrast.ts';
-import { contrastPairs } from '../src/ui/theme/palette.ts';
+// Loads the TypeScript through Vite (extensionless imports, same as the app).
+import { fileURLToPath } from 'node:url';
+import { createServer } from 'vite';
+
+const server = await createServer({
+  root: fileURLToPath(new URL('..', import.meta.url)),
+  configFile: false,
+  logLevel: 'silent',
+  appType: 'custom',
+  server: { middlewareMode: true, hmr: false },
+});
+const { contrastPairs } = await server.ssrLoadModule('/src/ui/theme/palette.ts');
+const { aaThreshold, contrastRatio } = await server.ssrLoadModule('/src/ui/theme/contrast.ts');
+await server.close();
 
 for (const theme of ['dark', 'light']) {
   console.log(`\n#### ${theme === 'dark' ? 'Dark (default)' : 'Light'} theme\n`);

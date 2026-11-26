@@ -46,6 +46,7 @@ describe('Landing page', () => {
     renderAt('/');
     for (const name of [
       /Everything that identifies you/,
+      /Only placeholders cross the line/,
       /One SDK/,
       /Measured, not promised/,
       /Before you try it/,
@@ -66,5 +67,22 @@ describe('Landing page', () => {
   it('never uses the banned hype words', () => {
     renderAt('/');
     expect(document.body.textContent).not.toMatch(/revolutionary|seamless|cutting-edge|unleash/i);
+  });
+
+  it('places the airlock between How it works and the hybrid design, with a working step list', () => {
+    renderAt('/');
+    const ids = [...document.querySelectorAll('main section[id]')].map((el) => el.id);
+    expect(ids.indexOf('airlock')).toBe(ids.indexOf('how') + 1);
+    expect(ids.indexOf('hybrid')).toBe(ids.indexOf('airlock') + 1);
+    const steps = within(document.getElementById('airlock')!).getAllByRole('button', {
+      name: /^[1-4]\. /,
+    });
+    const titles = ['1. Mask', '2. Check', '3. Review', '4. Restore'];
+    expect(steps.map((b, i) => b.textContent?.startsWith(titles[i]!))).toEqual([
+      true,
+      true,
+      true,
+      true,
+    ]);
   });
 });

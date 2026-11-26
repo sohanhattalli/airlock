@@ -34,6 +34,9 @@ export function Footer({ landing = false }: { landing?: boolean }) {
           <a className={linkClass} href={anchor('how')}>
             How it works
           </a>
+          <a className={linkClass} href={anchor('airlock')}>
+            The airlock
+          </a>
           <a className={linkClass} href={anchor('results')}>
             Measured results
           </a>
