@@ -51,6 +51,10 @@ export function getCloudModelFast(): string {
 export function getCloudModelDeep(): string {
   return str('cloud_model_deep');
 }
+/** The other deep model, tried once when the deep model returns 429. */
+export function getCloudModelDeepFallback(): string {
+  return str('cloud_model_deep_fallback');
+}
 /** Maximum chunk size in characters. */
 export function getChunkChars(): number {
   return num('chunk_chars');

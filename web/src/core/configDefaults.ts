@@ -3,7 +3,9 @@
 /** In-code defaults; the app runs on these whenever Remote Config cannot be fetched. */
 export const CONFIG_DEFAULTS = {
   cloud_model_fast: 'gemini-3.5-flash-lite',
-  cloud_model_deep: 'gemini-4-hydrogen',
+  cloud_model_deep: 'gemini-3.8-flash',
+  /** Used once if the deep model returns 429 (rate limit or quota). */
+  cloud_model_deep_fallback: 'gemini-4-hydrogen',
   chunk_chars: 2500,
   max_doc_chars: 60000,
   prompt_version: 'v1',

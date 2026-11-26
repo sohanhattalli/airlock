@@ -109,6 +109,53 @@ export class ResponseTooLongError extends GatewayError {
   }
 }
 
+export interface RateLimitInfo {
+  status: number;
+  /** The server's suggested wait, from RetryInfo.retryDelay, if it sent one. */
+  retryAfter?: string;
+  /** The quota that was hit, from QuotaFailure, if the server named it. */
+  quota?: string;
+}
+
+/** Returns 429 details from an SDK error, or null if it is not a rate-limit or quota error. */
+export function rateLimitInfo(error: unknown): RateLimitInfo | null {
+  const e = error as {
+    message?: unknown;
+    customErrorData?: { status?: unknown; errorDetails?: unknown };
+  } | null;
+  const status = Number(e?.customErrorData?.status);
+  if (status !== 429 && !/RESOURCE_EXHAUSTED|\[429\b/.test(String(e?.message ?? ''))) return null;
+  const details = Array.isArray(e?.customErrorData?.errorDetails)
+    ? (e.customErrorData.errorDetails as Record<string, unknown>[])
+    : [];
+  const info: RateLimitInfo = { status: 429 };
+  const retry = details.find((d) => String(d['@type'] ?? '').includes('RetryInfo'));
+  if (typeof retry?.retryDelay === 'string') info.retryAfter = retry.retryDelay;
+  const quota = details.find((d) => String(d['@type'] ?? '').includes('QuotaFailure'));
+  const violations = Array.isArray(quota?.violations)
+    ? (quota.violations as Record<string, unknown>[])
+    : [];
+  const names = violations
+    .map((v) => String(v.quotaId ?? v.quotaMetric ?? ''))
+    .filter((n) => n !== '');
+  if (names.length > 0) info.quota = names.join(', ');
+  return info;
+}
+
+/** Both deep models answered 429. Nothing was shown, and no on-device review ran in its place. */
+export class CloudBusyError extends GatewayError {
+  readonly info: RateLimitInfo;
+  constructor(step: Step, info: RateLimitInfo) {
+    super(
+      'CloudBusyError',
+      step === 'chat'
+        ? 'The cloud chat is busy. Try again in a minute.'
+        : 'The cloud review is busy. Try again in a minute.',
+    );
+    this.info = info;
+  }
+}
+
 /** The gateway was called in a way the code must never do (a bug, not a runtime condition). */
 export class GatewayMisuseError extends GatewayError {
   constructor(message: string) {
@@ -139,6 +186,9 @@ const IMAGE_AND_TEXT: LanguageModelExpected[] = [
   { type: 'image' },
   { type: 'text', languages: ['en'] },
 ];
+
+/** The deep steps' thinking level depends on which deep model runs. */
+const BY_MODEL = 'byModel';
 
 const STEP_SPECS: Record<Exclude<Step, 'diagnostic'>, StepSpec> = {
   transcribe: {
@@ -173,14 +223,16 @@ const STEP_SPECS: Record<Exclude<Step, 'diagnostic'>, StepSpec> = {
     inputs: EN_TEXT,
   },
   deepReview: {
-    mode: InferenceMode.PREFER_IN_CLOUD,
+    // ONLY_IN_CLOUD on purpose: with PREFER_IN_CLOUD the SDK silently ran the whole review on the
+    // device after a 429. The on-device fallback is the explicit lite review (deepReview.ts).
+    mode: InferenceMode.ONLY_IN_CLOUD,
     raw: false,
     cloudModel: 'deep',
     // Thinking counts against this limit, and gemini-4-hydrogen cannot turn thinking off. A
     // ten-flag review is about 2,000 tokens; the rest is room for thinking.
     maxOutputTokens: 16384,
     retryMaxOutputTokens: 32768,
-    thinkingLevel: ThinkingLevel.HIGH,
+    thinkingLevel: BY_MODEL,
     needsSchema: true,
     inputs: EN_TEXT,
   },
@@ -200,11 +252,27 @@ const STEP_SPECS: Record<Exclude<Step, 'diagnostic'>, StepSpec> = {
     cloudModel: 'deep',
     maxOutputTokens: 8192,
     retryMaxOutputTokens: 16384,
-    thinkingLevel: ThinkingLevel.HIGH,
+    thinkingLevel: BY_MODEL,
     needsSchema: false,
     inputs: EN_TEXT,
   },
 };
+
+/**
+ * Thinking level for a deep model, from the Firebase AI Logic thinking docs: Gemini 4.x supports
+ * LOW, MEDIUM and HIGH (default HIGH); gemini-3.8-flash and 3.7-flash support LOW, MEDIUM and HIGH
+ * (default MEDIUM) and reject MINIMAL. Unknown models keep their own default.
+ */
+export function deepThinkingLevel(model: string): string | null {
+  if (/^gemini-4-/.test(model)) return ThinkingLevel.HIGH;
+  if (/^gemini-3\.[78]-flash/.test(model)) return ThinkingLevel.MEDIUM;
+  return null;
+}
+
+function thinkingFor(spec: StepSpec, model: string | null): string | null {
+  if (spec.thinkingLevel !== BY_MODEL) return spec.thinkingLevel;
+  return model ? deepThinkingLevel(model) : null;
+}
 
 const DIAGNOSTIC_MAX_OUTPUT_TOKENS = 2048;
 
@@ -384,6 +452,8 @@ export interface GatewayConfig {
   cloudEnabled(): boolean;
   cloudModelFast(): string;
   cloudModelDeep(): string;
+  /** Tried once when the deep model returns 429; omit to disable the switch. */
+  cloudModelDeepFallback?(): string;
   ondeviceMaxInputTokens(): number;
 }
 
@@ -510,6 +580,8 @@ export function createGateway(deps: GatewayDeps): Gateway {
     schema: NamedSchema | undefined;
     step: Step;
     guard?: ((json: unknown, text: string) => string | null) | undefined;
+    /** Deep steps stop on 429 (after one switch of model) instead of backing off. */
+    busyStops?: boolean;
   }
 
   function refuse(ctx: CallContext, error: GatewayError): never {
@@ -534,12 +606,23 @@ export function createGateway(deps: GatewayDeps): Gateway {
     model: () => ModelLike;
   }
 
+  /** The other deep model, tried once when the first answers 429. */
+  interface Alternate {
+    cloudModel: string;
+    thinkingLevel: string | null;
+    model: () => ModelLike;
+    longer?: Longer | undefined;
+  }
+
   async function execute(
     ctx: CallContext,
     prompt: string,
     m: () => ModelLike,
-    longer?: Longer,
+    firstLonger?: Longer,
+    alternate?: Alternate,
   ): Promise<RunResult> {
+    let longer = firstLonger;
+    let switched = false;
     if (canReachCloud(ctx.mode) && !config.cloudEnabled())
       refuse(ctx, new CloudDisabledError(ctx.step));
     if (!ctx.allowRaw && ctx.entityMap) {
@@ -577,6 +660,7 @@ export function createGateway(deps: GatewayDeps): Gateway {
           };
           break;
         } catch (error) {
+          const limited = rateLimitInfo(error);
           ledger.append({
             ...base,
             kind: 'call',
@@ -588,7 +672,27 @@ export function createGateway(deps: GatewayDeps): Gateway {
             attempt,
             ok: false,
             error: describe(error),
+            ...(limited ? { rateLimit: { ...limited, model: base.settings.cloudModel } } : {}),
           });
+          // Deep steps on 429: never wait and retry the same model; try the other deep model once, then stop.
+          if (limited && ctx.busyStops) {
+            if (alternate && !switched) {
+              switched = true;
+              instance = alternate.model();
+              longer = alternate.longer;
+              base = {
+                ...base,
+                settings: {
+                  ...base.settings,
+                  cloudModel: alternate.cloudModel,
+                  thinkingLevel: alternate.thinkingLevel,
+                },
+                note: `429 from ${base.settings.cloudModel ?? 'the deep model'}; retried once with ${alternate.cloudModel}.`,
+              };
+              continue;
+            }
+            throw new CloudBusyError(ctx.step, limited);
+          }
           const delay = BACKOFF_MS[transient];
           if (delay !== undefined && isTransient(error)) {
             await sleep(delay);
@@ -692,7 +796,7 @@ export function createGateway(deps: GatewayDeps): Gateway {
       }
       const cloudModel = canReachCloud(mode) ? cloudModelFor(spec.cloudModel) : null;
       const maxOutputTokens = canReachCloud(mode) ? spec.maxOutputTokens : null;
-      const thinkingLevel = canReachCloud(mode) ? spec.thinkingLevel : null;
+      const thinkingLevel = canReachCloud(mode) ? thinkingFor(spec, cloudModel) : null;
       const ctx: CallContext = {
         base: {
           docId: req.docId,
@@ -709,6 +813,7 @@ export function createGateway(deps: GatewayDeps): Gateway {
         schema,
         step: req.step,
         guard: req.guard,
+        busyStops: spec.cloudModel === 'deep',
       };
       if (req.allowRaw && !spec.raw) {
         refuse(
@@ -724,18 +829,40 @@ export function createGateway(deps: GatewayDeps): Gateway {
       if (spec.needsSchema && !schema) {
         refuse(ctx, new GatewayMisuseError(`No schema is registered for step "${req.step}" yet.`));
       }
-      const instanceFor = (limit: number | null) => () =>
-        model(`${req.step}|${mode}|${cloudModel ?? ''}|${schema?.name ?? ''}|${limit ?? ''}`, () =>
-          hybridParams(mode, cloudModel, limit, schema, spec.inputs, undefined, thinkingLevel),
+      const instanceFor = (limit: number | null, name: string | null) => () =>
+        model(`${req.step}|${mode}|${name ?? ''}|${schema?.name ?? ''}|${limit ?? ''}`, () =>
+          hybridParams(
+            mode,
+            name,
+            limit,
+            schema,
+            spec.inputs,
+            undefined,
+            canReachCloud(mode) ? thinkingFor(spec, name) : null,
+          ),
         );
       const retryLimit = canReachCloud(mode) ? spec.retryMaxOutputTokens : null;
+      const longerFor = (name: string | null): Longer | undefined =>
+        retryLimit !== null
+          ? { maxOutputTokens: retryLimit, model: instanceFor(retryLimit, name) }
+          : undefined;
+      const fallbackModel =
+        spec.cloudModel === 'deep' ? config.cloudModelDeepFallback?.() : undefined;
+      const alternate: Alternate | undefined =
+        fallbackModel && fallbackModel !== cloudModel
+          ? {
+              cloudModel: fallbackModel,
+              thinkingLevel: thinkingFor(spec, fallbackModel),
+              model: instanceFor(maxOutputTokens, fallbackModel),
+              longer: longerFor(fallbackModel),
+            }
+          : undefined;
       return execute(
         ctx,
         req.prompt,
-        instanceFor(maxOutputTokens),
-        retryLimit !== null
-          ? { maxOutputTokens: retryLimit, model: instanceFor(retryLimit) }
-          : undefined,
+        instanceFor(maxOutputTokens, cloudModel),
+        longerFor(cloudModel),
+        alternate,
       );
     },
 
@@ -806,7 +933,9 @@ export function createGateway(deps: GatewayDeps): Gateway {
     startChat(req) {
       const spec = STEP_SPECS.chat;
       const mode = spec.mode;
-      const cloudModel = config.cloudModelDeep();
+      let cloudModel = config.cloudModelDeep();
+      const fallbackModel = config.cloudModelDeepFallback?.();
+      let switchedModel = false;
       const maxOutputTokens = spec.maxOutputTokens;
       const ctx: CallContext = {
         base: {
@@ -814,7 +943,7 @@ export function createGateway(deps: GatewayDeps): Gateway {
           step: 'chat',
           modeRequested: modeName(mode),
           promptVersion: req.promptVersion,
-          settings: settings(cloudModel, maxOutputTokens, undefined, spec.thinkingLevel),
+          settings: settings(cloudModel, maxOutputTokens, undefined, thinkingFor(spec, cloudModel)),
         },
         mode,
         entityMap: req.entityMap,
@@ -842,7 +971,7 @@ export function createGateway(deps: GatewayDeps): Gateway {
             undefined,
             spec.inputs,
             req.systemInstruction,
-            spec.thinkingLevel,
+            thinkingFor(spec, cloudModel),
           ),
         );
         if (!m.startChat) throw new GatewayMisuseError('The model instance does not support chat.');
@@ -922,6 +1051,7 @@ export function createGateway(deps: GatewayDeps): Gateway {
               return { text, route, ms };
             } catch (error) {
               if (error instanceof ResponseTooLongError) throw error;
+              const limited = rateLimitInfo(error);
               ledger.append({
                 ...base,
                 kind: 'call',
@@ -933,7 +1063,28 @@ export function createGateway(deps: GatewayDeps): Gateway {
                 attempt,
                 ok: false,
                 error: describe(error),
+                ...(limited ? { rateLimit: { ...limited, model: cloudModel } } : {}),
               });
+              // 429: try the other deep model once in a fresh session with the same history, then stop.
+              if (limited) {
+                if (!streamed && !switchedModel && fallbackModel && fallbackModel !== cloudModel) {
+                  switchedModel = true;
+                  const from = cloudModel;
+                  cloudModel = fallbackModel;
+                  base = {
+                    ...base,
+                    settings: {
+                      ...base.settings,
+                      cloudModel,
+                      thinkingLevel: thinkingFor(spec, cloudModel),
+                    },
+                    note: `429 from ${from}; retried once with ${cloudModel}.`,
+                  };
+                  session = newSession(limit);
+                  continue;
+                }
+                throw new CloudBusyError('chat', limited);
+              }
               const delay = BACKOFF_MS[transient];
               // Retry only if nothing has streamed yet, so the user never sees a reply restart.
               if (!streamed && delay !== undefined && isTransient(error)) {

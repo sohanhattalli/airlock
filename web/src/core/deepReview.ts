@@ -53,9 +53,10 @@ export interface DeepReviewOptions {
 }
 
 /**
- * Reviews the whole masked document in the cloud. If the route used was ON_DEVICE (offline), or
- * the network fails, the result is discarded and a lite review runs instead. CloudDisabledError
- * is never turned into a lite review: the kill switch must stay visible.
+ * Reviews the whole masked document in the cloud (ONLY_IN_CLOUD, so the SDK cannot silently fall
+ * back to the device). Offline, or on a network failure, a lite review runs on this device instead,
+ * with its reason. A busy cloud (429 on both deep models) and the kill switch stop with their own
+ * clear message: they never turn into a lite review.
  */
 export async function deepReview(
   docId: string,
@@ -64,17 +65,19 @@ export async function deepReview(
   gateway: Gateway,
   options: DeepReviewOptions,
 ): Promise<DeepReview> {
-  const lite = (why: string) => {
+  const lite = async (reason: string, detail?: string) => {
     gateway.recordEvent({
       docId,
       step: 'deepReview',
       promptVersion: `deepReview.${options.promptVersion}`,
-      note: why,
+      note: detail ? `${reason} ${detail}` : reason,
     });
-    return liteReview(docId, maskedText, entityMap, gateway, options);
+    return {
+      ...(await liteReview(docId, maskedText, entityMap, gateway, options)),
+      liteReason: reason,
+    };
   };
-  if (options.online === false)
-    return lite('Offline: skipped the cloud review and ran a lite review on this device.');
+  if (options.online === false) return lite('Offline: the review ran on this device.');
 
   const schema = DEEP_REVIEW_SCHEMAS[options.promptVersion];
   if (!schema)
@@ -93,17 +96,20 @@ export async function deepReview(
       guard: deepReviewGuard(maskedText, entityMap),
     });
   } catch (error) {
+    // A busy cloud (CloudBusyError), the kill switch and every other GatewayError stop here with
+    // their own message. Only network-level failures fall back to the on-device lite review.
     if (!(error instanceof CloudDisabledError) && isTransient(error)) {
-      return lite(
-        `Cloud review failed (${error instanceof Error ? error.message : String(error)}); ran a lite review on this device.`,
-      );
+      const what = error instanceof Error ? `${error.name}: ${error.message}` : String(error);
+      return lite('Cloud unavailable while online: the review ran on this device.', `(${what})`);
     }
     throw error;
   }
-  if (res.route === 'ON_DEVICE')
+  // The deep review is ONLY_IN_CLOUD, so this should not happen; if the SDK ever does it, say so.
+  if (res.route === 'ON_DEVICE') {
     return lite(
-      'The review ran on-device (offline), so it was discarded and a lite review ran instead.',
+      'Cloud unavailable while online: the SDK answered on this device, so a lite review ran instead.',
     );
+  }
   if (res.route === null)
     throw new Error('The SDK did not report where the deep review ran, so it cannot be labelled.');
 

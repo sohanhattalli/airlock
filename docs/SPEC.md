@@ -77,9 +77,11 @@ To shorten the wait, the quick read starts on each masked section as soon as mas
 
 ### Step 5: Deep review
 
-Runs only after the user confirms a screen that shows what will be sent. Mode `PREFER_IN_CLOUD` on the whole masked document, structured output. The confirm screen may appear while the quick read is still running; the deep review then runs in the cloud while the quick read finishes on-device (pipeline state `reviewing`).
+Runs only after the user confirms a screen that shows what will be sent. Cloud first on the whole masked document, structured output. The request is sent `ONLY_IN_CLOUD`: with `PREFER_IN_CLOUD` the SDK silently re-ran the whole review on the device after a cloud error such as 429 (it falls back on any fetch error). The on-device fallback is instead the explicit lite review below, which runs only when offline or after a network failure, records why, and waits for the quick read to finish so the on-device model is never used twice at once.
 
-If the route used is `ON_DEVICE` (offline), discard that result, rerun per chunk with a lighter prompt, and label it **"Lite review (offline)"**. The lite prompt (`liteReview.v2`) refers to people only by contract role (enforced: a placeholder or name in "why" is retried once, then that section's flags are dropped and logged), allows zero flags per section, skips standard boilerplate, and the lite review shows at most six flags, highest severity first. When the browser already reports being offline, or the cloud call fails with a network error, go straight to the lite review. A prompt too large for the on-device budget runs as `ONLY_IN_CLOUD`, because it could not fall back anyway. `cloud_enabled = false` never becomes a lite review: the deep review stops with its clear message.
+On 429 (rate limit or quota) the deep review and chat never back off and retry the same model, and never fall back to the device: they retry once with `cloud_model_deep_fallback`, and if that also returns 429 they stop with "The cloud review is busy. Try again in a minute." The ledger records the status, the model, the retry-after value and the quota named in the response, when given. The confirm screen may appear while the quick read is still running; the deep review then runs in the cloud while the quick read finishes on-device (pipeline state `reviewing`).
+
+If the review cannot reach the cloud, rerun per chunk with a lighter prompt on the device and label it **"Lite review"** with its reason: "Offline" or "Cloud unavailable while online". The lite prompt (`liteReview.v2`) refers to people only by contract role (enforced: a placeholder or name in "why" is retried once, then that section's flags are dropped and logged), allows zero flags per section, skips standard boilerplate, and the lite review shows at most six flags, highest severity first. When the browser already reports being offline, or the cloud call fails with a network error, go straight to the lite review. A prompt too large for the on-device budget runs as `ONLY_IN_CLOUD`, because it could not fall back anyway. `cloud_enabled = false` never becomes a lite review: the deep review stops with its clear message.
 
 Each flag's quote is checked against the masked document (whitespace and quotation marks normalised). A near match (at least 80% of the quote's words in one sentence) is replaced by that sentence and marked repaired; anything else is kept and labelled unverified.
 
@@ -108,7 +110,7 @@ This table goes in the README later.
 | mask | `ONLY_ON_DEVICE` | Raw text must never reach the cloud. |
 | transcribe (photo) | `ONLY_ON_DEVICE` | The image must never reach the cloud. |
 | quickRead | `PREFER_ON_DEVICE` (`ONLY_ON_DEVICE` when `cloud_enabled` is false) | Instant, free and offline where possible; cloud fallback reaches every device. |
-| deepReview | `PREFER_IN_CLOUD` | Needs whole-document reasoning; degrades to a lite on-device review offline. |
+| deepReview | `ONLY_IN_CLOUD`, with an explicit on-device lite review as fallback | Needs whole-document reasoning; degrades to a lite on-device review offline. The SDK's own fallback is not used, so a cloud error can never silently become an on-device review. |
 | chat | `ONLY_IN_CLOUD` | Multi-turn is not supported on-device. |
 
 ## 4. Data types
@@ -200,7 +202,8 @@ Everything stored in Firestore contains placeholders, never original values.
 | Key | Default | Purpose |
 | --- | --- | --- |
 | `cloud_model_fast` | `"gemini-3.5-flash-lite"` | Quick read cloud fallback |
-| `cloud_model_deep` | `"gemini-4-hydrogen"` | Deep review and chat. Fallback: `"gemini-3.8-flash"` if `gemini-4-hydrogen` hits free-tier limits. |
+| `cloud_model_deep` | `"gemini-3.8-flash"` | Deep review and chat. Thinking level MEDIUM (its default; MINIMAL is not supported). |
+| `cloud_model_deep_fallback` | `"gemini-4-hydrogen"` | Tried once when the deep model answers 429. Thinking level HIGH (its default; MINIMAL is not supported). Set either key to either model in Remote Config. |
 | `chunk_chars` | `2500` | Maximum chunk size in characters |
 | `max_doc_chars` | `60000` | Maximum document size in characters |
 | `prompt_version` | `"v1"` | Prompt set in use |

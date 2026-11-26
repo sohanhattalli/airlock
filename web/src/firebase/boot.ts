@@ -20,6 +20,7 @@ const gateway = createGateway({
     cloudEnabled: config.isCloudEnabled,
     cloudModelFast: config.getCloudModelFast,
     cloudModelDeep: config.getCloudModelDeep,
+    cloudModelDeepFallback: config.getCloudModelDeepFallback,
     ondeviceMaxInputTokens: config.getOndeviceMaxInputTokens,
   },
 });

@@ -101,6 +101,9 @@ export async function liteReview(
     liteVersion?: string;
   },
 ): Promise<DeepReview> {
+  // Never use the on-device model while the quick read is still using it: wait for it first. If
+  // it failed, the pipeline reports that failure itself; the summary then uses the generic note.
+  const quickRead = await Promise.resolve(options.quickRead).catch(() => undefined);
   const version = options.liteVersion ?? DEFAULT_LITE_REVIEW_VERSION;
   const schema = LITE_REVIEW_SCHEMAS[version];
   if (!schema) throw new Error(`No lite review schema for version "${version}".`);
@@ -134,9 +137,7 @@ export async function liteReview(
     }
   }
   return {
-    // The quick read may still be running; wait for it. If it failed, the pipeline reports that
-    // failure itself, so the summary falls back to the generic note here.
-    summary: summaryFromQuickRead(await Promise.resolve(options.quickRead).catch(() => undefined)),
+    summary: summaryFromQuickRead(quickRead),
     flags: orderFlags(flags, MAX_LITE_FLAGS),
     missingClauses: [],
     negotiationPoints: [],

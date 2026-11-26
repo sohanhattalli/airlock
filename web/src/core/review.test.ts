@@ -13,7 +13,15 @@ import {
 import { ChatLimitError, ChatOfflineError, createReviewChat } from './chat';
 import { deepReview } from './deepReview';
 import { buildEntityMap } from './entityMap';
-import { CloudDisabledError, OutputGuardError, ResponseTooLongError, SchemaError } from './gateway';
+import {
+  CloudBusyError,
+  CloudDisabledError,
+  deepThinkingLevel,
+  OutputGuardError,
+  rateLimitInfo,
+  ResponseTooLongError,
+  SchemaError,
+} from './gateway';
 import { createLedger } from './ledger';
 import { DEFAULT_LITE_REVIEW_VERSION, MAX_LITE_FLAGS } from './liteReview';
 import { mask } from './mask';
@@ -265,8 +273,11 @@ describe('deepReview', () => {
     const r = await deepReview('d', masked, map, fake.gateway, opts);
     expect(r).toMatchObject({ lite: true, route: 'ON_DEVICE', missingClauses: [] });
     expect(fake.prompts.filter((p) => p.kind === 'liteReview')).toHaveLength(3);
+    expect(r.liteReason).toMatch(/^Cloud unavailable while online/);
     expect(
-      fake.ledger.entriesFor('d').some((e) => e.kind === 'event' && /discarded/.test(e.note ?? '')),
+      fake.ledger
+        .entriesFor('d')
+        .some((e) => e.kind === 'event' && /Cloud unavailable while online/.test(e.note ?? '')),
     ).toBe(true);
     expect(r.flags.every((fl) => fl.askBeforeSigning === '')).toBe(true);
   });
@@ -1118,5 +1129,221 @@ describe('liteReview.v2', () => {
     ).toBe(true);
     expect(r.flags.length).toBe(2);
     expect(r.flags.every((x) => !/\[PERSON_|Khalid|Priya/.test(x.why))).toBe(true);
+  });
+});
+
+// ---------- 429 and silent fallback ----------
+
+const busy = () =>
+  Object.assign(
+    new Error(
+      'Error fetching from https://example: [429 Too Many Requests] Quota exceeded for metric: generate_content_free_tier_requests, limit: 10. Please retry in 37s.',
+    ),
+    {
+      code: 'AI/fetch-error',
+      customErrorData: {
+        status: 429,
+        statusText: 'Too Many Requests',
+        errorDetails: [
+          {
+            '@type': 'type.googleapis.com/google.rpc.QuotaFailure',
+            violations: [
+              {
+                quotaMetric:
+                  'generativelanguage.googleapis.com/generate_content_free_tier_requests',
+                quotaId: 'GenerateRequestsPerMinutePerProjectPerModel-FreeTier',
+              },
+            ],
+          },
+          { '@type': 'type.googleapis.com/google.rpc.RetryInfo', retryDelay: '37s' },
+        ],
+      },
+    },
+  );
+
+describe('429 from the cloud', () => {
+  const f = fixture('tenancy-dubai');
+  const map = buildEntityMap(
+    'd',
+    f.text,
+    [],
+    f.truth.entities.map((e) => ({ text: e.value, type: e.type })),
+    'full',
+  );
+  const masked = mask(f.text, map);
+  const opts = { promptVersion: 'v1', chunkChars: 2500, online: true };
+  const models = {
+    cloudModelDeep: () => 'gemini-3.8-flash',
+    cloudModelDeepFallback: () => 'gemini-4-hydrogen',
+  };
+
+  it('reads status, retry-after and quota from the SDK error', () => {
+    expect(rateLimitInfo(busy())).toEqual({
+      status: 429,
+      retryAfter: '37s',
+      quota: 'GenerateRequestsPerMinutePerProjectPerModel-FreeTier',
+    });
+    expect(rateLimitInfo(new Error('Failed to fetch'))).toBeNull();
+  });
+
+  it('never asks the SDK for an on-device fallback, and thinks per model', async () => {
+    const fake = fakeGateway(responder(f), models);
+    await deepReview('d', masked, map, fake.gateway, opts);
+    expect(fake.created[0]).toMatchObject({
+      mode: 'only_in_cloud',
+      inCloudParams: {
+        model: 'gemini-3.8-flash',
+        generationConfig: { thinkingConfig: { thinkingLevel: 'MEDIUM' } },
+      },
+    });
+    expect(fake.created[0]).not.toHaveProperty('onDeviceParams');
+    expect(deepThinkingLevel('gemini-4-hydrogen')).toBe('HIGH');
+    expect(deepThinkingLevel('gemini-3.8-flash')).toBe('MEDIUM');
+    expect(deepThinkingLevel('some-new-model')).toBeNull();
+  });
+
+  it('retries once with the other deep model, and records status, model, retry-after and quota', async () => {
+    let n = 0;
+    const fake = fakeGateway(
+      responder(f, {
+        deepReview: (p) =>
+          ++n === 1 ? busy() : { text: honestReview(f, block(p)), source: IN_CLOUD },
+      }),
+      models,
+    );
+    const r = await deepReview('d', masked, map, fake.gateway, opts);
+    expect(r).toMatchObject({ lite: false, route: 'IN_CLOUD' });
+    const calls = fake.ledger.entriesFor('d').filter((e) => e.step === 'deepReview');
+    expect(calls[0]).toMatchObject({
+      ok: false,
+      rateLimit: {
+        status: 429,
+        model: 'gemini-3.8-flash',
+        retryAfter: '37s',
+        quota: 'GenerateRequestsPerMinutePerProjectPerModel-FreeTier',
+      },
+    });
+    expect(calls[1]).toMatchObject({
+      ok: true,
+      settings: { cloudModel: 'gemini-4-hydrogen', thinkingLevel: 'HIGH' },
+      note: expect.stringMatching(/429 from gemini-3.8-flash; retried once with gemini-4-hydrogen/),
+    });
+    expect(fake.created.map((c) => c.inCloudParams?.model)).toEqual([
+      'gemini-3.8-flash',
+      'gemini-4-hydrogen',
+    ]);
+  });
+
+  it('stops with "The cloud review is busy" when both models answer 429: no lite review, nothing on-device', async () => {
+    const fake = fakeGateway(responder(f, { deepReview: () => busy() }), models);
+    const err = await deepReview('d', masked, map, fake.gateway, opts).catch((e: unknown) => e);
+    expect(err).toBeInstanceOf(CloudBusyError);
+    expect((err as Error).message).toBe('The cloud review is busy. Try again in a minute.');
+    expect((err as CloudBusyError).info.retryAfter).toBe('37s');
+    expect(fake.prompts.filter((p) => p.kind === 'deepReview')).toHaveLength(2);
+    expect(fake.prompts.some((p) => p.kind === 'liteReview')).toBe(false);
+    expect(
+      fake.ledger
+        .entriesFor('d')
+        .filter((e) => e.rateLimit)
+        .map((e) => e.rateLimit!.model),
+    ).toEqual(['gemini-3.8-flash', 'gemini-4-hydrogen']);
+  });
+
+  it('labels a lite review "Cloud unavailable while online" after a network failure, and "Offline" when offline', async () => {
+    const down = Object.assign(new TypeError('Failed to fetch'), { code: 'AI/fetch-error' });
+    const fake = fakeGateway(responder(f, { deepReview: () => down }), models);
+    const r = await deepReview('d', masked, map, fake.gateway, opts);
+    expect(r.lite).toBe(true);
+    expect(r.liteReason).toMatch(/^Cloud unavailable while online/);
+    expect(
+      fake.ledger
+        .entriesFor('d')
+        .some(
+          (e) =>
+            e.kind === 'event' &&
+            /Cloud unavailable while online.*Failed to fetch/.test(e.note ?? ''),
+        ),
+    ).toBe(true);
+    const off = await deepReview('d', masked, map, fakeGateway(responder(f), models).gateway, {
+      ...opts,
+      online: false,
+    });
+    expect(off.liteReason).toBe('Offline: the review ran on this device.');
+  });
+
+  it('chat: switches to the other deep model on 429, then says the chat is busy', async () => {
+    const review: DeepReview = {
+      summary: 'S',
+      flags: [],
+      missingClauses: [],
+      negotiationPoints: [],
+      lite: false,
+      route: 'IN_CLOUD',
+    };
+    let n = 0;
+    const fake = fakeGateway(
+      responder(f, { chat: () => (++n === 1 ? busy() : { text: 'Fine.', source: IN_CLOUD }) }),
+      models,
+    );
+    const chat = createReviewChat('d', masked, review, map, fake.gateway, {
+      promptVersion: 'v1',
+      maxTurns: 3,
+      online: () => true,
+    });
+    expect((await chat.ask('Q?')).reply).toBe('Fine.');
+    expect(fake.created.map((c) => c.inCloudParams?.model)).toEqual([
+      'gemini-3.8-flash',
+      'gemini-4-hydrogen',
+    ]);
+    const both = fakeGateway(responder(f, { chat: () => busy() }), models);
+    const c2 = createReviewChat('d', masked, review, map, both.gateway, {
+      promptVersion: 'v1',
+      maxTurns: 3,
+      online: () => true,
+    });
+    await expect(c2.ask('Q?')).rejects.toThrow('The cloud chat is busy. Try again in a minute.');
+  });
+
+  it('the lite review never uses the device while the quick read is still running', async () => {
+    const g = gate();
+    const order: string[] = [];
+    const slowQuick: Responder = async () => {
+      order.push('quick-start');
+      await g.opened;
+      order.push('quick-end');
+      return { text: JSON.stringify(QR), source: ON_DEVICE };
+    };
+    const lite: Responder = (p) => {
+      order.push('lite');
+      return {
+        text: JSON.stringify({
+          flags: [
+            { clauseQuote: sentences(block(p))[0] ?? '', severity: 'low', why: 'The Tenant pays.' },
+          ],
+        }),
+        source: ON_DEVICE,
+      };
+    };
+    const fake = fakeGateway(responder(f, { quickRead: slowQuick, liteReview: lite }), models);
+    const p = createPipeline({
+      gateway: fake.gateway,
+      config: { chunkChars: () => 2500, maxDocChars: () => 60000, promptVersion: () => 'v1' },
+      online: () => false,
+      newDocId: () => 'doc-1',
+    });
+    await p.ingest(f.text);
+    const quick = p.confirmShield();
+    p.requestDeepReview();
+    const deep = p.confirmDeepReview();
+    await new Promise((r) => setTimeout(r, 20));
+    expect(order.includes('lite')).toBe(false);
+    g.open();
+    await Promise.all([quick, deep]);
+    const lastQuick = order.lastIndexOf('quick-end');
+    expect(order.indexOf('lite')).toBeGreaterThan(lastQuick);
+    expect(
+      ((await p.settled()) as Extract<PipelineState, { status: 'done' }>).review.liteReason,
+    ).toBe('Offline: the review ran on this device.');
   });
 });

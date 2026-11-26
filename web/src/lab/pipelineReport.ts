@@ -28,11 +28,11 @@ export function pipelineReport(
     `Wait after "Looks right, continue": ${s(doc.timings.wait)}. Mask ${s(doc.timings.mask)}, quick read ${s(doc.timings.quickRead)}, deep review ${s(doc.timings.deepReview)}.`,
     '',
     `## Model calls (${calls.length})`,
-    '| step | prompt | route | ok | finish | thinking | output | limit | s | error or note |',
-    '| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |',
+    '| step | prompt | model | route | ok | finish | thinking | output | limit | 429 | s | error or note |',
+    '| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |',
     ...calls.map(
       (e) =>
-        `| ${e.step} | ${e.promptVersion} | ${e.routeUsed ?? '—'} | ${e.ok ? 'yes' : 'no'} | ${e.finishReason ?? '—'} | ${e.usage?.thoughtsTokens ?? '—'} | ${e.usage?.outputTokens ?? '—'} | ${e.settings.maxOutputTokens ?? '—'} | ${(e.ms / 1000).toFixed(1)} | ${cell(e.error ?? e.note ?? '')} |`,
+        `| ${e.step} | ${e.promptVersion} | ${e.settings.cloudModel ?? 'on-device'} | ${e.routeUsed ?? '—'} | ${e.ok ? 'yes' : 'no'} | ${e.finishReason ?? '—'} | ${e.usage?.thoughtsTokens ?? '—'} | ${e.usage?.outputTokens ?? '—'} | ${e.settings.maxOutputTokens ?? '—'} | ${e.rateLimit ? `429 retry ${e.rateLimit.retryAfter ?? '?'} ${e.rateLimit.quota ?? ''}` : '—'} | ${(e.ms / 1000).toFixed(1)} | ${cell(e.error ?? e.note ?? '')} |`,
     ),
     '',
     `## Entities (${doc.map.entities.length}; shield ${doc.map.shieldLevel})`,
@@ -51,7 +51,7 @@ export function pipelineReport(
     JSON.stringify(unmaskQuickRead(done.quickRead, doc.map), null, 2),
     '```',
     '',
-    `## Review (unmasked${done.review.lite ? ', lite' : ''})`,
+    `## Review (unmasked${done.review.lite ? `, lite: ${done.review.liteReason ?? ''}` : ''})`,
     '```json',
     JSON.stringify(unmaskReview(done.review, doc.map), null, 2),
     '```',

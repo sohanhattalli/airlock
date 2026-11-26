@@ -106,6 +106,8 @@ export interface LedgerEntry {
   /** Why the model stopped, for example "STOP" or "MAX_TOKENS". Cloud responses only. */
   finishReason?: string;
   usage?: TokenUsage;
+  /** Set when the cloud answered 429 (rate limit or quota). */
+  rateLimit?: { status: number; model: string | null; retryAfter?: string; quota?: string };
 }
 
 /** Result of the quick read step, merged across chunks. */
@@ -144,6 +146,8 @@ export interface DeepReview {
   negotiationPoints: string[];
   lite: boolean;
   route: Route;
+  /** Why a lite review ran instead of the cloud review, for the lite review banner. */
+  liteReason?: string;
 }
 
 /** What the user is shown about what left the device. */

@@ -1,5 +1,6 @@
 import { useMemo, useRef, useState, type ReactNode } from 'react';
 import { ChatLimitError, ChatOfflineError, createReviewChat, type ReviewChat } from '../core/chat';
+import { CloudBusyError } from '../core/gateway';
 import { createPipeline, type PipelineState } from '../core/pipeline';
 import { DEFAULT_QUICK_READ_VERSION } from '../core/quickRead';
 import { buildReceipt, receiptSummary, splitPayload } from '../core/receipt';
@@ -315,6 +316,15 @@ export function PipelinePanel({
           <p className="font-semibold">
             {ranName ?? 'Run'} failed during {state.during}
           </p>
+          {state.error instanceof CloudBusyError && (
+            <p className="mt-1 rounded border border-amber-300 bg-amber-50 p-2 text-base">
+              {state.error.message}
+              {state.error.info.retryAfter
+                ? ` The service suggests waiting ${state.error.info.retryAfter}.`
+                : ''}
+              {state.error.info.quota ? ` Quota: ${state.error.info.quota}.` : ''}
+            </p>
+          )}
           <ErrorView error={state.error} online={online} />
         </div>
       )}
@@ -333,6 +343,8 @@ export function PipelinePanel({
                 <th>output tokens</th>
                 <th>limit</th>
                 <th>thinking</th>
+                <th>model</th>
+                <th>429</th>
                 <th>s</th>
               </tr>
             </thead>
@@ -351,6 +363,12 @@ export function PipelinePanel({
                   <td>{e.usage?.outputTokens?.toLocaleString('en') ?? '—'}</td>
                   <td>{e.settings.maxOutputTokens?.toLocaleString('en') ?? '—'}</td>
                   <td>{e.settings.thinkingLevel ?? '—'}</td>
+                  <td>{e.settings.cloudModel ?? 'on-device'}</td>
+                  <td>
+                    {e.rateLimit
+                      ? `429${e.rateLimit.retryAfter ? `, retry ${e.rateLimit.retryAfter}` : ''}${e.rateLimit.quota ? `, ${e.rateLimit.quota}` : ''}`
+                      : '—'}
+                  </td>
                   <td>{(e.ms / 1000).toFixed(1)}</td>
                 </tr>
               ))}
@@ -408,7 +426,12 @@ export function PipelinePanel({
               <li>
                 <Badge ok={done.review.route === 'IN_CLOUD' || !online}>{done.review.route}</Badge>{' '}
                 Deep review route
-                {done.review.lite ? ' (Lite review (offline))' : ''}
+                {done.review.lite ? ' (Lite review)' : ''}
+                {done.review.liteReason && (
+                  <div className="mt-1 rounded border border-amber-300 bg-amber-50 p-2">
+                    Lite review: {done.review.liteReason}
+                  </div>
+                )}
               </li>
               <li>
                 <Badge ok={plantedFound >= plantedNeed}>
