@@ -69,6 +69,8 @@ The same value always gets the same placeholder across the whole document. Dates
 
 Per chunk, mode `PREFER_ON_DEVICE`, structured output, then a deterministic merge in code. Input is masked text only. When `cloud_enabled` is false, it runs as `ONLY_ON_DEVICE` instead, so it can never fall back to the cloud.
 
+The quick read prompt is versioned separately; the default is `quickRead.v2` (at most 3 obligations and 2 watch-outs per section; the merge still caps the document at 5 and 3).
+
 To shorten the wait, the quick read starts on each masked section as soon as masking finishes, while the person is still on the Shield screen. Until they confirm the masking, it runs `ONLY_ON_DEVICE`, so nothing reaches the cloud before they have approved what is masked. Changing the masking rereads only the sections whose masked text changed. After confirmation, any section still missing runs normally (`PREFER_ON_DEVICE`).
 
 ### Step 5: Deep review

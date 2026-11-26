@@ -8,6 +8,13 @@ import type { Chunk, EntityMap, QuickRead, Route } from './types';
 export const MAX_OBLIGATIONS = 5;
 export const MAX_WATCH_OUTS = 3;
 
+/**
+ * The quick read prompt the app uses. v2 since 2026-11-26: on a MacBook Air M3 (Chrome 158),
+ * tenancy-dubai's three sections took 38.4 s on-device with v2 against 122.6 s with v1. The merged
+ * result keeps the same caps (5 obligations, 3 watch-outs), which three v2 sections still fill.
+ */
+export const DEFAULT_QUICK_READ_VERSION = 'v2';
+
 /** The schema for a prompt version; throws if none exists. */
 export function quickReadSchema(version: string) {
   const schema = QUICK_READ_SCHEMAS[version];

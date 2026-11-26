@@ -1,6 +1,7 @@
 import { useMemo, useRef, useState, type ReactNode } from 'react';
 import { ChatLimitError, ChatOfflineError, createReviewChat, type ReviewChat } from '../core/chat';
 import { createPipeline, type PipelineState } from '../core/pipeline';
+import { DEFAULT_QUICK_READ_VERSION } from '../core/quickRead';
 import { buildReceipt, receiptSummary, splitPayload } from '../core/receipt';
 import { loadFixtures } from '../core/testing/fixtures';
 import { unmaskQuickRead, unmaskReview } from '../core/unmask';
@@ -131,7 +132,7 @@ export function PipelinePanel({
   const [settings, setSettings] = useState<RunSettings>({
     overlap: true,
     shieldSeconds: 20,
-    quickReadVersion: 'v1',
+    quickReadVersion: DEFAULT_QUICK_READ_VERSION,
   });
   const [ranSettings, setRanSettings] = useState<RunSettings | null>(null);
   const fixture = fixtures.find((f) => f.name === ranName);

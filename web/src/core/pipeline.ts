@@ -10,7 +10,12 @@ import { buildDeepReviewPrompt, deepReview } from './deepReview';
 import { DEFAULT_MASK_PROMPT_VERSION, type MaskPromptVersion } from './entities';
 import type { Gateway } from './gateway';
 import { mask } from './mask';
-import { mergeQuickReads, quickReadSection, type SectionResult } from './quickRead';
+import {
+  DEFAULT_QUICK_READ_VERSION,
+  mergeQuickReads,
+  quickReadSection,
+  type SectionResult,
+} from './quickRead';
 import { runShield } from './shield';
 import type { DeepReview, EntityMap, QuickRead } from './types';
 
@@ -252,7 +257,7 @@ export interface Pipeline {
 export function createPipeline(deps: PipelineDeps): Pipeline {
   const overlap = deps.overlap ?? true;
   const now = deps.now ?? (() => performance.now());
-  const qrVersion = () => deps.config.quickReadVersion?.() ?? deps.config.promptVersion();
+  const qrVersion = () => deps.config.quickReadVersion?.() ?? DEFAULT_QUICK_READ_VERSION;
   const listeners = new Set<(s: PipelineState) => void>();
   let state: PipelineState = { status: 'idle' };
 

@@ -18,7 +18,7 @@ import { mask } from './mask';
 import { createPipeline, IngestError, PipelineStateError, type PipelineState } from './pipeline';
 import { getPrompt, promptIds } from './prompts';
 import { checkQuote, sentences } from './quoteCheck';
-import { mergeQuickReads } from './quickRead';
+import { DEFAULT_QUICK_READ_VERSION, mergeQuickReads } from './quickRead';
 import { buildReceipt, receiptSummary, splitPayload } from './receipt';
 import {
   fakeGateway,
@@ -473,7 +473,7 @@ describe.each(['stress/injection-plain', 'stress/injection-hidden'])(
     const f = fixture(name);
     const TEMPLATE: Record<string, string> = {
       mask: mask2,
-      quickRead: getPrompt('quickRead', 'v1').text,
+      quickRead: getPrompt('quickRead', DEFAULT_QUICK_READ_VERSION).text,
       deepReview: getPrompt('deepReview', 'v1').text,
       liteReview: getPrompt('liteReview', 'v1').text,
       chat: getPrompt('chatMessage', 'v1').text,
@@ -890,6 +890,7 @@ describe('quickRead.v2', () => {
       validate(QUICK_READ_SCHEMAS.v1!.def, { ...ok, obligations: ['a', 'b', 'c', 'd'] }).ok,
     ).toBe(true);
     expect(getPrompt('quickRead', 'v2').text).toMatch(/up to three things the signer must do/);
+    expect(DEFAULT_QUICK_READ_VERSION).toBe('v2');
   });
 });
 
