@@ -30,7 +30,7 @@ npm install
 npm run dev
 ```
 
-Other scripts in `web/`: `npm run build`, `npm run test`, `npm run lint`, `npm run typecheck`.
+Other scripts in `web/`: `npm run build`, `npm run test`, `npm run lint`, `npm run typecheck`, and `npm run e2e:app` (with `npm run dev` running) for the end-to-end run of the screens; see `docs/DESIGN.md` section 9.
 
 ## Repository layout
 

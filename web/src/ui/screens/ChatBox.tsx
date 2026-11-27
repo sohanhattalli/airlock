@@ -1,0 +1,136 @@
+import { ArrowUp, MessageSquare } from 'lucide-react';
+import { useId, useState } from 'react';
+import { cn } from '../lib/cn';
+import { Button } from '../primitives/Button';
+import { explainError } from '../session/errors';
+import { chatFor, type Session } from '../session/store';
+
+const SUGGESTED = [
+  'What happens if I want to leave early?',
+  'Which amounts could go up, and by how much?',
+  'What should I clarify before signing?',
+];
+
+/**
+ * Follow-up chat: one question field, three suggestions, a streaming reply with real names
+ * restored on this device. Disabled, with the reason, when offline or over the limit.
+ */
+export function ChatBox({ session, online }: { session: Session; online: boolean }) {
+  const [question, setQuestion] = useState('');
+  const [log, setLog] = useState<{ q: string; a: string }[]>([]);
+  const [streaming, setStreaming] = useState<{ q: string; a: string } | null>(null);
+  const [error, setError] = useState<unknown>(null);
+  const fieldId = useId();
+  const max = session.services.config.maxChatTurns();
+  const used = log.length;
+  const cloudOff = !session.services.config.cloudEnabled();
+  const reason = !online
+    ? 'Chat needs an internet connection. Your review is still here on this device.'
+    : cloudOff
+      ? 'Cloud steps are switched off, so chat is not available.'
+      : used >= max
+        ? `This chat has reached its limit of ${max} questions.`
+        : null;
+
+  const ask = async (q: string) => {
+    const text = q.trim();
+    const chat = chatFor(session);
+    if (!text || !chat || reason || streaming) return;
+    setError(null);
+    setStreaming({ q: text, a: '' });
+    try {
+      const answer = await chat.ask(text, (soFar) => setStreaming({ q: text, a: soFar }));
+      setLog((l) => [...l, { q: text, a: answer.reply }]);
+      setQuestion('');
+    } catch (e) {
+      setError(e);
+    } finally {
+      setStreaming(null);
+    }
+  };
+
+  const turns = streaming ? [...log, streaming] : log;
+
+  return (
+    <section aria-labelledby="chat-title" className="surface rounded-card p-5 sm:p-6">
+      <h2 id="chat-title" className="flex items-center gap-2 text-title font-semibold text-fg">
+        <MessageSquare className="size-5 text-fg-3" aria-hidden="true" />
+        Ask about this contract
+      </h2>
+      <p className="mt-1 text-caption text-fg-2">
+        Your question is masked with the same placeholders before it is sent; the answer comes back
+        with the real names restored here. {max - used} of {max} questions left.
+      </p>
+
+      {turns.length > 0 && (
+        <ol className="mt-5 flex flex-col gap-4" aria-live="polite">
+          {turns.map((t, i) => (
+            <li key={i} className="flex flex-col gap-2">
+              <p className="self-end rounded-card rounded-br-[4px] bg-overlay px-3.5 py-2 text-body text-fg">
+                {t.q}
+              </p>
+              <p className="text-body whitespace-pre-wrap text-fg-2">
+                {t.a || <span className="text-fg-3">Thinking…</span>}
+              </p>
+            </li>
+          ))}
+        </ol>
+      )}
+
+      {log.length === 0 && !streaming && (
+        <div className="mt-4 flex flex-wrap gap-2">
+          {SUGGESTED.map((s) => (
+            <button
+              key={s}
+              type="button"
+              disabled={reason !== null}
+              onClick={() => void ask(s)}
+              className="rounded-full px-3 py-1.5 text-left text-caption text-fg-2 shadow-[inset_0_0_0_1px_var(--line-strong)] hover:text-fg disabled:opacity-45"
+            >
+              {s}
+            </button>
+          ))}
+        </div>
+      )}
+
+      <form
+        className="mt-4 flex items-end gap-2"
+        onSubmit={(e) => {
+          e.preventDefault();
+          void ask(question);
+        }}
+      >
+        <label htmlFor={fieldId} className="sr-only">
+          Your question
+        </label>
+        <input
+          id={fieldId}
+          value={question}
+          onChange={(e) => setQuestion(e.target.value)}
+          disabled={reason !== null}
+          maxLength={500}
+          placeholder={reason ? 'Chat is not available' : 'Ask a question about this contract'}
+          className={cn(
+            'h-11 min-w-0 flex-1 rounded-control border border-line-strong bg-base px-3 text-body text-fg placeholder:text-fg-3 disabled:opacity-60',
+          )}
+        />
+        <Button
+          type="submit"
+          variant="primary"
+          className="h-11"
+          disabled={reason !== null || question.trim() === ''}
+          loading={streaming !== null}
+          aria-label="Send question"
+        >
+          <ArrowUp className="size-4" aria-hidden="true" />
+        </Button>
+      </form>
+      {reason && <p className="mt-2 text-caption text-fg-2">{reason}</p>}
+      {error !== null && (
+        <p role="alert" className="mt-2 text-caption text-sev-high">
+          {explainError(error).title}. {explainError(error).body}
+        </p>
+      )}
+    </section>
+  );
+}

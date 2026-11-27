@@ -357,11 +357,84 @@ body::after {
     opacity: 1;
   }
 }
+@keyframes drawer-in {
+  from {
+    opacity: 0;
+    transform: translateY(24px);
+  }
+}
+@media (min-width: 640px) {
+  @keyframes drawer-in {
+    from {
+      opacity: 0;
+      transform: translateX(32px);
+    }
+  }
+}
 @keyframes toast-in {
   from {
     opacity: 0;
     transform: translateY(12px);
   }
+}
+
+/* Loading skeletons: a soft shimmer; the global reduced-motion rule stops it. */
+.skeleton {
+  position: relative;
+  overflow: hidden;
+  border-radius: 6px;
+  background: color-mix(in srgb, var(--text-primary) 7%, transparent);
+}
+.skeleton::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  transform: translateX(-100%);
+  background: linear-gradient(
+    90deg,
+    transparent,
+    color-mix(in srgb, var(--text-primary) 8%, transparent),
+    transparent
+  );
+  animation: shimmer 1.6s ease-in-out infinite;
+}
+.skeleton-paper {
+  background: color-mix(in srgb, var(--ink) 8%, transparent);
+}
+.skeleton-paper::after {
+  background: linear-gradient(
+    90deg,
+    transparent,
+    color-mix(in srgb, var(--ink) 7%, transparent),
+    transparent
+  );
+}
+@keyframes shimmer {
+  to {
+    transform: translateX(100%);
+  }
+}
+/* The progress rail's working segment, so a long on-device step never looks frozen. */
+@keyframes rail-sweep {
+  from {
+    transform: translateX(-100%);
+  }
+  to {
+    transform: translateX(250%);
+  }
+}
+/* "Show in document": the clause highlight pulses twice. */
+@keyframes clause-pulse {
+  0%,
+  100% {
+    box-shadow: 0 0 0 0 transparent;
+  }
+  40% {
+    box-shadow: 0 0 0 4px color-mix(in srgb, var(--accent) 45%, transparent);
+  }
+}
+.clause-pulse {
+  animation: clause-pulse 0.9s ease-out 2;
 }
 
 /* Reduced motion: no decorative motion; CSS state changes become 120 ms fades. */

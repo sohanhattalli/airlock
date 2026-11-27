@@ -14,7 +14,8 @@
     "typecheck": "tsc -p tsconfig.app.json --noEmit && tsc -p tsconfig.node.json --noEmit",
     "screenshots": "node scripts/screenshots.mjs",
     "fx-check": "node scripts/fx-check.mjs",
-    "design:contrast": "node scripts/design-contrast.mjs"
+    "design:contrast": "node scripts/design-contrast.mjs",
+    "e2e:app": "node scripts/app-flow.mjs"
   },
   "dependencies": {
     "clsx": "^2.1.1",
@@ -22,6 +23,7 @@
     "idb": "^8.0.4",
     "lucide-react": "^1.81.0",
     "motion": "^14.14.0",
+    "pdfjs-dist": "^6.5.438",
     "radix-ui": "^1.8.1",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",

@@ -216,7 +216,8 @@ Everything stored in Firestore contains placeholders, never original values.
 
 | Route | Screen |
 | --- | --- |
-| `/` | Home |
+| `/` | Home (landing page) |
+| `/start` | Home input: paste, drop a .txt or .pdf, or open a sample (`?samples=open` opens the sample menu). Every "Try" and "Paste" action leads here. |
 | `/shield/:id` | Shield |
 | `/review/:id` | Results: quick read, deep review and chat. The receipt is a drawer on this screen. |
 | `/history` | History |

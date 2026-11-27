@@ -7,7 +7,7 @@
 // deep review may run in the cloud while the quick read finishes on-device ("reviewing").
 import { chunk } from './chunker';
 import { buildDeepReviewPrompt, deepReview } from './deepReview';
-import { DEFAULT_MASK_PROMPT_VERSION, type MaskPromptVersion } from './entities';
+import { DEFAULT_MASK_PROMPT_VERSION, type ChunkReport, type MaskPromptVersion } from './entities';
 import { DailyLimitError, type Gateway } from './gateway';
 import { mask } from './mask';
 import {
@@ -57,6 +57,8 @@ export type PipelineState =
       total: number;
       /** Name-check progress, after the sections are done. */
       names?: { done: number; total: number };
+      /** Sections finished so far, in document order, so the Shield screen can show them. */
+      chunks?: readonly ChunkReport[];
     }
   | { status: 'awaitingShieldReview'; doc: DocState; quick: QuickState }
   | { status: 'quickReading'; doc: DocState; quick: QuickState }
@@ -73,7 +75,13 @@ export type PipelineState =
   /** The cloud review is not available today (DailyLimitError); the person may run the lite review. */
   | { status: 'deepBlocked'; doc: DocState; quick: QuickState; error: unknown }
   | { status: 'done'; doc: DocState; quickRead: QuickRead; review: DeepReview }
-  | { status: 'error'; error: unknown; during: PipelineState['status'] };
+  | {
+      status: 'error';
+      error: unknown;
+      during: PipelineState['status'];
+      /** The document, when the failure came after masking, so the screens can still show it. */
+      doc?: DocState;
+    };
 
 export type Status = PipelineState['status'];
 
@@ -124,10 +132,18 @@ export function maskingProgress(
   done: number,
   total: number,
   names?: { done: number; total: number },
+  chunks?: readonly ChunkReport[],
 ): PipelineState {
   if (state.status !== 'ingesting' && state.status !== 'masking')
     throw new PipelineStateError('report masking progress', state.status);
-  return { status: 'masking', docId: state.docId, done, total, ...(names ? { names } : {}) };
+  return {
+    status: 'masking',
+    docId: state.docId,
+    done,
+    total,
+    ...(names ? { names } : {}),
+    ...(chunks ? { chunks } : {}),
+  };
 }
 
 /** masking or ingesting → awaitingShieldReview. */
@@ -254,9 +270,45 @@ export function withTimings(state: PipelineState, timings: DocState['timings']):
   return { ...s, doc: { ...s.doc, timings: { ...s.doc.timings, ...timings } } };
 }
 
-/** Any state → error, remembering which step failed. */
+/** Any state → error, remembering which step failed and keeping the document if there is one. */
 export function fail(state: PipelineState, error: unknown): PipelineState {
-  return { status: 'error', error, during: state.status === 'error' ? state.during : state.status };
+  const doc = 'doc' in state ? state.doc : undefined;
+  return {
+    status: 'error',
+    error,
+    during: state.status === 'error' ? state.during : state.status,
+    ...(doc ? { doc } : {}),
+  };
+}
+
+/** awaitingDeepConfirm → quickReadDone or quickReading: the person cancelled; nothing was sent. */
+export function cancelDeepConfirm(state: PipelineState): PipelineState {
+  const s = expect(state, 'awaitingDeepConfirm', 'cancel the deep review');
+  return s.quick.result
+    ? { status: 'quickReadDone', doc: s.doc, quickRead: s.quick.result }
+    : { status: 'quickReading', doc: s.doc, quick: s.quick };
+}
+
+/** done with a lite review → quickReadDone, so the full cloud review can be asked for. */
+export function reopenForFullReview(state: PipelineState): PipelineState {
+  const s = expect(state, 'done', 'run the full review');
+  if (!s.review.lite) throw new PipelineStateError('run the full review again', s.status);
+  return { status: 'quickReadDone', doc: s.doc, quickRead: s.quickRead };
+}
+
+/** Statuses a failed deep review can be retried from. */
+const DEEP_STEPS: readonly Status[] = ['reviewing', 'deepReviewing', 'awaitingDeepConfirm'];
+
+/**
+ * error after a deep review step → quickReadDone (or quickReading while the quick read is still
+ * missing sections), so the person can try the review again. Any other state is refused.
+ */
+export function recoverFromDeepError(state: PipelineState, quick: QuickState): PipelineState {
+  if (state.status !== 'error' || !state.doc || !DEEP_STEPS.includes(state.during))
+    throw new PipelineStateError('retry the deep review', state.status);
+  return quick.result
+    ? { status: 'quickReadDone', doc: state.doc, quickRead: quick.result }
+    : { status: 'quickReading', doc: state.doc, quick };
 }
 
 // ---------- controller ----------
@@ -299,6 +351,12 @@ export interface Pipeline {
   confirmDeepReview(): Promise<void>;
   /** After deepBlocked: runs the on-device lite review instead, with the daily-limit reason. */
   runLiteInstead(): Promise<void>;
+  /** After a deep review error (busy, slow, refused): back to before the review, to try again. */
+  retryAfterDeepError(): void;
+  /** Closes the confirm step without sending anything. */
+  cancelDeepReview(): void;
+  /** After a lite review: back to before the review, so the full cloud review can run. */
+  reopenForFullReview(): void;
   /** Resolves when the pipeline reaches done or error. */
   settled(): Promise<PipelineState>;
   /** Back to idle. */
@@ -466,6 +524,7 @@ export function createPipeline(deps: PipelineDeps): Pipeline {
         }
         const t0 = now();
         let sectionsDone = { done: 0, total: 0 };
+        const chunks: ChunkReport[] = [];
         const { map, nameNet } = await runShield(
           source,
           docId,
@@ -475,10 +534,15 @@ export function createPipeline(deps: PipelineDeps): Pipeline {
             promptVersion: deps.maskPromptVersion ?? DEFAULT_MASK_PROMPT_VERSION,
             onProgress: (p) => {
               sectionsDone = { done: p.done, total: p.total };
-              set(maskingProgress(state, p.done, p.total));
+              chunks.push(p.chunk);
+              set(maskingProgress(state, p.done, p.total, undefined, [...chunks]));
             },
             onNameCheck: (done, total) =>
-              set(maskingProgress(state, sectionsDone.done, sectionsDone.total, { done, total })),
+              set(
+                maskingProgress(state, sectionsDone.done, sectionsDone.total, { done, total }, [
+                  ...chunks,
+                ]),
+              ),
           },
         );
         const sections = chunk(source, deps.config.chunkChars()).map((c) => ({
@@ -546,6 +610,22 @@ export function createPipeline(deps: PipelineDeps): Pipeline {
       const s = expect(state, 'deepBlocked', 'run the lite review');
       set(resumeWithLite(state));
       return runReview(s.doc, s.quick.result, LITE_BY_CHOICE);
+    },
+
+    cancelDeepReview() {
+      set(cancelDeepConfirm(state));
+      if (!quickComplete()) void runQuick();
+    },
+
+    reopenForFullReview() {
+      set(reopenForFullReview(state));
+    },
+
+    retryAfterDeepError() {
+      const doc = state.status === 'error' ? state.doc : undefined;
+      if (!doc) throw new PipelineStateError('retry the deep review', state.status);
+      set(recoverFromDeepError(state, quickState(doc)));
+      if (!quickComplete()) void runQuick();
     },
 
     settled() {

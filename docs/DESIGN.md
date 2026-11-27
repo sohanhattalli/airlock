@@ -337,7 +337,31 @@ Fixed after the 5A design review (27 Nov 2026):
 
 ## 8. Follow-ups
 
-- When the Shield, Results and History screens exist, point both hero buttons (`web/src/ui/landing/paths.ts`) and the History links (top bar, footer) at them, and delete `web/src/ui/PendingScreen.tsx`.
-- Build the real airlock crossing in the deep review dialog (5B) on `AirlockCrossing`, with stages set from the pipeline. It is the priority signature moment.
 - The hero and bento loops have no pause control; reduced motion stops them, but WCAG 2.2.2 asks for a pause on auto-moving content longer than five seconds. The airlock section already has one.
 
+## 9. Product screens
+
+Code: `web/src/ui/screens` (screens), `web/src/ui/session` (open reviews, history, error copy, file reading; no React in the pure modules). Open reviews live in this tab's memory only (`session/store.ts`): the raw text and the entity map are never written anywhere, so a reload shows a designed "no longer open" state. History keeps only safe fields in `localStorage`: a title chosen by Airlock, the document type, the date, the shield level and flag counts.
+
+- **Start (`/start`).** The paper sheet holds the paste area and the drop zone (dashed accent outline and "Drop to read it on this device" while dragging). "Try a sample contract" opens a menu of the five samples and the hidden-instruction test contract. First visit only: a one-step panel to download Gemini Nano, with progress, or "Continue with Basic shield". Opening Start preloads the other screens, so the flow survives the network dropping afterwards.
+- **Shield (`/shield/:id`).** A slim rail ("Section 2 of 3, on this device") with a moving segment and a seconds counter, so 15 to 60 seconds of masking never looks frozen. Each section appears as soon as it is masked; its values sweep, then scramble into chips in reading order, 70 ms apart. After masking: chips with a tooltip of the original value and a popover to unmask or change type; unmasked values with a dotted underline; possible names with a dashed outline; "Mask this" (or "m") on any selection. Side panel (a drawer below 1024 px): shield badge, the CountUp count line, possible names with one-click Mask or Ignore, groups with switches, and "Mask dates" / "Mask amounts". The quick read's on-device progress shows in the action bar.
+- **Results (`/review/:id`).** The document with flagged clauses highlighted by severity on the left, the analysis on the right; tabs below 1024 px. Quick read card (type, parties, date timeline, amounts table, obligations, watch-outs, route badge), then the deep review in every state: not started, confirming, working with elapsed time, busy with a countdown, daily limit with the lite review offered, slow, offline, failed with a retry, and the result. Hidden-instruction flags (`core/injection.ts`) get their own red-bordered card, "Hidden instruction found in this contract". "Show in document" switches to the document, scrolls and pulses the clause. Chat sits at the bottom.
+- **The airlock dialog.** First the two zones, This device and Cloud, with the exact masked prompt colour-coded by part, the character counts and the withheld chips. On "Send masked text" the same dialog plays `AirlockCrossing` from the pipeline: out through the leak check (`prepared` → `reviewing`, 3.1 s), a calm working line with elapsed seconds, then back (`answered` → `restored`) with the answer's placeholders turning into the real values on the device, and it closes. The header text follows the stage, not the pipeline, so an instant replay never says "the answer is back" while the packet is still leaving. Offline, there is no crossing: the lite review runs on the device.
+- **Receipt.** A drawer from "Privacy receipt": four headline numbers counted up from the ledger, every step with mode, route, model and time, each cloud payload exactly as sent and colour-coded by part, copy and download (.txt).
+- **History (`/history`).** A staggered list with severity counts, an empty state drawn from chip shapes, and "Delete everything" behind a typed confirmation.
+
+### Testing the screens
+
+- `src/ui/screens/screens.test.tsx` runs the screens on the real pipeline and gateway with a scripted model: unmask a chip, mask a selection, mask or ignore a possible name, "Mask dates", the dialog text equal to the ledger payload, the busy and daily-limit states, and the receipt numbers equal to the ledger.
+- `npm run e2e:app` (`scripts/app-flow.mjs`, dev server) runs the whole flow at 390 and 1440 px in both themes, plus an offline run that ends in the lite review, and saves `docs/screenshots/app/`. Automated Chrome has no Gemini Nano and reCAPTCHA refuses it, so in development builds only, `localStorage["airlock-e2e"] = "1"` swaps in a scripted model (`src/lab/e2e/scripted.ts`) behind the real gateway, ledger and pipeline. The app labels it on screen, and production builds do not contain it. Deep reviews of samples with a recording use replay while online.
+- Lighthouse accessibility (snapshot mode, live state after the flow), 27 Nov 2026: Shield 100 and Results 100, at 390 and 1440 px in both themes. The first run found the side panel's headings skipping a level (98); a visually hidden h2 fixed it.
+
+### Screenshot review of the screens (27 Nov 2026)
+
+1. The action bar and the Results header were 92% opaque, so the document showed through them. Both are solid now.
+2. The sticky side panel was taller than the viewport, so the lower groups could not be reached. It scrolls on its own now.
+3. The crossing said "The answer is back" while the packet was still leaving, because replay answers instantly. The text now follows the stage.
+4. The answer packet showed real names under "Answer · masked", because it was given the unmasked review. It now shows chips until `restored`, then the real values scramble in.
+5. On phones the dialog's two zones overlapped (grid rows squeezed by `min-h-0`), and the copy said "on the left". Both fixed.
+6. The offline run could not open the Results screen: its code was lazy-loaded after the network dropped. Opening Start now preloads the screens.
+7. During masking the disabled action read "Go to the review". It reads "Looks right, continue".

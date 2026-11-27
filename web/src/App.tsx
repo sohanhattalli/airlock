@@ -4,10 +4,14 @@ import { Route, Routes, useLocation } from 'react-router';
 import { NotFoundPage } from './NotFoundPage';
 import LandingPage from './ui/landing/LandingPage';
 import { routeFade } from './ui/motion/presets';
-import { PendingScreen } from './ui/PendingScreen';
+import { loadHistory, loadReview, loadShield, loadStart } from './ui/screens/preload';
 import { ToastProvider } from './ui/primitives/Toast';
 import { TooltipProvider } from './ui/primitives/Tooltip';
 
+const StartScreen = lazy(loadStart);
+const ShieldScreen = lazy(loadShield);
+const ReviewScreen = lazy(loadReview);
+const HistoryScreen = lazy(loadHistory);
 const LabPage = lazy(() => import('./lab/LabPage'));
 const DesignLab = lazy(() => import('./lab/design/DesignLab'));
 
@@ -44,9 +48,10 @@ export function App() {
               >
                 <Routes location={location}>
                   <Route path="/" element={<LandingPage />} />
-                  <Route path="/shield/:id" element={<PendingScreen screen="shield" />} />
-                  <Route path="/review/:id" element={<PendingScreen screen="review" />} />
-                  <Route path="/history" element={<PendingScreen screen="history" />} />
+                  <Route path="/start" element={lazyPage(<StartScreen />)} />
+                  <Route path="/shield/:id" element={lazyPage(<ShieldScreen />)} />
+                  <Route path="/review/:id" element={lazyPage(<ReviewScreen />)} />
+                  <Route path="/history" element={lazyPage(<HistoryScreen />)} />
                   <Route path="/lab" element={lazyPage(<LabPage />)} />
                   <Route path="/lab/design" element={lazyPage(<DesignLab />)} />
                   <Route path="*" element={<NotFoundPage />} />

@@ -1,0 +1,278 @@
+import { Clock, Cloud, CloudOff, Cpu, Hourglass, Sparkles, WifiOff } from 'lucide-react';
+import { useCallback, useEffect, useState, type ReactNode } from 'react';
+import { Link } from 'react-router';
+import type { PipelineState } from '../../core/pipeline';
+import { Button } from '../primitives/Button';
+import { explainError } from '../session/errors';
+import type { Session } from '../session/store';
+import { AirlockDialog } from './AirlockDialog';
+import { ErrorPanel, LiveAnnouncer, SkeletonLines } from './parts';
+import { ReviewResults } from './ReviewResults';
+import { useElapsed, formatSeconds, samplePair, busyWait, reviewOf } from './lib';
+
+const named = (e: unknown, n: string) => e instanceof Error && e.name === n;
+
+/**
+ * The deep review in every state: not started, confirming (the airlock dialog), working, busy,
+ * daily limit, slow, offline, failed, and the result itself.
+ */
+export function DeepReviewPanel({
+  session,
+  state,
+  online,
+  located,
+  onShow,
+}: {
+  session: Session;
+  state: PipelineState;
+  online: boolean;
+  located: ReadonlySet<number>;
+  onShow: (flag: number) => void;
+}) {
+  const pipeline = session.pipeline;
+  const doc = 'doc' in state && state.doc ? state.doc : null;
+  const review = reviewOf(state, doc?.map ?? null);
+  // The dialog shows the answer as it came back (masked) and restores it itself.
+  const rawReview =
+    state.status === 'done' ? state.review : state.status === 'reviewing' ? state.review : null;
+  const [dialog, setDialog] = useState<{ open: boolean; key: number; prompt: string }>({
+    open: false,
+    key: 0,
+    prompt: '',
+  });
+  const working =
+    (state.status === 'reviewing' && !state.review) || state.status === 'deepReviewing';
+  const seconds = useElapsed(working);
+
+  /** Asks the pipeline for the confirm step and opens the dialog on exactly that prompt. */
+  const ask = () => {
+    try {
+      pipeline.requestDeepReview();
+    } catch {
+      return; // Not allowed in this state (for example the masking is not confirmed yet).
+    }
+    const s = pipeline.getState();
+    if (s.status === 'awaitingDeepConfirm')
+      setDialog((d) => ({ open: true, key: d.key + 1, prompt: s.toSend.prompt }));
+  };
+  const send = () => {
+    // Offline, the review runs on this device: there is no crossing to show.
+    if (!online) setDialog((d) => ({ ...d, open: false }));
+    pipeline.confirmDeepReview().catch(() => undefined);
+  };
+  const cancel = () => {
+    setDialog((d) => ({ ...d, open: false }));
+    if (pipeline.getState().status === 'awaitingDeepConfirm') pipeline.cancelDeepReview();
+  };
+  const close = useCallback(() => setDialog((d) => ({ ...d, open: false })), []);
+  const retry = () => {
+    pipeline.retryAfterDeepError();
+    ask();
+  };
+  const runLite = () => {
+    pipeline.runLiteInstead().catch(() => undefined);
+  };
+  const runFull = () => {
+    pipeline.reopenForFullReview();
+    ask();
+  };
+
+  const failed =
+    state.status === 'error' || state.status === 'deepBlocked' || (review !== null && review.lite);
+
+  const dialogNode = doc && (
+    <AirlockDialog
+      key={dialog.key}
+      open={dialog.open}
+      prompt={dialog.prompt}
+      map={doc.map}
+      answered={rawReview && !rawReview.lite ? rawReview : null}
+      failed={failed}
+      sample={samplePair(doc.map)}
+      onSend={send}
+      onCancel={cancel}
+      onClose={close}
+    />
+  );
+
+  let body: ReactNode;
+  if (review) {
+    body = (
+      <ReviewResults
+        review={review}
+        located={located}
+        onShow={onShow}
+        onRunFull={runFull}
+        canRunFull={
+          review.lite && online && session.services.config.cloudEnabled() && state.status === 'done'
+        }
+      />
+    );
+  } else if (state.status === 'awaitingShieldReview') {
+    body = (
+      <Card icon={<Sparkles />} title="Check the masking first">
+        <p>The deep review runs after you confirm what is masked.</p>
+        <Button asChild variant="secondary" className="mt-4">
+          <Link to={`/shield/${session.id}`}>Back to the masking</Link>
+        </Button>
+      </Card>
+    );
+  } else if (state.status === 'quickReading' || state.status === 'quickReadDone') {
+    body = (
+      <Card icon={<Cloud />} title="Deep review">
+        <p>
+          Gemini in the cloud reads the whole contract, masked, and points out clauses worth asking
+          about. You see exactly what will be sent before anything leaves.
+        </p>
+        {!online && (
+          <p className="mt-3 flex items-start gap-2 text-fg">
+            <WifiOff className="mt-1 size-4 shrink-0" aria-hidden="true" />
+            You’re offline, so it will run as a lite review on this device instead.
+          </p>
+        )}
+        <Button variant="primary" className="mt-5" onClick={ask}>
+          Run deep review
+        </Button>
+      </Card>
+    );
+  } else if (state.status === 'awaitingDeepConfirm') {
+    body = (
+      <Card icon={<Cloud />} title="Waiting for you">
+        <p>Check the text that will be sent, then send it or cancel.</p>
+        <Button
+          variant="secondary"
+          className="mt-4"
+          onClick={() => setDialog((d) => ({ ...d, open: true }))}
+        >
+          Show what will be sent
+        </Button>
+      </Card>
+    );
+  } else if (working) {
+    body = (
+      <Card
+        icon={online ? <Cloud /> : <Cpu />}
+        title={online ? 'Reviewing in the cloud' : 'Lite review on this device'}
+      >
+        <p>
+          {online
+            ? 'Gemini is reading the masked contract. This usually takes 20 to 60 seconds.'
+            : 'You’re offline, so a shorter review is running here, one section at a time.'}
+        </p>
+        <p className="mt-3 font-mono text-caption text-fg-2 tabular-nums">
+          <Clock className="mr-1.5 inline size-3.5 align-[-2px]" aria-hidden="true" />
+          {formatSeconds(seconds)}
+        </p>
+        <div className="mt-4">
+          <SkeletonLines lines={4} />
+        </div>
+      </Card>
+    );
+  } else if (state.status === 'deepBlocked') {
+    body = (
+      <Card
+        icon={<Hourglass />}
+        title="Today’s free cloud review limit has been reached"
+        tone="warn"
+      >
+        <p>
+          Masking and the quick read still work on this device. You can run a lite review here
+          instead.
+        </p>
+        <Button variant="primary" className="mt-5" onClick={runLite}>
+          <Cpu className="size-4" aria-hidden="true" />
+          Run the lite review on this device
+        </Button>
+      </Card>
+    );
+  } else if (state.status === 'error' && named(state.error, 'CloudBusyError')) {
+    body = <BusyCard key={String(state.error)} wait={busyWait(state.error)} onRetry={retry} />;
+  } else if (state.status === 'error' && named(state.error, 'CloudSlowError')) {
+    body = (
+      <Card icon={<CloudOff />} title="The cloud review is slow right now" tone="warn">
+        <p>
+          It did not answer in time, so Airlock stopped waiting. Nothing was shown half-finished.
+        </p>
+        <Button variant="secondary" className="mt-5" onClick={retry}>
+          Try again
+        </Button>
+      </Card>
+    );
+  } else if (state.status === 'error') {
+    const deep = ['reviewing', 'deepReviewing', 'awaitingDeepConfirm'].includes(state.during);
+    body = (
+      <ErrorPanel
+        error={state.error}
+        {...(deep && explainError(state.error).retry ? { onRetry: retry } : {})}
+        extra={
+          !deep ? (
+            <Button asChild size="sm" variant="ghost">
+              <Link to="/start">Start again</Link>
+            </Button>
+          ) : undefined
+        }
+      />
+    );
+  } else {
+    body = <SkeletonLines lines={4} />;
+  }
+
+  const announce = review
+    ? `${review.lite ? 'Lite review' : 'Deep review'} ready: ${review.flags.length} points.`
+    : state.status === 'deepBlocked'
+      ? 'The cloud review limit for today has been reached.'
+      : '';
+
+  return (
+    <section aria-labelledby="deep-title">
+      <h2 id="deep-title" className="mb-4 text-title font-semibold text-fg">
+        {review?.lite ? 'Lite review' : 'Deep review'}
+      </h2>
+      {body}
+      {dialogNode}
+      <LiveAnnouncer message={announce} />
+    </section>
+  );
+}
+
+function Card({
+  icon,
+  title,
+  tone,
+  children,
+}: {
+  icon: ReactNode;
+  title: string;
+  tone?: 'warn';
+  children: ReactNode;
+}) {
+  return (
+    <div
+      className={`surface rounded-card p-5 sm:p-6 ${tone === 'warn' ? 'border-sev-medium/50' : ''}`}
+    >
+      <p className="flex items-center gap-2 text-body font-semibold text-fg [&>svg]:size-4 [&>svg]:shrink-0 [&>svg]:text-fg-3">
+        {icon}
+        {title}
+      </p>
+      <div className="mt-2 text-body text-fg-2">{children}</div>
+    </div>
+  );
+}
+
+/** Per-minute busy: a countdown, then the retry button. */
+function BusyCard({ wait, onRetry }: { wait: number; onRetry: () => void }) {
+  const [left, setLeft] = useState(wait);
+  useEffect(() => {
+    if (left <= 0) return;
+    const t = window.setTimeout(() => setLeft((n) => n - 1), 1000);
+    return () => window.clearTimeout(t);
+  }, [left]);
+  return (
+    <Card icon={<Hourglass />} title="The cloud review is busy" tone="warn">
+      <p>Too many requests right now. Nothing was sent twice. Try again in a minute.</p>
+      <Button variant="secondary" className="mt-5" disabled={left > 0} onClick={onRetry}>
+        {left > 0 ? `Try again in ${left} s` : 'Try again'}
+      </Button>
+    </Card>
+  );
+}
