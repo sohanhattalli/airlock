@@ -160,10 +160,10 @@ export function ReviewResults({
             <ListPlus className="size-4 text-fg-3" aria-hidden="true" />
             What seems to be missing
           </h3>
-          <ul className="mt-2 flex flex-col gap-1.5">
+          <ul className="mt-3 flex flex-col gap-4">
             {review.missingClauses.map((m, i) => (
-              <li key={i} className="text-body text-fg">
-                {m}
+              <li key={i} className="text-body text-fg-2">
+                <LeadText text={m} />
               </li>
             ))}
           </ul>
@@ -179,10 +179,10 @@ export function ReviewResults({
             <MessageCircleQuestion className="size-4 text-fg-3" aria-hidden="true" />
             Points you could raise
           </h3>
-          <ul className="mt-2 flex flex-col gap-1.5">
+          <ul className="mt-3 flex flex-col gap-4">
             {review.negotiationPoints.map((m, i) => (
-              <li key={i} className="text-body text-fg">
-                {m}
+              <li key={i} className="text-body text-fg-2">
+                <LeadText text={m} />
               </li>
             ))}
           </ul>
@@ -261,5 +261,17 @@ function FlagCard({
         </div>
       )}
     </article>
+  );
+}
+
+/** "Deposit return: how and when..." with the lead phrase (before the first colon) in bold. */
+function LeadText({ text }: { text: string }) {
+  const at = text.indexOf(':');
+  if (at <= 0 || at > 90) return <span className="text-fg">{text}</span>;
+  return (
+    <>
+      <span className="font-semibold text-fg">{text.slice(0, at + 1)}</span>
+      {text.slice(at + 1)}
+    </>
   );
 }

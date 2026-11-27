@@ -1,0 +1,39 @@
+{
+  "fixture": "employment-fixed-term",
+  "recordedAt": "2026-11-27T09:56:41.155Z",
+  "model": "gemini-3.5-flash-lite",
+  "promptVersion": "deepReview.v1",
+  "review": {
+    "summary": "This is a fixed-term employment contract between [ORG_1] and [PERSON_1] for the role of Project Engineer. [PERSON_1] will work standard hours plus any required additional unpaid hours and will receive a salary of £38,500 per year. The fixed term begins on 1 June 2027 and ends automatically on 31 May 2028. The contract details provisions for holidays, expenses, confidentiality, and company property, and it can be altered or ended according to its specific terms.",
+    "flags": [
+      {
+        "clauseQuote": "You agree to work such additional hours as the Company requires, without additional pay and without limit.",
+        "severity": "high",
+        "why": "You could be required to work very long hours beyond your normal schedule without receiving any extra compensation.",
+        "askBeforeSigning": "Can we cap the additional hours or include overtime pay for any hours worked beyond the normal 37.5 hours per week?"
+      },
+      {
+        "clauseQuote": "If you leave before the end of the Fixed Term for any reason, you must repay the full cost of all training provided to you, whatever that cost may be.",
+        "severity": "high",
+        "why": "You could face a heavy financial penalty if you need to leave your job early for any reason, even if the training costs are disproportionate.",
+        "askBeforeSigning": "Can we introduce a sliding scale for training repayment that reduces over time rather than requiring the full cost for the entire year?"
+      },
+      {
+        "clauseQuote": "The Company may change any term of this contract, including your salary, hours and place of work, at its sole discretion by notifying you in writing.",
+        "severity": "high",
+        "why": "The employer has the right to alter your pay, schedule, or location unilaterally without needing your agreement.",
+        "askBeforeSigning": "Can we specify that any changes to core terms like salary, hours, or place of work require mutual written consent?"
+      }
+    ],
+    "missingClauses": [
+      "Notice period clause: specifies how either party can end the contract early before the fixed term expires.",
+      "Sickness absence and sick pay policy: details what pay or support is provided if you are unable to work due to illness."
+    ],
+    "negotiationPoints": [
+      "Request overtime pay or time off in lieu for any additional hours worked beyond the normal working week.",
+      "Negotiate a tapering repayment schedule for training costs so the amount owed decreases as the fixed term progresses.",
+      "Remove the employer's unilateral right to change core contract terms such as salary and hours without your consent.",
+      "Add a mutual notice period allowing either party to terminate the fixed-term contract early with a specified notice."
+    ]
+  }
+}

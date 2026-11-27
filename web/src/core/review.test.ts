@@ -8,7 +8,7 @@ import {
   type QuickReadChunk,
 } from '@shared/schemas/review';
 import { recordingFileName, recordingProblem } from '../lab/recordingCheck';
-import { CONFIG_DEFAULTS, parseModelList } from './configDefaults';
+import { CONFIG_DEFAULTS, parseModelList, parseThinkingLevels } from './configDefaults';
 import {
   cloudPayloadLeaks,
   injectionsFlagged,
@@ -1686,13 +1686,37 @@ describe('deep model chain and per-day limits', () => {
   const modelOf = (fake: ReturnType<typeof fakeGateway>) =>
     fake.created.map((c) => c.inCloudParams?.model);
 
-  it('the default deep_models list is the three free-tier structured-output models', () => {
+  it('the default deep_models list is 3.8 Flash (thinking LOW), then Flash-Lite', () => {
     expect(parseModelList(CONFIG_DEFAULTS.deep_models)).toEqual([
       'gemini-3.8-flash',
-      'gemini-4-hydrogen',
       'gemini-3.5-flash-lite',
     ]);
+    expect(parseThinkingLevels(CONFIG_DEFAULTS.deep_thinking)).toEqual({
+      'gemini-3.8-flash': 'LOW',
+    });
+    expect(parseThinkingLevels('gemini-4-hydrogen:high, bad:SOMETIMES, :LOW, x')).toEqual({
+      'gemini-4-hydrogen': 'HIGH',
+    });
     expect(parseModelList(' a, b ,,a ')).toEqual(['a', 'b']);
+  });
+
+  it('sends the configured thinking level for a deep model (deep_thinking)', async () => {
+    const f = fixture('tenancy-dubai');
+    const fake = fakeGateway(responder(f), {
+      deepModels: () => ['gemini-3.8-flash'],
+      deepThinking: () => ({ 'gemini-3.8-flash': 'LOW' }),
+    });
+    const map = buildEntityMap('d', f.text, [], [], 'full');
+    await deepReview('d', mask(f.text, map), map, fake.gateway, {
+      promptVersion: 'v1',
+      chunkChars: 2500,
+      quickRead: Promise.resolve(null as never),
+    });
+    const params = fake.created.find((c) => c.inCloudParams?.model === 'gemini-3.8-flash');
+    expect(params?.inCloudParams?.generationConfig?.thinkingConfig).toEqual({
+      thinkingLevel: 'LOW',
+    });
+    expect(fake.ledger.entriesFor('d').at(-1)?.settings.thinkingLevel).toBe('LOW');
   });
 
   it('skips a model that hit its per-day quota, and does not call it again on the next review', async () => {

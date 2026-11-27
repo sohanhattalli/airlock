@@ -18,7 +18,7 @@ import { receiptText } from './receiptText';
 describe('explainError', () => {
   const cases: [unknown, RegExp][] = [
     [new LeakError(['[PERSON_1]']), /stopped the send/],
-    [new RawRouteError('mask', 'IN_CLOUD'), /on-device model didn’t answer/],
+    [new RawRouteError('mask', 'IN_CLOUD'), /did not run on this device/],
     [new SchemaError('deepReview', 'bad'), /incomplete/],
     [new CloudDisabledError('deepReview'), /switched off/],
     [new CloudBusyError('deepReview', { status: 429 }), /busy/],
@@ -82,7 +82,7 @@ describe('receiptText', () => {
       attempt: 1,
       ok: true,
     };
-    const text = receiptText(buildReceipt('d', TEXT, map, [entry]), 'Sample');
+    const text = receiptText(buildReceipt('d', TEXT, map, [entry]), map, 'Sample');
     expect(text).toContain('Deep review | asked ONLY_IN_CLOUD | ran IN_CLOUD | gemini-x | 1.5 s');
     expect(text).toContain('[PERSON_1] may end it.');
     expect(text).not.toContain('Khalid');

@@ -2,7 +2,7 @@ import { Cloud, Laptop, Send } from 'lucide-react';
 import { Dialog as D } from 'radix-ui';
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { splitPayload, type PayloadPartKind } from '../../core/receipt';
-import { withheldCount } from '../../core/shieldView';
+import { detailsKeptOnDevice } from '../../core/shieldView';
 import type { EntityMap } from '../../core/types';
 import { AirlockCrossing } from '../components/AirlockCrossing';
 import type { CrossingStage } from '../components/crossing';
@@ -112,7 +112,7 @@ export function AirlockDialog({
   const parts = useMemo(() => splitPayload(prompt), [prompt]);
   const count = (k: PayloadPartKind) =>
     parts.filter((p) => p.kind === k).reduce((a, p) => a + p.text.length, 0);
-  const withheld = withheldCount(map);
+  const withheld = detailsKeptOnDevice(map);
 
   // Out: through the chamber to the cloud, then wait there.
   useEffect(() => {
@@ -238,6 +238,7 @@ export function AirlockDialog({
           ) : (
             <div className="min-h-0 flex-1 overflow-y-auto px-4 py-5 sm:px-6">
               <AirlockCrossing
+                compact
                 stage={stage}
                 checkText={
                   stage === 'prepared'

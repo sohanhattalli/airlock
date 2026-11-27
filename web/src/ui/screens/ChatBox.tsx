@@ -2,7 +2,7 @@ import { ArrowUp, MessageSquare } from 'lucide-react';
 import { useId, useState } from 'react';
 import { cn } from '../lib/cn';
 import { Button } from '../primitives/Button';
-import { explainError } from '../session/errors';
+import { cloudActivity, explainError, type CloudActivity } from '../session/errors';
 import { chatFor, type Session } from '../session/store';
 
 const SUGGESTED = [
@@ -19,7 +19,7 @@ export function ChatBox({ session, online }: { session: Session; online: boolean
   const [question, setQuestion] = useState('');
   const [log, setLog] = useState<{ q: string; a: string }[]>([]);
   const [streaming, setStreaming] = useState<{ q: string; a: string } | null>(null);
-  const [error, setError] = useState<unknown>(null);
+  const [error, setError] = useState<{ error: unknown; since: string } | null>(null);
   const fieldId = useId();
   const max = session.services.config.maxChatTurns();
   const used = log.length;
@@ -37,13 +37,14 @@ export function ChatBox({ session, online }: { session: Session; online: boolean
     const chat = chatFor(session);
     if (!text || !chat || reason || streaming) return;
     setError(null);
+    const since = new Date().toISOString();
     setStreaming({ q: text, a: '' });
     try {
       const answer = await chat.ask(text, (soFar) => setStreaming({ q: text, a: soFar }));
       setLog((l) => [...l, { q: text, a: answer.reply }]);
       setQuestion('');
     } catch (e) {
-      setError(e);
+      setError({ error: e, since });
     } finally {
       setStreaming(null);
     }
@@ -127,10 +128,26 @@ export function ChatBox({ session, online }: { session: Session; online: boolean
       </form>
       {reason && <p className="mt-2 text-caption text-fg-2">{reason}</p>}
       {error !== null && (
-        <p role="alert" className="mt-2 text-caption text-sev-high">
-          {explainError(error).title}. {explainError(error).body}
-        </p>
+        <ChatError
+          error={error.error}
+          activity={cloudActivity(
+            session.services.ledger.entriesFor(session.id),
+            ['chat'],
+            error.since,
+          )}
+        />
       )}
     </section>
+  );
+}
+
+function ChatError({ error, activity }: { error: unknown; activity: CloudActivity }) {
+  const e = explainError(error, activity);
+  return (
+    <div role="alert" className="mt-3 rounded-control border border-line-strong px-3 py-2.5">
+      <p className="text-caption font-medium text-fg">{e.title}</p>
+      <p className="mt-0.5 text-caption text-fg-2">{e.body}</p>
+      {e.detail && <p className="mt-0.5 font-mono text-caption text-fg-3">{e.detail}</p>}
+    </div>
   );
 }

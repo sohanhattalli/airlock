@@ -228,3 +228,27 @@ export function addUserEntity(map: EntityMap, value: string, type: EntityType): 
 export function removeEntity(map: EntityMap, id: string): EntityMap {
   return { ...map, entities: map.entities.filter((e) => e.id !== id) };
 }
+
+/**
+ * Returns `next` with every entity that `prev` already had (same type and value) keeping its
+ * placeholder, and new entities numbered after the highest existing number of their type, in
+ * order of appearance. Used after the missed-name safety net, so chips already shown during
+ * masking never change their numbers.
+ */
+export function keepPlaceholders(prev: EntityMap, next: EntityMap): EntityMap {
+  const old = new Map(prev.entities.map((e) => [`${e.type}|${normKey(e.value)}`, e]));
+  const numberOf = (placeholder: string) => Number(/_(\d+)\]$/.exec(placeholder)?.[1] ?? 0);
+  const top = new Map<EntityType, number>();
+  for (const e of next.entities) {
+    const kept = old.get(`${e.type}|${normKey(e.value)}`);
+    if (kept) top.set(e.type, Math.max(top.get(e.type) ?? 0, numberOf(kept.placeholder)));
+  }
+  const entities = next.entities.map((e) => {
+    const kept = old.get(`${e.type}|${normKey(e.value)}`);
+    if (kept) return { ...e, id: kept.id, placeholder: kept.placeholder };
+    const n = (top.get(e.type) ?? 0) + 1;
+    top.set(e.type, n);
+    return { ...e, id: `${e.type}_${n}`, placeholder: `[${e.type}_${n}]` };
+  });
+  return { ...next, entities };
+}

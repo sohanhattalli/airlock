@@ -85,6 +85,13 @@ export const CHIPS: Record<ChipKind, { bg: string; line: string; ink: string; la
   account: { bg: '#D4E9E5', line: '#A4CEC5', ink: '#1B5047', label: 'Account' },
 };
 
+/** Flagged-clause highlights on paper, by severity (the same in both themes, because paper is). */
+export const MARKS: Record<'high' | 'medium' | 'low', { bg: string; line: string }> = {
+  high: { bg: '#F4D2C9', line: '#B3412F' },
+  medium: { bg: '#F3E0BD', line: '#9A5B0E' },
+  low: { bg: '#E2E0D9', line: '#6E737A' },
+};
+
 /**
  * Text colour of a chip drawn on the app's own surfaces (EntityChip surface="dark"): the pale chip
  * fill in the dark theme, the chip ink in the light theme. tokens.css: --chip-<kind>-on-surface.
@@ -158,6 +165,10 @@ export function contrastPairs(theme: ThemeName): ContrastPair[] {
     ] as const) {
       rows.push({ fg: t[fg], bg, use: 'text', where: `${fg} on the ${wash} wash` });
     }
+  }
+  for (const [sev, m] of Object.entries(MARKS)) {
+    rows.push({ fg: t.ink, bg: m.bg, use: 'text', where: `Document text in a ${sev} highlight` });
+    rows.push({ fg: m.line, bg: t.paper, use: 'ui', where: `${sev} highlight underline on paper` });
   }
   for (const [kind, c] of Object.entries(CHIPS) as [ChipKind, (typeof CHIPS)[ChipKind]][]) {
     rows.push({ fg: c.ink, bg: c.bg, use: 'text', where: `${c.label} chip (${kind}) label` });

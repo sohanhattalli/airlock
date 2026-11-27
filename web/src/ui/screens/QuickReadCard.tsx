@@ -1,4 +1,6 @@
-import { CalendarDays, Coins } from 'lucide-react';
+import { CalendarDays, Coins, Hourglass } from 'lucide-react';
+import type { Deadline, MoneyTerm, Party } from '../../core/keyTerms';
+import { splitQuickReadDates } from '../../core/keyTerms';
 import type { QuickRead } from '../../core/types';
 import { RouteBadge, Skeleton, SkeletonLines } from './parts';
 
@@ -10,11 +12,27 @@ export function QuickReadCard({
   quickRead,
   done,
   total,
+  parties,
+  deadlines,
+  periodMoney,
 }: {
   quickRead: QuickRead | null;
   done: number;
   total: number;
+  /** Built in code from the contract (keyTerms.contractParties); replaces the model's list. */
+  parties: readonly Party[];
+  /** Built in code from the contract (keyTerms.deadlinesAndPeriods). */
+  deadlines: readonly Deadline[];
+  /** Amounts written as periods ("3 months' rent"), found in code. */
+  periodMoney: readonly MoneyTerm[];
 }) {
+  const split = quickRead ? splitQuickReadDates(quickRead) : null;
+  const money = split
+    ? [
+        ...split.money,
+        ...periodMoney.filter((m) => !split.money.some((x) => x.amount === m.amount)),
+      ]
+    : [];
   const complete = total > 0 && done >= total;
   return (
     <section
@@ -39,19 +57,26 @@ export function QuickReadCard({
           <div>
             <p className="text-caption text-fg-3">Document</p>
             <p className="mt-0.5 text-body font-medium text-fg">{quickRead.docType}</p>
-            {quickRead.parties.length > 0 && (
-              <p className="mt-1 text-caption text-fg-2">Between {quickRead.parties.join(', ')}</p>
+            {parties.length > 0 && (
+              <p className="mt-1 text-caption text-fg-2">
+                {parties.map((p, i) => (
+                  <span key={p.entityId}>
+                    {i > 0 && <span aria-hidden="true"> · </span>}
+                    <span className="text-fg-3">{p.role}:</span> {p.value}
+                  </span>
+                ))}
+              </p>
             )}
           </div>
 
-          {quickRead.keyDates.length > 0 && (
+          {split && split.keyDates.length > 0 && (
             <div>
               <p className="flex items-center gap-1.5 text-caption text-fg-3">
                 <CalendarDays className="size-3.5" aria-hidden="true" />
                 Key dates
               </p>
               <ol className="relative mt-3 ml-1.5 border-l border-line-strong">
-                {quickRead.keyDates.map((d, i) => (
+                {split?.keyDates.map((d, i) => (
                   <li key={`${d.date}-${i}`} className="relative pb-3 pl-4 last:pb-0">
                     <span
                       aria-hidden="true"
@@ -67,7 +92,34 @@ export function QuickReadCard({
             </div>
           )}
 
-          {quickRead.money.length > 0 && (
+          {deadlines.length > 0 && (
+            <div>
+              <p className="flex items-center gap-1.5 text-caption text-fg-3">
+                <Hourglass className="size-3.5" aria-hidden="true" />
+                Deadlines and notice periods
+              </p>
+              <ul className="mt-2 flex flex-col divide-y divide-line">
+                {deadlines.map((d, i) => (
+                  <li key={`${d.label}-${i}`} className="py-2">
+                    <span className="block text-caption text-fg-2">{d.label}</span>
+                    <span className="block text-body text-fg">
+                      {d.period}
+                      {d.by && (
+                        <span className="ml-2 font-mono text-caption text-accent-ink tabular-nums">
+                          by {d.by}
+                        </span>
+                      )}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+              <p className="mt-1.5 text-caption text-fg-3">
+                Found in the contract’s wording; dates are worked out on this device.
+              </p>
+            </div>
+          )}
+
+          {money.length > 0 && (
             <div>
               <p className="flex items-center gap-1.5 text-caption text-fg-3">
                 <Coins className="size-3.5" aria-hidden="true" />
@@ -76,7 +128,7 @@ export function QuickReadCard({
               <table className="mt-2 w-full text-caption">
                 <caption className="sr-only">Amounts in the contract</caption>
                 <tbody className="divide-y divide-line">
-                  {quickRead.money.map((m, i) => (
+                  {money.map((m, i) => (
                     <tr key={`${m.amount}-${i}`}>
                       <th scope="row" className="py-1.5 pr-3 text-left font-normal text-fg-2">
                         {m.label}

@@ -57,6 +57,7 @@ export function AirlockCrossing({
   answer,
   checkText,
   className,
+  compact = false,
 }: {
   stage: CrossingStage;
   /** What sits on the device side above the packet, such as the document being masked. */
@@ -68,14 +69,20 @@ export function AirlockCrossing({
   /** The chamber's status line, for example "3 masked values checked". */
   checkText: string;
   className?: string;
+  /** Below 768 px: hide the device card and sub-labels and shorten the slots (the deep review dialog). */
+  compact?: boolean;
 }) {
   const at = PLACE[stage];
+  const pad = compact ? 'p-3 sm:p-6' : 'p-5 sm:p-6';
   const packet = (place: Place) =>
     at === place ? (
       <motion.div
         layoutId="airlock-packet"
         transition={{ layout: spring.gentle }}
-        className="surface-overlay w-[16rem] max-w-full rounded-control p-3"
+        className={cn(
+          'surface-overlay w-[16rem] max-w-full rounded-control p-3',
+          compact && 'max-md:w-full max-md:p-2.5',
+        )}
       >
         <motion.div layout="position">{ANSWER.has(stage) ? answer : outbound}</motion.div>
       </motion.div>
@@ -100,27 +107,35 @@ export function AirlockCrossing({
         )}
       >
         {/* This device */}
-        <div className="flex flex-col gap-4 p-5 sm:p-6">
+        <div className={cn('flex flex-col gap-4', pad, compact && 'max-md:gap-2')}>
           <ZoneLabel
             icon={<Laptop className="size-3.5" />}
             tone="device"
             title="This device"
             sub="Gemini Nano in Chrome"
+            compact={compact}
           />
-          <div className="flex-1">{device}</div>
-          <Slot>{packet('device')}</Slot>
+          <div className={cn('flex-1', compact && 'max-md:hidden')}>{device}</div>
+          <Slot compact={compact}>{packet('device')}</Slot>
         </div>
 
         {/* The chamber */}
         <div
           className={cn(
-            'relative flex flex-col gap-4 border-dashed border-line-strong p-5 transition-colors duration-500 max-md:border-y md:border-x sm:p-6',
+            'relative flex flex-col gap-4 border-dashed border-line-strong transition-colors duration-500 max-md:border-y md:border-x',
+            pad,
+            compact && 'max-md:gap-2',
             CLEARED.has(stage) && stage !== 'restored' ? 'bg-accent-wash' : 'bg-base/50',
           )}
         >
           <Door side="outer" open={OUTER_OPEN.has(stage)} />
           <Door side="inner" open={INNER_OPEN.has(stage)} />
-          <ZoneLabel tone="neutral" title="The airlock" sub="Leak check before anything leaves" />
+          <ZoneLabel
+            tone="neutral"
+            title="The airlock"
+            sub="Leak check before anything leaves"
+            compact={compact}
+          />
           <p
             className={cn(
               'flex min-h-5 flex-1 items-end gap-1.5 font-mono text-caption transition-colors',
@@ -130,7 +145,7 @@ export function AirlockCrossing({
             {CLEARED.has(stage) && <Check className="size-3.5 shrink-0" />}
             {checkText}
           </p>
-          <Slot>
+          <Slot compact={compact}>
             {stage === 'checking' && (
               <span className="pointer-events-none absolute inset-x-2 top-0 z-10 h-px animate-[airlock-scan_1.4s_ease-in-out_both] bg-accent opacity-0 shadow-[0_0_12px_var(--accent)]" />
             )}
@@ -139,18 +154,19 @@ export function AirlockCrossing({
         </div>
 
         {/* Cloud */}
-        <div className="flex flex-col gap-4 p-5 sm:p-6">
+        <div className={cn('flex flex-col gap-4', pad, compact && 'max-md:gap-2')}>
           <ZoneLabel
             icon={<Cloud className="size-3.5" />}
             tone="cloud"
             title="Cloud"
             sub="Gemini, through Firebase AI Logic"
+            compact={compact}
           />
           <p className="flex flex-1 items-end gap-2 font-mono text-caption text-cloud-ink">
             {stage === 'reviewing' && <Dots />}
             {cloudStatus}
           </p>
-          <Slot>{packet('cloud')}</Slot>
+          <Slot compact={compact}>{packet('cloud')}</Slot>
         </div>
       </div>
     </LayoutGroup>
@@ -162,11 +178,13 @@ function ZoneLabel({
   title,
   sub,
   tone,
+  compact = false,
 }: {
   icon?: ReactNode;
   title: string;
   sub: string;
   tone: 'device' | 'cloud' | 'neutral';
+  compact?: boolean;
 }) {
   return (
     <div>
@@ -181,14 +199,23 @@ function ZoneLabel({
         {icon}
         {title}
       </p>
-      <p className="mt-0.5 text-caption text-fg-2">{sub}</p>
+      <p className={cn('mt-0.5 text-caption text-fg-2', compact && 'max-md:hidden')}>{sub}</p>
     </div>
   );
 }
 
 /** A fixed-height place for the packet; packets align to its top so a content swap never shifts. */
-function Slot({ children }: { children: ReactNode }) {
-  return <div className="relative flex h-[9.75rem] items-start justify-center">{children}</div>;
+function Slot({ children, compact = false }: { children: ReactNode; compact?: boolean }) {
+  return (
+    <div
+      className={cn(
+        'relative flex h-[9.75rem] items-start justify-center',
+        compact && 'max-md:h-[7rem]',
+      )}
+    >
+      {children}
+    </div>
+  );
 }
 
 /**

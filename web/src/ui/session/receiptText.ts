@@ -1,7 +1,8 @@
 // The receipt as plain text, for "Copy receipt" and "Download receipt (.txt)". Pure. It holds what
 // was sent (masked text only) and counts; original values appear nowhere in it.
 import { splitPayload } from '../../core/receipt';
-import type { LedgerEntry, Receipt } from '../../core/types';
+import { detailsKeptOnDevice } from '../../core/shieldView';
+import type { EntityMap, LedgerEntry, Receipt } from '../../core/types';
 
 const STEP: Record<string, string> = {
   mask: 'Mask',
@@ -23,18 +24,13 @@ export function modelName(e: LedgerEntry): string {
   return '—';
 }
 
-/** Total details withheld across types. */
-export function withheldTotal(r: Receipt): number {
-  return Object.values(r.withheldByType).reduce((a, n) => a + (n ?? 0), 0);
-}
-
 /** A readable receipt: headline numbers, every step, then each cloud payload exactly as sent. */
-export function receiptText(r: Receipt, title: string): string {
+export function receiptText(r: Receipt, map: EntityMap, title: string): string {
   const lines = [
     `Airlock privacy receipt: ${title}`,
     '',
     `Shield level: ${r.shieldLevel === 'full' ? 'Full shield' : 'Basic shield'}`,
-    `Details kept on this device: ${withheldTotal(r)}`,
+    `Details kept on this device: ${detailsKeptOnDevice(map)}`,
     `Contract characters sent to the cloud (masked): ${r.contractCharsSent}`,
     `Instruction characters sent: ${r.instructionCharsSent}`,
     `Other characters sent (questions, earlier review): ${r.otherCharsSent}`,

@@ -7,13 +7,18 @@ export const CONFIG_DEFAULTS = {
    * Deep review and chat models, in order, comma-separated. The free-tier ("billing not required")
    * general-use models that support structured output, per the Firebase AI Logic models page.
    */
-  deep_models: 'gemini-3.8-flash,gemini-4-hydrogen,gemini-3.5-flash-lite',
+  deep_models: 'gemini-3.8-flash,gemini-3.5-flash-lite',
+  /**
+   * Thinking level per deep model, "model:LEVEL" pairs, comma-separated. Models not listed use
+   * the built-in level for their family (gateway.deepThinkingLevel).
+   */
+  deep_thinking: 'gemini-3.8-flash:LOW',
   chunk_chars: 2500,
   max_doc_chars: 60000,
   prompt_version: 'v1',
   cloud_enabled: true,
   /** Seconds a deep model may take before it is abandoned and the other deep model is tried. */
-  deep_timeout_s: 60,
+  deep_timeout_s: 35,
   max_chat_turns: 10,
   ondevice_max_input_tokens: 6000,
 } as const;
@@ -50,4 +55,19 @@ export function parseModelList(raw: string): string[] {
 /** Returns the raw value, or the fallback when it is empty. */
 export function coerceString(raw: string, fallback: string): string {
   return raw.trim() === '' ? fallback : raw;
+}
+
+const LEVELS = new Set(['MINIMAL', 'LOW', 'MEDIUM', 'HIGH']);
+
+/**
+ * Parses deep_thinking ("gemini-3.8-flash:LOW, gemini-4-hydrogen:HIGH") into model → level.
+ * Entries with an unknown level or no model are ignored; level names are case-insensitive.
+ */
+export function parseThinkingLevels(raw: string): Record<string, string> {
+  const out: Record<string, string> = {};
+  for (const pair of raw.split(',')) {
+    const [model, level] = pair.split(':').map((x) => x.trim());
+    if (model && level && LEVELS.has(level.toUpperCase())) out[model] = level.toUpperCase();
+  }
+  return out;
 }

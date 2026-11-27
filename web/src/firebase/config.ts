@@ -13,6 +13,7 @@ import {
   coerceString,
   parseModelList,
   type ConfigKey,
+  parseThinkingLevels,
 } from '../core/configDefaults';
 
 const remoteConfig = getRemoteConfig(app);
@@ -52,6 +53,10 @@ export function getCloudModelFast(): string {
 export function getDeepModels(): string[] {
   const list = parseModelList(str('deep_models'));
   return list.length > 0 ? list : parseModelList(CONFIG_DEFAULTS.deep_models);
+}
+/** Thinking level per deep model from deep_thinking ("gemini-3.8-flash:LOW"). */
+export function getDeepThinking(): Record<string, string> {
+  return parseThinkingLevels(str('deep_thinking'));
 }
 /** Maximum chunk size in characters. */
 export function getChunkChars(): number {

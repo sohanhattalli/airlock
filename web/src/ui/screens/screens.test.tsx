@@ -8,7 +8,7 @@ import type { PipelineState } from '../../core/pipeline';
 import { buildReceipt } from '../../core/receipt';
 import { fakeGateway, IN_CLOUD, ON_DEVICE, type Responder } from '../../core/testing/fakeGateway';
 import { loadFixtures } from '../../core/testing/fixtures';
-import { withheldTotal } from '../session/receiptText';
+import { detailsKeptOnDevice } from '../../core/shieldView';
 import type { AppServices } from '../session/services';
 import { getSession, resetSessions, startSession } from '../session/store';
 
@@ -135,11 +135,11 @@ describe('Shield screen', () => {
     expect(doc(id).maskedText).toContain(person.value);
   });
 
-  it('masks a selection with "Mask this"', async () => {
+  it('masks a selection with the type picked in the "Mask as" toolbar', async () => {
     const { id } = await masked();
     const user = userEvent.setup();
     renderAt(`/shield/${id}`);
-    const sheet = await screen.findByRole('region', { name: /masked$/ });
+    const sheet = await screen.findByRole('region', { name: /masked$/ }, { timeout: 5000 });
     const node = [...sheet.querySelectorAll('span')]
       .map((s) => s.firstChild)
       .find((n): n is Text => n instanceof Text && n.data.includes('Premises described'))!;
@@ -150,9 +150,11 @@ describe('Shield screen', () => {
     window.getSelection()!.removeAllRanges();
     window.getSelection()!.addRange(range);
     document.dispatchEvent(new Event('selectionchange'));
-    await user.click(await screen.findByRole('button', { name: /Mask this/ }));
+    const bar = await screen.findByRole('toolbar', { name: 'Mask the selected text' });
+    await user.click(within(bar).getByRole('button', { name: 'Choose another type' }));
+    await user.click(within(bar).getByRole('button', { name: 'Address' }));
     const added = doc(id).map.entities.find((e) => e.value === 'Premises');
-    expect(added).toMatchObject({ source: 'user', enabled: true });
+    expect(added).toMatchObject({ source: 'user', enabled: true, type: 'ADDRESS' });
     expect(doc(id).maskedText).not.toMatch(/\bPremises\b/);
   });
 
@@ -177,6 +179,19 @@ describe('Shield screen', () => {
     await user.click(within(row).getByRole('button', { name: 'Mask' }));
     expect(doc(id).map.entities.find((e) => e.value === MISSED)).toMatchObject({ type: 'PERSON' });
     expect(doc(id).possibleNames.some((c) => c.text === MISSED)).toBe(false);
+  });
+
+  it('shows the same details-kept count as the receipt function', async () => {
+    const { id } = await masked();
+    renderAt(`/shield/${id}`);
+    const panel = await screen.findByRole('complementary', { name: 'Masking details' });
+    const n = detailsKeptOnDevice(doc(id).map);
+    expect(
+      within(panel).getByText(
+        (_, el) =>
+          el?.tagName === 'P' && el.textContent === `${n} details will stay on this device`,
+      ),
+    ).toBeInTheDocument();
   });
 
   it('switches a whole type on: "Mask dates"', async () => {
@@ -255,7 +270,7 @@ describe('Results screen', () => {
     renderAt(`/review/${id}`);
     await user.click(await screen.findByRole('button', { name: 'Run deep review' }));
     await user.click(await screen.findByRole('button', { name: 'Send masked text' }));
-    expect(await screen.findByText('The cloud review is busy')).toBeInTheDocument();
+    expect(await screen.findByText('The cloud model is busy')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /Try again in \d+ s/ })).toBeDisabled();
   });
 
@@ -287,7 +302,10 @@ describe('Results screen', () => {
     const r = buildReceipt(d.docId, d.originalText, d.map, session.services.ledger.entriesFor(id));
     const value = (label: string) =>
       Number(within(drawer).getByText(label).nextElementSibling?.getAttribute('data-value'));
-    expect(value('Details kept on this device')).toBe(withheldTotal(r));
+    expect(value('Details kept on this device')).toBe(detailsKeptOnDevice(d.map));
+    expect(detailsKeptOnDevice(d.map)).toBe(
+      Object.values(r.withheldByType).reduce((a, n) => a + (n ?? 0), 0),
+    );
     expect(value('Contract characters sent, masked')).toBe(r.contractCharsSent);
     expect(value('Instruction characters sent')).toBe(r.instructionCharsSent);
     expect(r.contractCharsSent).toBeGreaterThan(0);

@@ -109,6 +109,14 @@
   --chip-account-line: #a4cec5;
   --chip-account-ink: #1b5047;
 
+  /* Flagged-clause highlights on paper, by severity (identical in both themes). */
+  --mark-high-bg: #f4d2c9;
+  --mark-high-line: #b3412f;
+  --mark-medium-bg: #f3e0bd;
+  --mark-medium-line: #9a5b0e;
+  --mark-low-bg: #e2e0d9;
+  --mark-low-line: #6e737a;
+
   /* Chip text on the app's own surfaces (EntityChip surface="dark"): the pale fill. */
   --chip-person-on-surface: #f2ded6;
   --chip-org-on-surface: #f0e3c6;

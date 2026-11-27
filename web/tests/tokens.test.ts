@@ -5,6 +5,7 @@ import { describe, expect, it } from 'vitest';
 import { aaThreshold, contrastRatio, over } from '../src/ui/theme/contrast';
 import {
   CHIPS,
+  MARKS,
   THEMES,
   WASHES,
   chipOnSurface,
@@ -76,6 +77,13 @@ describe('tokens.css matches palette.ts', () => {
       expect(dark[`chip-${kind}-bg`]).toBe(c.bg);
       expect(dark[`chip-${kind}-line`]).toBe(c.line);
       expect(dark[`chip-${kind}-ink`]).toBe(c.ink);
+    }
+  });
+
+  it('has every highlight colour', () => {
+    for (const [sev, m] of Object.entries(MARKS)) {
+      expect(dark[`mark-${sev}-bg`]).toBe(m.bg);
+      expect(dark[`mark-${sev}-line`]).toBe(m.line);
     }
   });
 

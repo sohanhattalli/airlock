@@ -2,6 +2,7 @@ import { Receipt as ReceiptIcon } from 'lucide-react';
 import { useCallback, useMemo, useState } from 'react';
 import { useParams } from 'react-router';
 import type { PipelineState } from '../../core/pipeline';
+import { contractParties, deadlinesAndPeriods } from '../../core/keyTerms';
 import { buildReceipt } from '../../core/receipt';
 import type { QuickRead, Severity } from '../../core/types';
 import { unmaskQuickRead } from '../../core/unmask';
@@ -30,11 +31,11 @@ function quickOf(state: PipelineState): { qr: QuickRead | null; done: number; to
   return { qr: null, done: 0, total: 0 };
 }
 
+// Fixed paper tints (tokens.css --mark-*): always visible, readable, the same in both themes.
 const MARK: Record<Severity, string> = {
-  high: 'bg-[color-mix(in_srgb,var(--sev-high)_16%,transparent)] shadow-[inset_0_-2px_0_color-mix(in_srgb,var(--sev-high)_70%,transparent)]',
-  medium:
-    'bg-[color-mix(in_srgb,var(--sev-medium)_18%,transparent)] shadow-[inset_0_-2px_0_color-mix(in_srgb,var(--sev-medium)_70%,transparent)]',
-  low: 'bg-[color-mix(in_srgb,var(--ink)_8%,transparent)] shadow-[inset_0_-2px_0_color-mix(in_srgb,var(--ink)_30%,transparent)]',
+  high: 'bg-[var(--mark-high-bg)] shadow-[inset_0_-2px_0_var(--mark-high-line)]',
+  medium: 'bg-[var(--mark-medium-bg)] shadow-[inset_0_-2px_0_var(--mark-medium-line)]',
+  low: 'bg-[var(--mark-low-bg)] shadow-[inset_0_-2px_0_var(--mark-low-line)]',
 };
 
 /** "/review/:id": the document on the left, the analysis on the right (tabs on narrow screens). */
@@ -62,6 +63,12 @@ export default function ReviewScreen() {
     [shown.qr, doc],
   );
 
+  // Parties and deadlines come from the contract in code, never from the model (no date maths there).
+  const parties = useMemo(() => (doc ? contractParties(doc.originalText, doc.map) : []), [doc]);
+  const terms = useMemo(
+    () => (doc ? deadlinesAndPeriods(doc.originalText) : { deadlines: [], money: [] }),
+    [doc],
+  );
   const rawReview = state.status === 'done' || state.status === 'reviewing' ? state.review : null;
   const ranges = useMemo(
     () => (doc && rawReview ? flagRanges(doc.originalText, doc.map, rawReview.flags) : []),
@@ -192,7 +199,14 @@ export default function ReviewScreen() {
           >
             {doc && <ShieldBadge level={doc.map.shieldLevel} />}
             <ScriptedNote text={session.services.scripted} />
-            <QuickReadCard quickRead={qr} done={shown.done} total={shown.total} />
+            <QuickReadCard
+              quickRead={qr}
+              done={shown.done}
+              total={shown.total}
+              parties={parties}
+              deadlines={terms.deadlines}
+              periodMoney={terms.money}
+            />
             <DeepReviewPanel
               session={session}
               state={state}
@@ -205,11 +219,12 @@ export default function ReviewScreen() {
         </div>
       </div>
 
-      {receipt && (
+      {receipt && doc && (
         <ReceiptDrawer
           open={receiptOpen}
           onOpenChange={setReceiptOpen}
           receipt={receipt}
+          map={doc.map}
           title={session.title}
         />
       )}

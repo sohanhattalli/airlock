@@ -14,7 +14,7 @@ import type { Route, ShieldLevel } from '../../core/types';
 import { cn } from '../lib/cn';
 import { Button } from '../primitives/Button';
 import { Dialog, DialogContent } from '../primitives/Dialog';
-import { explainError } from '../session/errors';
+import { explainError, type CloudActivity } from '../session/errors';
 import { routeLabel, SHIELD_TEXT, useShortcut } from './lib';
 
 /** Grey shimmer bars standing in for content that is on its way. */
@@ -100,18 +100,21 @@ export function ShieldBadge({ level, explain = true }: { level: ShieldLevel; exp
 /** What went wrong, in plain words, with a retry when it can help. */
 export function ErrorPanel({
   error,
+  activity = 'unknown',
   onRetry,
   retryLabel = 'Try again',
   extra,
   className,
 }: {
   error: unknown;
+  /** What the ledger says left the device, so the sentence about it is exactly true. */
+  activity?: CloudActivity;
   onRetry?: () => void;
   retryLabel?: string;
   extra?: ReactNode;
   className?: string;
 }) {
-  const e = explainError(error);
+  const e = explainError(error, activity);
   return (
     <div role="alert" className={cn('surface rounded-card p-5', className)}>
       <p className="flex items-center gap-2 text-body font-semibold text-fg">
@@ -119,6 +122,7 @@ export function ErrorPanel({
         {e.title}
       </p>
       <p className="mt-1.5 text-caption text-fg-2">{e.body}</p>
+      {e.detail && <p className="mt-1 font-mono text-caption text-fg-3">{e.detail}</p>}
       {(onRetry && e.retry) || extra ? (
         <div className="mt-4 flex flex-wrap gap-2">
           {onRetry && e.retry && (

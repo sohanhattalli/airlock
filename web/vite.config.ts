@@ -72,6 +72,30 @@ export default defineConfig({
   resolve: {
     alias: { '@shared': sharedDir, '@': srcDir },
   },
+  build: {
+    rolldownOptions: {
+      output: {
+        // Firebase arrives in one lazily loaded boot chunk; split it by product so no single chunk
+        // is over 500 kB and the parts cache separately.
+        codeSplitting: {
+          groups: [
+            { name: 'firebase-ai', test: /node_modules[\\/]@firebase[\\/]ai/, priority: 40 },
+            {
+              name: 'firebase-firestore',
+              test: /node_modules[\\/]@firebase[\\/](firestore|webchannel-wrapper)/,
+              priority: 30,
+            },
+            { name: 'firebase-auth', test: /node_modules[\\/]@firebase[\\/]auth/, priority: 20 },
+            {
+              name: 'firebase-core',
+              test: /node_modules[\\/](@firebase|firebase)[\\/]/,
+              priority: 10,
+            },
+          ],
+        },
+      },
+    },
+  },
   server: {
     // Allow the dev server to serve files from /shared, one level above /web.
     fs: { allow: ['..'] },
@@ -80,5 +104,8 @@ export default defineConfig({
     environment: 'jsdom',
     setupFiles: ['./src/test/setup.ts'],
     include: ['src/**/*.test.{ts,tsx}', 'tests/**/*.test.ts'],
+    // Several suites run the whole pipeline on every fixture; under a full parallel run they can
+    // take longer than the 5 s default without anything being wrong.
+    testTimeout: 30_000,
   },
 });

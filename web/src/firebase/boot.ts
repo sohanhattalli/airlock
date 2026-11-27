@@ -28,6 +28,7 @@ const gateway = withBusySignal(
       cloudEnabled: config.isCloudEnabled,
       cloudModelFast: config.getCloudModelFast,
       deepModels: config.getDeepModels,
+      deepThinking: config.getDeepThinking,
       deepTimeoutMs: () => config.getDeepTimeoutS() * 1000,
       ondeviceMaxInputTokens: config.getOndeviceMaxInputTokens,
     },

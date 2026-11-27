@@ -76,6 +76,8 @@ The merge keeps a money amount or a date only if it contains a digit, drops a da
 
 To shorten the wait, the quick read starts on each masked section as soon as masking finishes, while the person is still on the Shield screen. Until they confirm the masking, it runs `ONLY_ON_DEVICE`, so nothing reaches the cloud before they have approved what is masked. Changing the masking rereads only the sections whose masked text changed. After confirmation, any section still missing runs normally (`PREFER_ON_DEVICE`).
 
+**Parties, key dates and deadlines (in code).** The quick read card's parties line is built in code from the contract, not by the model: "Role: Name" line labels, `"Role" means Name` definitions and `Name … (the "Role")` clauses, where a person or organisation from the entity map stands next to the role (`core/keyTerms.ts`). Banks, witnesses and bare role words are never listed. "Key dates" keep calendar dates only. "Deadlines and notice periods" are found in code from the wording ("days' notice", "within", "at least … before"), each labelled with who must act and what for. Where a period counts from the term's stated start or end, the date is computed in code ("by 18 July 2027"); no model does date arithmetic. Periods that are really amounts ("three months' rent") go to Amounts. Periods inside an "if …" condition are not deadlines.
+
 ### Step 5: Deep review
 
 Runs only after the user confirms a screen that shows what will be sent. Cloud first on the whole masked document, structured output. The request is sent `ONLY_IN_CLOUD`: with `PREFER_IN_CLOUD` the SDK silently re-ran the whole review on the device after a cloud error such as 429 (it falls back on any fetch error). The on-device fallback is instead the explicit lite review below, which runs only when offline or after a network failure, records why, and waits for the quick read to finish so the on-device model is never used twice at once.
@@ -203,11 +205,12 @@ Everything stored in Firestore contains placeholders, never original values.
 | Key | Default | Purpose |
 | --- | --- | --- |
 | `cloud_model_fast` | `"gemini-3.5-flash-lite"` | Quick read cloud fallback |
-| `deep_models` | `"gemini-3.8-flash,gemini-4-hydrogen,gemini-3.5-flash-lite"` | Deep review and chat models, in order. The defaults are the free-tier ("billing not required") general-use models that support structured output, per the Firebase AI Logic models page. Thinking: Gemini 4.x HIGH, 3.8/3.7 Flash MEDIUM, others their default. |
+| `deep_models` | `"gemini-3.8-flash,gemini-3.5-flash-lite"` | Deep review and chat models, in order. 3.8 Flash first (thinking LOW), Flash-Lite as the fast fallback. `gemini-4-hydrogen` is no longer in the default (it timed out at 60 s on employment-fixed-term) but can still be listed here through Remote Config. |
+| `deep_thinking` | `"gemini-3.8-flash:LOW"` | Thinking level per deep model, `model:LEVEL` pairs (MINIMAL, LOW, MEDIUM, HIGH). Models not listed use their family default: Gemini 4.x HIGH, 3.8/3.7 Flash MEDIUM, others the model default. |
 | `chunk_chars` | `2500` | Maximum chunk size in characters |
 | `max_doc_chars` | `60000` | Maximum document size in characters |
 | `prompt_version` | `"v1"` | Prompt set in use |
-| `deep_timeout_s` | `60` | Seconds a deep model may take before the deep review abandons it and tries the other deep model once. |
+| `deep_timeout_s` | `35` | Seconds a deep model may take before the deep review abandons it and moves to the next model in `deep_models`. |
 | `cloud_enabled` | `true` | Kill switch for every cloud route. When false: mask and transcribe are unaffected (on-device only), quick read runs `ONLY_ON_DEVICE`, and deep review and chat are refused with a clear message before anything is sent. |
 | `max_chat_turns` | `10` | Follow-up chat limit |
 | `ondevice_max_input_tokens` | `6000` | Safety budget below the documented on-device input limit |

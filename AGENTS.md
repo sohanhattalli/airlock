@@ -24,7 +24,10 @@ Hard rules from the hackathon: Firebase AI Logic must be imported and actually c
 ### R1. Firebase AI Logic only
 Every AI call goes through the Firebase AI Logic SDK (import from `"firebase/ai"`). No other AI SDK, no direct REST call to any model, no calling the browser `LanguageModel` API directly, no mocked responses outside unit tests.
 
-One narrow exception: `web/src/core/deviceStatus.ts` is the only file that may read `LanguageModel.availability()`, read-only, to display the on-device model's status. It must never call `create()`, `prompt()` or any other `LanguageModel` method. ESLint enforces both parts.
+Two narrow exceptions:
+
+- `web/src/core/deviceStatus.ts` is the only file that may read `LanguageModel.availability()`, read-only, to display the on-device model's status, and check whether the `LanguageModel` global exists (`hasOnDeviceApi`). It must never call `create()`, `prompt()` or any other `LanguageModel` method. ESLint enforces both parts.
+- **Test doubles.** Scripted model responses are allowed in tests only: unit and component tests (through the gateway's `createModel` seam, `web/src/core/testing/fakeGateway.ts`), and the end-to-end run (`npm run e2e:app`), which uses `web/src/lab/e2e/scripted.ts`. The end-to-end double exists only in development builds, is switched on only by `localStorage["airlock-e2e"] = "1"`, sits behind the real gateway, ledger and pipeline (so every check still runs), and is labelled on screen. It must never be reachable in a production build; the build is checked for it before release. It exists because automated Chrome has no Gemini Nano and reCAPTCHA refuses it.
 
 ### R2. Documentation first
 The hybrid APIs are new and still changing. Before writing or changing any Firebase AI Logic code: load the Firebase agent skills, then read these pages in full:
@@ -55,7 +58,7 @@ These are the product. Enforce them in code and cover them with tests.
 - **a.** Raw document text, photos and the entity map never leave the device. They are never written to Firestore, never logged, never sent to analytics or error reporting.
 - **b.** There is exactly one module that calls a model: `web/src/core/gateway.ts`. Nothing else may import `getGenerativeModel`.
 - **c.** The gateway refuses to send any prompt that still contains an original entity value from the current entity map (`LeakError`).
-- **d.** Two documented exceptions run on raw input and must be `ONLY_ON_DEVICE`: the mask step and the photo transcription step. If the route used is not `ON_DEVICE`, fail hard. Never fall back to the cloud for these.
+- **d.** Two documented exceptions run on raw input and must be `ONLY_ON_DEVICE`: the mask step and the photo transcription step. If the route used is not `ON_DEVICE`, fail hard. Never fall back to the cloud for these. In a browser without the on-device API, the SDK sends even `ONLY_ON_DEVICE` requests to the cloud, so the gateway refuses every `ONLY_ON_DEVICE` call there before any model is called (`DeviceUnavailableError`, recorded as blocked).
 - **e.** Every model call is written to the outbound ledger: step, mode requested, route used, characters in and out, the exact payload, latency, prompt version, success or error.
 
 ### R5. Secrets and data

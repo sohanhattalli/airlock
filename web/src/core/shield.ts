@@ -7,7 +7,7 @@ import {
   type ExtractionProgress,
   type MaskPromptVersion,
 } from './entities';
-import { buildEntityMap } from './entityMap';
+import { buildEntityMap, keepPlaceholders } from './entityMap';
 import type { Gateway } from './gateway';
 import { findNameCandidates, type NameCandidate } from './nameCandidates';
 import { confirmNames } from './nameCheck';
@@ -76,12 +76,11 @@ export async function runShield(
   const outcome = await confirmNames(nameNet.candidates, docId, gateway, options.onNameCheck);
   Object.assign(nameNet, outcome);
   const confirmedHits = outcome.confirmed.map((c) => ({ text: c.text, type: 'PERSON' as const }));
-  const map = buildEntityMap(
-    docId,
-    source,
-    hits,
-    [...extraction.hits, ...confirmedHits],
-    shieldLevel,
+  // Names the safety net adds are numbered after the existing ones, so chips shown while masking
+  // keep their numbers.
+  const map = keepPlaceholders(
+    firstMap,
+    buildEntityMap(docId, source, hits, [...extraction.hits, ...confirmedHits], shieldLevel),
   );
   return { map, extraction, nameNet };
 }

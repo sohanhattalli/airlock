@@ -8,7 +8,11 @@ if (import.meta.env.DEV) {
   // Development only: the SDK prints a debug token to the browser console. Register it in the
   // Firebase console under Security > App Check > Apps > (overflow menu) > Manage debug tokens.
   // Never commit a token string here (AGENTS.md R5).
-  self.FIREBASE_APPCHECK_DEBUG_TOKEN = true;
+  // A token registered for this project can be supplied in web/.env.local
+  // (VITE_FIREBASE_APPCHECK_DEBUG_TOKEN), so automated test browsers pass App Check too.
+  const registered = import.meta.env.VITE_FIREBASE_APPCHECK_DEBUG_TOKEN as string | undefined;
+  self.FIREBASE_APPCHECK_DEBUG_TOKEN =
+    registered && registered.trim() !== '' ? registered.trim() : true;
 }
 
 // The site key is required in production. In development it may be empty: in debug mode the SDK

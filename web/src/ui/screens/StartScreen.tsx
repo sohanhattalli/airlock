@@ -222,7 +222,7 @@ export default function StartScreen() {
               </p>
             )}
             {services.status === 'error' && (
-              <ErrorPanel error={services.error} onRetry={services.retry} />
+              <ErrorPanel error={services.error} activity="none" onRetry={services.retry} />
             )}
             {ready && <ScriptedNote text={ready.scripted} />}
             <div className="flex justify-end">

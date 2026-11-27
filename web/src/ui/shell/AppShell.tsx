@@ -24,8 +24,8 @@ export function AppShell({
         Skip to content
       </a>
       <TopBar nav={nav} action={action} landing={landing} />
-      <OfflineBanner />
       <main id="main" className="flex-1 pt-16">
+        <OfflineBanner />
         {children}
       </main>
       <Footer landing={landing} />

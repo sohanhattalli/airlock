@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { buildEntityMap, toggleEntity } from './entityMap';
+import { buildEntityMap, keepPlaceholders, toggleEntity } from './entityMap';
 import { isInjectionFlag } from './injection';
 import { mask } from './mask';
 import {
@@ -7,7 +7,7 @@ import {
   previewMap,
   segmentText,
   setTypesMasked,
-  withheldCount,
+  detailsKeptOnDevice,
 } from './shieldView';
 
 const TEXT =
@@ -82,11 +82,11 @@ describe('entity edits', () => {
 
   it('masks dates and amounts on request and counts what stays on the device', () => {
     const m = map();
-    expect(withheldCount(m)).toBe(3);
+    expect(detailsKeptOnDevice(m)).toBe(3);
     const on = setTypesMasked(m, ['DATE', 'MONEY'], true);
-    expect(withheldCount(on)).toBe(5);
+    expect(detailsKeptOnDevice(on)).toBe(5);
     expect(mask(TEXT, on)).toContain('[DATE_1]');
-    expect(withheldCount(setTypesMasked(on, ['PERSON'], false))).toBe(3);
+    expect(detailsKeptOnDevice(setTypesMasked(on, ['PERSON'], false))).toBe(3);
   });
 });
 
@@ -113,5 +113,40 @@ describe('isInjectionFlag', () => {
         why: 'You would have no price certainty, and the instructions for paying are unclear.',
       }),
     ).toBe(false);
+  });
+});
+
+describe('keepPlaceholders', () => {
+  it('keeps every existing placeholder and numbers new names after them', () => {
+    const text = 'Omar Haddad met Khalid Al Mansoori and Priya Venkataraman.';
+    const before = buildEntityMap(
+      'd',
+      text,
+      [],
+      [
+        { text: 'Khalid Al Mansoori', type: 'PERSON' },
+        { text: 'Priya Venkataraman', type: 'PERSON' },
+      ],
+      'full',
+    );
+    const after = buildEntityMap(
+      'd',
+      text,
+      [],
+      [
+        { text: 'Khalid Al Mansoori', type: 'PERSON' },
+        { text: 'Priya Venkataraman', type: 'PERSON' },
+        { text: 'Omar Haddad', type: 'PERSON' },
+      ],
+      'full',
+    );
+    // Rebuilt by position, the newcomer would take PERSON_1 and shift the others.
+    expect(after.entities.find((e) => e.value === 'Omar Haddad')?.placeholder).toBe('[PERSON_1]');
+    const kept = keepPlaceholders(before, after);
+    const ph = (v: string) => kept.entities.find((e) => e.value === v)?.placeholder;
+    expect(ph('Khalid Al Mansoori')).toBe('[PERSON_1]');
+    expect(ph('Priya Venkataraman')).toBe('[PERSON_2]');
+    expect(ph('Omar Haddad')).toBe('[PERSON_3]');
+    expect(new Set(kept.entities.map((e) => e.placeholder)).size).toBe(kept.entities.length);
   });
 });

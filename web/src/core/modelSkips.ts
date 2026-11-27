@@ -39,9 +39,23 @@ export function storageSkips(
       return {};
     }
   };
+  // Expired entries are dropped whenever the list is read, so a stale skip never lingers.
+  const prune = (all: Record<string, number>, nowMs: number) => {
+    const live = Object.fromEntries(
+      Object.entries(all).filter(([, t]) => typeof t === 'number' && t > nowMs),
+    );
+    if (Object.keys(live).length !== Object.keys(all).length) {
+      try {
+        storage?.setItem(key, JSON.stringify(live));
+      } catch {
+        // Ignored: expired entries are skipped by the check below anyway.
+      }
+    }
+    return live;
+  };
   return {
     skippedUntil: (model, nowMs) => {
-      const t = read()[model];
+      const t = prune(read(), nowMs)[model];
       return typeof t === 'number' && t > nowMs ? t : memory.skippedUntil(model, nowMs);
     },
     skip: (model, untilMs) => {
@@ -87,8 +101,12 @@ export function nextPacificMidnight(nowMs: number): number {
   return midnightWall - pacificOffsetMs(midnightWall);
 }
 
-/** When the quota resets: now plus the server's retryDelay ("68400s") if given, else next Pacific midnight. */
+/**
+ * When a per-day quota resets: the next Pacific midnight, or sooner if the server's retryDelay
+ * ("68400s") says so. Never later than that midnight, so a skip cannot outlive the real reset.
+ */
 export function dailyResetAt(info: RateLimitInfo, nowMs: number): number {
+  const midnight = nextPacificMidnight(nowMs);
   const s = /^(\d+(?:\.\d+)?)s$/.exec(info.retryAfter ?? '');
-  return s ? nowMs + Math.round(Number(s[1]) * 1000) : nextPacificMidnight(nowMs);
+  return s ? Math.min(nowMs + Math.round(Number(s[1]) * 1000), midnight) : midnight;
 }

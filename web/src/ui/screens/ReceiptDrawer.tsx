@@ -1,11 +1,12 @@
 import { Copy, Download, Laptop } from 'lucide-react';
 import { Accordion as A } from 'radix-ui';
 import { ChevronDown } from 'lucide-react';
-import type { Receipt } from '../../core/types';
+import type { EntityMap, Receipt } from '../../core/types';
 import { useCalm } from '../motion/hooks';
 import { Button } from '../primitives/Button';
 import { Drawer } from '../primitives/Drawer';
-import { modelName, receiptText, stepName, withheldTotal } from '../session/receiptText';
+import { detailsKeptOnDevice } from '../../core/shieldView';
+import { modelName, receiptText, stepName } from '../session/receiptText';
 import CountUp from '../vendor/reactbits/CountUp';
 import { PayloadView } from './AirlockDialog';
 import { RouteBadge } from './parts';
@@ -23,11 +24,14 @@ export function ReceiptDrawer({
   open,
   onOpenChange,
   receipt,
+  map,
   title,
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   receipt: Receipt;
+  /** The entity map the receipt was built from, for the details-kept count. */
+  map: EntityMap;
   title: string;
 }) {
   const copy = useCopy();
@@ -35,7 +39,7 @@ export function ReceiptDrawer({
   const deviceCalls = receipt.entries.filter(
     (e) => e.kind === 'call' && e.routeUsed === 'ON_DEVICE',
   ).length;
-  const text = () => receiptText(receipt, title);
+  const text = () => receiptText(receipt, map, title);
 
   const download = () => {
     const url = URL.createObjectURL(new Blob([text()], { type: 'text/plain' }));
@@ -54,7 +58,7 @@ export function ReceiptDrawer({
       description="Built from Airlock’s outbound ledger: every model call, where it ran and what it carried."
     >
       <dl className="grid grid-cols-2 gap-3">
-        <Headline label="Details kept on this device" value={withheldTotal(receipt)} />
+        <Headline label="Details kept on this device" value={detailsKeptOnDevice(map)} />
         <Headline label="Contract characters sent, masked" value={receipt.contractCharsSent} />
         <Headline label="Instruction characters sent" value={receipt.instructionCharsSent} />
         <div className="rounded-card border border-line p-3">

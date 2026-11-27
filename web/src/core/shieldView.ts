@@ -113,7 +113,10 @@ export function setTypesMasked(
   };
 }
 
-/** How many distinct details stay on this device: the enabled entities. */
-export function withheldCount(map: EntityMap): number {
+/**
+ * How many details stay on this device: the entities masked right now (enabled), every type
+ * counted once. The one definition: the Shield panel, the airlock dialog and the receipt all use it.
+ */
+export function detailsKeptOnDevice(map: EntityMap): number {
   return map.entities.filter((e) => e.enabled).length;
 }

@@ -13,7 +13,7 @@ import {
 } from 'firebase/ai';
 import { validate, type NamedSchema, type SchemaDef } from '@shared/schemas/def';
 import { maskSchema } from '@shared/schemas/mask';
-import { readDeviceStatus, type DeviceStatus } from './deviceStatus';
+import { hasOnDeviceApi, readDeviceStatus, type DeviceStatus } from './deviceStatus';
 import type { Ledger, NewLedgerEntry } from './ledger';
 import { dailyResetAt, isPerDay, memorySkips, type ModelSkips } from './modelSkips';
 import { findLeaks } from './mask';
@@ -152,6 +152,15 @@ export class CloudSlowError extends GatewayError {
   }
 }
 
+/** The HTTP status of a server error (500 when it cannot be read). */
+export function serverStatus(error: unknown): number {
+  const e = error as { message?: unknown; customErrorData?: { status?: unknown } } | null;
+  const status = Number(e?.customErrorData?.status);
+  if ([500, 502, 503, 504].includes(status)) return status;
+  const m = /\[(50[0234])\b/.exec(String(e?.message ?? ''));
+  return m ? Number(m[1]) : 500;
+}
+
 /** True for HTTP 500, 502, 503 or 504 from the cloud. */
 export function isServerError(error: unknown): boolean {
   const e = error as { message?: unknown; customErrorData?: { status?: unknown } } | null;
@@ -188,6 +197,19 @@ export class CloudBusyError extends GatewayError {
         : 'The cloud review is busy. Try again in a minute.',
     );
     this.info = info;
+  }
+}
+
+/**
+ * An ONLY_ON_DEVICE step was asked for in a browser without the on-device API. The SDK would send
+ * such a request to the cloud, so it was refused before any call: nothing was sent.
+ */
+export class DeviceUnavailableError extends GatewayError {
+  constructor(step: Step) {
+    super(
+      'DeviceUnavailableError',
+      `Step "${step}" must run on this device, but this browser has no on-device model, so it was not run. Nothing was sent.`,
+    );
   }
 }
 
@@ -304,9 +326,14 @@ export function deepThinkingLevel(model: string): string | null {
   return null;
 }
 
-function thinkingFor(spec: StepSpec, model: string | null): string | null {
+/** The step's thinking level; for deep models the configured level wins over the family default. */
+function thinkingFor(
+  spec: StepSpec,
+  model: string | null,
+  configured: Record<string, string> = {},
+): string | null {
   if (spec.thinkingLevel !== BY_MODEL) return spec.thinkingLevel;
-  return model ? deepThinkingLevel(model) : null;
+  return model ? (configured[model] ?? deepThinkingLevel(model)) : null;
 }
 
 /** Used when the config does not provide deep_timeout_s. */
@@ -497,6 +524,8 @@ export interface GatewayConfig {
   /** Older form of the deep model list: the first model, then cloudModelDeepFallback. */
   cloudModelDeep?(): string;
   cloudModelDeepFallback?(): string;
+  /** Thinking level per deep model (Remote Config deep_thinking); overrides the family default. */
+  deepThinking?(): Record<string, string>;
   /** How long a deep review call may take before it is abandoned (default 60 s). */
   deepTimeoutMs?(): number;
   ondeviceMaxInputTokens(): number;
@@ -514,6 +543,11 @@ export interface GatewayDeps {
   sleep?: (ms: number) => Promise<void>;
   now?: () => number;
   readStatus?: () => Promise<DeviceStatus>;
+  /**
+   * Whether the browser exposes the on-device API (deviceStatus.hasOnDeviceApi by default; always
+   * true with createModel, the test seam, whose models stand in for both routes).
+   */
+  hasDeviceApi?: () => boolean;
   /** Deep models that hit a per-day quota; the browser keeps them in localStorage. */
   skips?: ModelSkips;
   /** Wall-clock time in epoch ms, for quota reset times. */
@@ -600,6 +634,7 @@ export function createGateway(deps: GatewayDeps): Gateway {
   const sleep = deps.sleep ?? ((ms: number) => new Promise<void>((r) => setTimeout(r, ms)));
   const now = deps.now ?? (() => performance.now());
   const schemas: Partial<Record<Step, NamedSchema>> = { mask: maskSchema, ...deps.schemas };
+  const deviceApi = deps.hasDeviceApi ?? (deps.createModel ? () => true : () => hasOnDeviceApi());
   const factory =
     deps.createModel ??
     ((params: HybridParams): ModelLike => {
@@ -907,7 +942,9 @@ export function createGateway(deps: GatewayDeps): Gateway {
       }
       const cloudModel = canReachCloud(mode) ? cloudModelFor(spec.cloudModel) : null;
       const maxOutputTokens = canReachCloud(mode) ? spec.maxOutputTokens : null;
-      const thinkingLevel = canReachCloud(mode) ? thinkingFor(spec, cloudModel) : null;
+      const thinkingLevel = canReachCloud(mode)
+        ? thinkingFor(spec, cloudModel, config.deepThinking?.())
+        : null;
       const ctx: CallContext = {
         base: {
           docId: req.docId,
@@ -943,6 +980,11 @@ export function createGateway(deps: GatewayDeps): Gateway {
       if (spec.needsSchema && !schema) {
         refuse(ctx, new GatewayMisuseError(`No schema is registered for step "${req.step}" yet.`));
       }
+      // Without the on-device API the SDK ignores ONLY_ON_DEVICE and calls the cloud: never let
+      // raw text (or text the person has not confirmed) leave this way (AGENTS.md R4d).
+      if (mode === InferenceMode.ONLY_ON_DEVICE && !deviceApi()) {
+        refuse(ctx, new DeviceUnavailableError(req.step));
+      }
       const instanceFor = (limit: number | null, name: string | null) => () =>
         model(`${req.step}|${mode}|${name ?? ''}|${schema?.name ?? ''}|${limit ?? ''}`, () =>
           hybridParams(
@@ -952,7 +994,7 @@ export function createGateway(deps: GatewayDeps): Gateway {
             schema,
             spec.inputs,
             undefined,
-            canReachCloud(mode) ? thinkingFor(spec, name) : null,
+            canReachCloud(mode) ? thinkingFor(spec, name, config.deepThinking?.()) : null,
           ),
         );
       const retryLimit = canReachCloud(mode) ? spec.retryMaxOutputTokens : null;
@@ -967,7 +1009,7 @@ export function createGateway(deps: GatewayDeps): Gateway {
               .filter((name) => name !== cloudModel)
               .map((name) => ({
                 cloudModel: name,
-                thinkingLevel: thinkingFor(spec, name),
+                thinkingLevel: thinkingFor(spec, name, config.deepThinking?.()),
                 model: instanceFor(maxOutputTokens, name),
                 longer: longerFor(name),
               }))
@@ -1009,6 +1051,9 @@ export function createGateway(deps: GatewayDeps): Gateway {
         schema: undefined, // The lab validates diagnostic output itself.
         step: 'diagnostic',
       };
+      if (mode === InferenceMode.ONLY_ON_DEVICE && !deviceApi()) {
+        refuse(ctx, new DeviceUnavailableError('diagnostic'));
+      }
       return execute(ctx, req.prompt, () =>
         model(`diagnostic|${mode}|${cloudModel ?? ''}|${req.schema?.name ?? ''}`, () =>
           hybridParams(mode, cloudModel, maxOutputTokens, req.schema, EN_TEXT),
@@ -1066,7 +1111,12 @@ export function createGateway(deps: GatewayDeps): Gateway {
           step: 'chat',
           modeRequested: modeName(mode),
           promptVersion: req.promptVersion,
-          settings: settings(cloudModel, maxOutputTokens, undefined, thinkingFor(spec, cloudModel)),
+          settings: settings(
+            cloudModel,
+            maxOutputTokens,
+            undefined,
+            thinkingFor(spec, cloudModel, config.deepThinking?.()),
+          ),
         },
         mode,
         entityMap: req.entityMap,
@@ -1094,7 +1144,7 @@ export function createGateway(deps: GatewayDeps): Gateway {
             undefined,
             spec.inputs,
             req.systemInstruction,
-            thinkingFor(spec, cloudModel),
+            thinkingFor(spec, cloudModel, config.deepThinking?.()),
           ),
         );
         if (!m.startChat) throw new GatewayMisuseError('The model instance does not support chat.');
@@ -1114,7 +1164,7 @@ export function createGateway(deps: GatewayDeps): Gateway {
               settings: {
                 ...base.settings,
                 cloudModel,
-                thinkingLevel: thinkingFor(spec, cloudModel),
+                thinkingLevel: thinkingFor(spec, cloudModel, config.deepThinking?.()),
               },
             };
             session = null;
@@ -1217,7 +1267,7 @@ export function createGateway(deps: GatewayDeps): Gateway {
                     settings: {
                       ...base.settings,
                       cloudModel,
-                      thinkingLevel: thinkingFor(spec, cloudModel),
+                      thinkingLevel: thinkingFor(spec, cloudModel, config.deepThinking?.()),
                     },
                     note: `429 from ${from}; tried the next deep model, ${cloudModel}.`,
                   };
@@ -1226,6 +1276,28 @@ export function createGateway(deps: GatewayDeps): Gateway {
                 }
                 if (usableDeep().length === 0) throw new DailyLimitError('chat', nextReset());
                 throw new CloudBusyError('chat', limited);
+              }
+              // 500, 502, 503 or 504 (for example "high demand"): like the deep review, switch to the
+              // next deep model straight away, without backoff; when none is left, say it is busy.
+              if (isServerError(error)) {
+                const next = usableDeep().find((m) => m !== cloudModel && !tried.has(m));
+                if (!streamed && next) {
+                  tried.add(next);
+                  const from = cloudModel;
+                  cloudModel = next;
+                  base = {
+                    ...base,
+                    settings: {
+                      ...base.settings,
+                      cloudModel,
+                      thinkingLevel: thinkingFor(spec, cloudModel, config.deepThinking?.()),
+                    },
+                    note: `Server error from ${from}; tried the next deep model, ${cloudModel}.`,
+                  };
+                  session = newSession(limit);
+                  continue;
+                }
+                throw new CloudBusyError('chat', { status: serverStatus(error) });
               }
               const delay = BACKOFF_MS[transient];
               // Retry only if nothing has streamed yet, so the user never sees a reply restart.

@@ -1,7 +1,7 @@
 // Deep review (docs/SPEC.md step 5): whole masked document, PREFER_IN_CLOUD, with an output guard.
 import { DEEP_REVIEW_SCHEMAS, type DeepReviewRaw } from '@shared/schemas/review';
 import { detectEmails, detectUrls } from './detectors';
-import { CloudDisabledError, isTransient, type Gateway } from './gateway';
+import { CloudDisabledError, DeviceUnavailableError, isTransient, type Gateway } from './gateway';
 import { liteReview, MAX_FLAGS, orderFlags, verifyFlag } from './liteReview';
 import { findLeaks } from './mask';
 import { fillTemplate, getPrompt } from './prompts';
@@ -128,7 +128,17 @@ export async function deepReview(
     // their own message. Only network-level failures fall back to the on-device lite review.
     if (!(error instanceof CloudDisabledError) && isTransient(error)) {
       const what = error instanceof Error ? `${error.name}: ${error.message}` : String(error);
-      return lite('Cloud unavailable while online: the review ran on this device.', `(${what})`);
+      try {
+        return await lite(
+          'Cloud unavailable while online: the review ran on this device.',
+          `(${what})`,
+        );
+      } catch (liteError) {
+        // No on-device model either (another browser): report the cloud failure that happened,
+        // not the lite review that could not start.
+        if (liteError instanceof DeviceUnavailableError) throw error;
+        throw liteError;
+      }
     }
     throw error;
   }

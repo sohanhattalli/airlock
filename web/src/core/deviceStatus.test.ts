@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { readDeviceStatus } from './deviceStatus';
+import { hasOnDeviceApi } from './deviceStatus';
 
 function fakeScope(availability: () => Promise<string>) {
   const api = { availability: vi.fn(availability), create: vi.fn(), prompt: vi.fn() };
@@ -31,5 +32,12 @@ describe('readDeviceStatus', () => {
     });
     const odd = await readDeviceStatus(fakeScope(() => Promise.resolve('maybe')).scope);
     expect(odd.ok).toBe(false);
+  });
+});
+
+describe('hasOnDeviceApi', () => {
+  it('reads only whether LanguageModel exists', () => {
+    expect(hasOnDeviceApi({})).toBe(false);
+    expect(hasOnDeviceApi({ LanguageModel: {} })).toBe(true);
   });
 });

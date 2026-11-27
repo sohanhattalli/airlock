@@ -27,6 +27,16 @@ const KNOWN: readonly string[] = ['unavailable', 'downloadable', 'downloading', 
 const ENGLISH_TEXT: Expected[] = [{ type: 'text', languages: ['en'] }];
 
 /**
+ * True when the browser exposes Chrome's LanguageModel API at all. The Firebase AI Logic SDK only
+ * creates its on-device adapter when it does; without it, every request goes to the cloud whatever
+ * the inference mode, so the gateway refuses ONLY_ON_DEVICE steps when this is false. Reads the
+ * global only; never calls anything on it.
+ */
+export function hasOnDeviceApi(scope: object = globalThis): boolean {
+  return typeof (scope as { LanguageModel?: unknown }).LanguageModel !== 'undefined';
+}
+
+/**
  * Reads on-device model availability without creating a session or prompting; never throws.
  * Pass `scope` only in tests; it defaults to globalThis.
  */

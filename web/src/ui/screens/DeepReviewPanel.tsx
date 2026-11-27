@@ -3,7 +3,7 @@ import { useCallback, useEffect, useState, type ReactNode } from 'react';
 import { Link } from 'react-router';
 import type { PipelineState } from '../../core/pipeline';
 import { Button } from '../primitives/Button';
-import { explainError } from '../session/errors';
+import { cloudActivity, explainError } from '../session/errors';
 import type { Session } from '../session/store';
 import { AirlockDialog } from './AirlockDialog';
 import { ErrorPanel, LiveAnnouncer, SkeletonLines } from './parts';
@@ -40,8 +40,20 @@ export function DeepReviewPanel({
     key: 0,
     prompt: '',
   });
+  // When the last send started, so error messages describe only what that attempt did.
+  const [since, setSince] = useState<string | null>(null);
   const working =
     (state.status === 'reviewing' && !state.review) || state.status === 'deepReviewing';
+  const activity = doc
+    ? cloudActivity(
+        session.services.ledger.entriesFor(doc.docId),
+        ['deepReview', 'liteReview'],
+        since,
+      )
+    : 'unknown';
+  const stateError =
+    state.status === 'error' || state.status === 'deepBlocked' ? state.error : null;
+  const explained = stateError !== null ? explainError(stateError, activity) : null;
   const seconds = useElapsed(working);
 
   /** Asks the pipeline for the confirm step and opens the dialog on exactly that prompt. */
@@ -56,6 +68,7 @@ export function DeepReviewPanel({
       setDialog((d) => ({ open: true, key: d.key + 1, prompt: s.toSend.prompt }));
   };
   const send = () => {
+    setSince(new Date().toISOString());
     // Offline, the review runs on this device: there is no crossing to show.
     if (!online) setDialog((d) => ({ ...d, open: false }));
     pipeline.confirmDeepReview().catch(() => undefined);
@@ -66,10 +79,12 @@ export function DeepReviewPanel({
   };
   const close = useCallback(() => setDialog((d) => ({ ...d, open: false })), []);
   const retry = () => {
+    if (pipeline.getState().status !== 'error') return;
     pipeline.retryAfterDeepError();
     ask();
   };
   const runLite = () => {
+    setSince(new Date().toISOString());
     pipeline.runLiteInstead().catch(() => undefined);
   };
   const runFull = () => {
@@ -168,31 +183,43 @@ export function DeepReviewPanel({
         </div>
       </Card>
     );
-  } else if (state.status === 'deepBlocked') {
+  } else if (
+    state.status === 'deepBlocked' ||
+    (state.status === 'error' && named(state.error, 'DailyLimitError'))
+  ) {
     body = (
       <Card
         icon={<Hourglass />}
         title="Today’s free cloud review limit has been reached"
         tone="warn"
       >
-        <p>
-          Masking and the quick read still work on this device. You can run a lite review here
-          instead.
-        </p>
-        <Button variant="primary" className="mt-5" onClick={runLite}>
-          <Cpu className="size-4" aria-hidden="true" />
-          Run the lite review on this device
-        </Button>
+        <p>{explained?.body}</p>
+        {state.status === 'deepBlocked' ? (
+          <Button variant="primary" className="mt-5" onClick={runLite}>
+            <Cpu className="size-4" aria-hidden="true" />
+            Run the lite review on this device
+          </Button>
+        ) : (
+          <Button variant="secondary" className="mt-5" onClick={retry}>
+            Try again
+          </Button>
+        )}
       </Card>
     );
   } else if (state.status === 'error' && named(state.error, 'CloudBusyError')) {
-    body = <BusyCard key={String(state.error)} wait={busyWait(state.error)} onRetry={retry} />;
+    body = (
+      <BusyCard
+        key={String(state.error)}
+        wait={busyWait(state.error)}
+        title={explained?.title ?? 'The cloud model is busy'}
+        text={explained?.body ?? ''}
+        onRetry={retry}
+      />
+    );
   } else if (state.status === 'error' && named(state.error, 'CloudSlowError')) {
     body = (
       <Card icon={<CloudOff />} title="The cloud review is slow right now" tone="warn">
-        <p>
-          It did not answer in time, so Airlock stopped waiting. Nothing was shown half-finished.
-        </p>
+        <p>{explained?.body}</p>
         <Button variant="secondary" className="mt-5" onClick={retry}>
           Try again
         </Button>
@@ -203,6 +230,7 @@ export function DeepReviewPanel({
     body = (
       <ErrorPanel
         error={state.error}
+        activity={activity}
         {...(deep && explainError(state.error).retry ? { onRetry: retry } : {})}
         extra={
           !deep ? (
@@ -260,7 +288,17 @@ function Card({
 }
 
 /** Per-minute busy: a countdown, then the retry button. */
-function BusyCard({ wait, onRetry }: { wait: number; onRetry: () => void }) {
+function BusyCard({
+  wait,
+  title,
+  text,
+  onRetry,
+}: {
+  wait: number;
+  title: string;
+  text: string;
+  onRetry: () => void;
+}) {
   const [left, setLeft] = useState(wait);
   useEffect(() => {
     if (left <= 0) return;
@@ -268,8 +306,8 @@ function BusyCard({ wait, onRetry }: { wait: number; onRetry: () => void }) {
     return () => window.clearTimeout(t);
   }, [left]);
   return (
-    <Card icon={<Hourglass />} title="The cloud review is busy" tone="warn">
-      <p>Too many requests right now. Nothing was sent twice. Try again in a minute.</p>
+    <Card icon={<Hourglass />} title={title} tone="warn">
+      <p>{text}</p>
       <Button variant="secondary" className="mt-5" disabled={left > 0} onClick={onRetry}>
         {left > 0 ? `Try again in ${left} s` : 'Try again'}
       </Button>

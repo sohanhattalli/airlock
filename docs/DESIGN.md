@@ -367,3 +367,13 @@ Code: `web/src/ui/screens` (screens), `web/src/ui/session` (open reviews, histor
 7. During masking the disabled action read "Go to the review". It reads "Looks right, continue".
 8. After "Looks right, continue", going back to the Shield screen showed a document whose chips and switches silently did nothing. The locked state now says so: the title becomes "Masking confirmed", a notice reads "Masking is locked because the review has started. Start over to change it." with a Start over button (masks the same text again in a new review), and the side panel repeats the reason above its disabled switches.
 9. The top bar was 90% opaque, so scrolled text slid visibly under it (a faint line behind the wordmark, a clipped title). It is solid now, like the Shield action bar and the Results header.
+
+Fixed after hands-on testing on real Gemini Nano (27 Nov 2026):
+
+10. Quick read: the parties line is built in code ("Landlord: X · Tenant: Y · Managing agent: Z"), without banks, witnesses or bare role words. "Key dates" hold calendar dates only; "Deadlines and notice periods" are found in code, labelled with who must act and what for, with dates computed in code ("by 18 July 2027"). Amounts such as "3 months' rent" move to Amounts.
+11. "Mask this" is now a "Mask as" toolbar with the guessed type and a type picker.
+12. Flagged clauses use fixed paper tints by severity (`--mark-*`), visible at all times and checked for contrast; "What seems to be missing" and "Points you could raise" bold each item's lead phrase and space the items out.
+13. The offline notice is a full-width strip in the page flow, so it no longer covers the Results header. The crossing has a compact phone layout in the deep review dialog.
+14. Chips keep their numbers after the missed-name safety net: newly confirmed names are numbered after the existing ones (`keepPlaceholders`).
+15. Error messages say exactly what happened and, from the ledger, whether anything was sent (`cloudActivity`), with a short status/code line. "Nothing about your document was sent" appears only when the ledger shows the request never left the browser.
+16. The details-kept number has one definition, `detailsKeptOnDevice`, used by the Shield panel, the airlock dialog and the receipt.

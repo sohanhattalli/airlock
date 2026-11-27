@@ -1,4 +1,12 @@
-import { ArrowRight, Laptop, ListChecks, Lock, RotateCcw, ScanText } from 'lucide-react';
+import {
+  ArrowRight,
+  ChevronDown,
+  Laptop,
+  ListChecks,
+  Lock,
+  RotateCcw,
+  ScanText,
+} from 'lucide-react';
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
 import { addUserEntity, toggleEntity } from '../../core/entityMap';
@@ -9,14 +17,15 @@ import {
   previewMap,
   segmentText,
   setTypesMasked,
-  withheldCount,
+  detailsKeptOnDevice,
 } from '../../core/shieldView';
 import { findOccurrences } from '../../core/text';
-import type { EntityMap } from '../../core/types';
+import type { EntityMap, EntityType } from '../../core/types';
 import { DocumentSheet } from '../components/DocumentSheet';
 import { cn } from '../lib/cn';
 import { Button } from '../primitives/Button';
 import { Drawer } from '../primitives/Drawer';
+import { cloudActivity } from '../session/errors';
 import { startSession } from '../session/store';
 import { useSession } from '../session/useSession';
 import { AppShell } from '../shell/AppShell';
@@ -31,7 +40,7 @@ import {
 } from './parts';
 import { ShieldPanel } from './ShieldPanel';
 import { DecryptValue, EntityToken, PossibleToken } from './shieldTokens';
-import { useElapsed, formatSeconds, useShortcut, guessType } from './lib';
+import { useElapsed, formatSeconds, useShortcut, guessType, TYPE_NAMES } from './lib';
 
 type Masking = Extract<PipelineState, { status: 'masking' }>;
 
@@ -103,6 +112,10 @@ export default function ShieldScreen() {
           <ErrorPanel
             className="mt-8 max-w-[46rem]"
             error={state.error}
+            activity={cloudActivity(session.services.ledger.entriesFor(session.id), [
+              'mask',
+              'quickRead',
+            ])}
             onRetry={retry}
             retryLabel="Mask it again"
             extra={
@@ -158,9 +171,7 @@ export default function ShieldScreen() {
                       onRetype={(entityId, type) =>
                         update(changeEntityType(doc.map, entityId, type))
                       }
-                      onMaskSelection={(text) =>
-                        update(addUserEntity(doc.map, text, guessType(text)))
-                      }
+                      onMaskSelection={(text, type) => update(addUserEntity(doc.map, text, type))}
                       onMaskPossible={handlers.onMaskPossible}
                       onIgnorePossible={handlers.onIgnorePossible}
                     />
@@ -170,7 +181,14 @@ export default function ShieldScreen() {
                 </div>
               </DocumentSheet>
               {state.status === 'error' && doc && (
-                <ErrorPanel className="mt-6" error={state.error} />
+                <ErrorPanel
+                  className="mt-6"
+                  error={state.error}
+                  activity={cloudActivity(session.services.ledger.entriesFor(session.id), [
+                    'mask',
+                    'quickRead',
+                  ])}
+                />
               )}
             </div>
 
@@ -214,7 +232,7 @@ export default function ShieldScreen() {
                 onClick={() => setPanelOpen(true)}
               >
                 <ListChecks className="size-4" aria-hidden="true" />
-                Details · {withheldCount(doc.map)}
+                Details · {detailsKeptOnDevice(doc.map)}
               </Button>
             )}
             <p className="hidden min-w-0 truncate text-caption text-fg-2 sm:block">
@@ -380,7 +398,7 @@ function ShieldDocument({
   editable: boolean;
   onToggle: (id: string) => void;
   onRetype: (id: string, type: Parameters<typeof changeEntityType>[2]) => void;
-  onMaskSelection: (text: string) => void;
+  onMaskSelection: (text: string, type: EntityType) => void;
   onMaskPossible: (c: NameCandidate) => void;
   onIgnorePossible: (c: NameCandidate) => void;
 }) {
@@ -390,11 +408,18 @@ function ShieldDocument({
   );
   const ref = useRef<HTMLDivElement>(null);
   const selection = useSelection(ref, doc.originalText, editable);
-  const maskSelection = useCallback(() => {
-    if (!selection) return;
-    onMaskSelection(selection.text);
-    window.getSelection()?.removeAllRanges();
-  }, [selection, onMaskSelection]);
+  const [picking, setPicking] = useState(false);
+  const guessed = selection ? guessType(selection.text) : 'PERSON';
+  const maskAs = useCallback(
+    (type: EntityType) => {
+      if (!selection) return;
+      onMaskSelection(selection.text, type);
+      setPicking(false);
+      window.getSelection()?.removeAllRanges();
+    },
+    [selection, onMaskSelection],
+  );
+  const maskSelection = useCallback(() => maskAs(guessed), [maskAs, guessed]);
   useShortcut('m', maskSelection, editable && selection !== null);
 
   return (
@@ -424,21 +449,72 @@ function ShieldDocument({
         ),
       )}
       {selection && (
-        <button
-          type="button"
+        <div
+          role="toolbar"
+          aria-label="Mask the selected text"
           onMouseDown={(e) => e.preventDefault()}
-          onClick={maskSelection}
           style={{ top: selection.top, left: selection.left }}
-          className={cn(
-            'fixed z-40 -translate-x-1/2 -translate-y-full animate-[pop-in_160ms_var(--ease-out-soft)] rounded-control bg-fg px-3 py-1.5 font-sans text-caption font-semibold text-[var(--bg-base)] shadow-lg',
-          )}
+          className="fixed z-40 flex max-w-[calc(100vw-24px)] -translate-x-1/2 -translate-y-full animate-[pop-in_160ms_var(--ease-out-soft)] flex-col gap-1.5 rounded-control bg-fg p-1 font-sans text-caption text-[var(--bg-base)] shadow-lg"
         >
-          Mask this <kbd className="ml-1 font-mono opacity-70">m</kbd>
-        </button>
+          <div className="flex items-center gap-1">
+            <button
+              type="button"
+              onClick={maskSelection}
+              className="rounded-[7px] px-2.5 py-1 font-semibold hover:bg-[color-mix(in_srgb,var(--bg-base)_12%,transparent)]"
+            >
+              Mask as {TYPE_NAMES[guessed]} <kbd className="ml-1 font-mono opacity-70">m</kbd>
+            </button>
+            <button
+              type="button"
+              aria-expanded={picking}
+              aria-label="Choose another type"
+              onClick={() => setPicking((p) => !p)}
+              className="grid size-7 place-items-center rounded-[7px] hover:bg-[color-mix(in_srgb,var(--bg-base)_12%,transparent)]"
+            >
+              <ChevronDown
+                className={cn('size-4 transition-transform', picking && 'rotate-180')}
+                aria-hidden="true"
+              />
+            </button>
+          </div>
+          {picking && (
+            <div
+              className="flex max-w-[20rem] flex-wrap gap-1 px-1 pb-1"
+              role="group"
+              aria-label="Type"
+            >
+              {PICKABLE.map((t) => (
+                <button
+                  key={t}
+                  type="button"
+                  onClick={() => maskAs(t)}
+                  aria-pressed={t === guessed}
+                  className={cn(
+                    'rounded-full px-2.5 py-1 shadow-[inset_0_0_0_1px_color-mix(in_srgb,var(--bg-base)_30%,transparent)] hover:bg-[color-mix(in_srgb,var(--bg-base)_12%,transparent)]',
+                    t === guessed && 'font-semibold',
+                  )}
+                >
+                  {TYPE_NAMES[t]}
+                </button>
+              ))}
+            </div>
+          )}
+        </div>
       )}
     </div>
   );
 }
+
+const PICKABLE: EntityType[] = [
+  'PERSON',
+  'ORG',
+  'ADDRESS',
+  'ID',
+  'EMAIL',
+  'PHONE',
+  'ACCOUNT',
+  'URL',
+];
 
 /** The current text selection inside `root`, if it is a plausible value from the document. */
 function useSelection(

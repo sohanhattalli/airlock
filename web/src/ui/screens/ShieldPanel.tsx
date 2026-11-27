@@ -2,7 +2,7 @@ import { Check, Lock } from 'lucide-react';
 import { useState } from 'react';
 import { chipText } from '../components/chips';
 import type { NameCandidate } from '../../core/nameCandidates';
-import { withheldCount } from '../../core/shieldView';
+import { detailsKeptOnDevice } from '../../core/shieldView';
 import type { EntityMap, EntityType } from '../../core/types';
 import { useCalm } from '../motion/hooks';
 import { Button } from '../primitives/Button';
@@ -74,7 +74,7 @@ export function ShieldPanel({
           Locked because the review has started. Start over to change the masking.
         </p>
       )}
-      <WithheldCount count={withheldCount(map)} />
+      <WithheldCount count={detailsKeptOnDevice(map)} />
 
       {possible.length > 0 && (
         <section aria-labelledby="possible-title">
