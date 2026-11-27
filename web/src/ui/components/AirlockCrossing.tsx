@@ -123,7 +123,7 @@ export function AirlockCrossing({
           <ZoneLabel tone="neutral" title="The airlock" sub="Leak check before anything leaves" />
           <p
             className={cn(
-              'flex min-h-5 flex-1 items-end gap-1.5 font-mono text-[0.6875rem] transition-colors',
+              'flex min-h-5 flex-1 items-end gap-1.5 font-mono text-caption transition-colors',
               CLEARED.has(stage) ? 'text-accent-ink' : 'text-fg-3',
             )}
           >
@@ -146,7 +146,7 @@ export function AirlockCrossing({
             title="Cloud"
             sub="Gemini, through Firebase AI Logic"
           />
-          <p className="flex flex-1 items-end gap-2 font-mono text-[0.6875rem] text-cloud-ink">
+          <p className="flex flex-1 items-end gap-2 font-mono text-caption text-cloud-ink">
             {stage === 'reviewing' && <Dots />}
             {cloudStatus}
           </p>
@@ -172,7 +172,7 @@ function ZoneLabel({
     <div>
       <p
         className={cn(
-          'flex items-center gap-1.5 font-mono text-[0.75rem]',
+          'flex items-center gap-1.5 font-mono text-caption',
           tone === 'device' && 'text-accent-ink',
           tone === 'cloud' && 'text-cloud-ink',
           tone === 'neutral' && 'text-fg',

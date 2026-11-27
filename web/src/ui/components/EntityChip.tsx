@@ -24,12 +24,12 @@ export function EntityChip({
       : {
           background: `color-mix(in srgb, ${v('line')} 14%, transparent)`,
           boxShadow: `inset 0 0 0 1px color-mix(in srgb, ${v('line')} 38%, transparent)`,
-          color: v('bg'),
+          color: `var(--chip-${kind}-on-surface)`,
         };
   return (
     <span
       className={cn(
-        'inline-flex items-center rounded-[7px] px-1.5 py-px align-baseline font-mono text-[0.8em] leading-[1.45] font-medium tracking-[0.01em] whitespace-nowrap',
+        'inline-flex items-center rounded-[7px] px-1.5 py-px align-baseline font-mono text-[length:max(0.8em,0.8125rem)] leading-[1.45] font-medium tracking-[0.01em] whitespace-nowrap',
         className,
       )}
       style={style}

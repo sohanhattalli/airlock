@@ -12,6 +12,7 @@ export function Section({
   lead,
   children,
   className,
+  action,
 }: {
   id: string;
   eyebrow: string;
@@ -19,6 +20,8 @@ export function Section({
   lead?: ReactNode;
   children: ReactNode;
   className?: string;
+  /** A small control that sits beside the title, such as the animation's pause button. */
+  action?: ReactNode;
 }) {
   const item = useEntrance();
   return (
@@ -37,17 +40,16 @@ export function Section({
         >
           <motion.p
             variants={item}
-            className="font-mono text-[0.75rem] tracking-[0.08em] text-fg-3 uppercase"
+            className="font-mono text-caption tracking-[0.08em] text-fg-3 uppercase"
           >
             {eyebrow}
           </motion.p>
-          <motion.h2
-            variants={item}
-            id={`${id}-title`}
-            className="mt-3 text-heading font-semibold text-fg"
-          >
-            {title}
-          </motion.h2>
+          <motion.div variants={item} className="mt-3 flex items-center gap-4">
+            <h2 id={`${id}-title`} className="text-heading font-semibold text-fg">
+              {title}
+            </h2>
+            {action && <div className="shrink-0">{action}</div>}
+          </motion.div>
           {lead && (
             <motion.p variants={item} className="mt-4 max-w-[60ch] text-body text-fg-2">
               {lead}

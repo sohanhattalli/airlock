@@ -43,10 +43,10 @@ export function DemoSheet() {
         <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-2 border-b border-[rgb(26_28_30/0.1)] pb-4">
           <div>
             <p className="text-title font-semibold tracking-[-0.01em]">Tenancy Agreement</p>
-            <p className="mt-0.5 font-mono text-[0.75rem] text-ink-muted">Fictional sample</p>
+            <p className="mt-0.5 font-mono text-caption text-ink-muted">Fictional sample</p>
           </div>
           <p
-            className="flex h-6 w-[16.5rem] max-w-full items-center gap-2 font-mono text-[0.75rem] text-ink-muted"
+            className="flex h-6 w-[16.5rem] max-w-full items-center gap-2 font-mono text-caption text-ink-muted"
             aria-live="off"
           >
             <span
@@ -62,7 +62,7 @@ export function DemoSheet() {
           </p>
         </div>
 
-        <p className="mt-5 font-sans text-[0.75rem] font-medium tracking-[0.08em] text-ink-muted uppercase">
+        <p className="mt-5 font-sans text-caption font-medium tracking-[0.08em] text-ink-muted uppercase">
           1. Parties
         </p>
         <dl className="mt-2 grid grid-cols-[7.5rem_minmax(0,1fr)] gap-x-4 text-[0.98rem] sm:grid-cols-[8.5rem_minmax(0,1fr)]">
@@ -82,7 +82,7 @@ export function DemoSheet() {
           ))}
         </dl>
 
-        <p className="mt-5 font-sans text-[0.75rem] font-medium tracking-[0.08em] text-ink-muted uppercase">
+        <p className="mt-5 font-sans text-caption font-medium tracking-[0.08em] text-ink-muted uppercase">
           4. Rent
         </p>
         <p className="mt-2 text-[0.98rem] leading-[1.6]">{HERO_CLAUSE}</p>
@@ -100,11 +100,11 @@ export function DemoSheet() {
             <p className="flex items-center gap-2 text-caption font-medium whitespace-nowrap text-fg">
               <CloudUpload className="size-4 text-cloud-ink" aria-hidden="true" />
               Sent to the cloud
-              <span className="ml-auto font-mono text-[0.75rem] text-cloud-ink">
+              <span className="ml-auto font-mono text-caption text-cloud-ink">
                 placeholders only
               </span>
             </p>
-            <p className="mt-3 flex flex-wrap items-center gap-x-1.5 gap-y-1.5 font-mono text-[0.75rem] leading-6 text-fg-2">
+            <p className="mt-3 flex flex-wrap items-center gap-x-1.5 gap-y-1.5 font-mono text-caption leading-6 text-fg-2">
               <EntityChip surface="dark" kind="person" placeholder="[PERSON_2]" /> pays
               <EntityChip surface="dark" kind="person" placeholder="[PERSON_1]" />
               <span className="text-fg">AED 96,000</span> a year

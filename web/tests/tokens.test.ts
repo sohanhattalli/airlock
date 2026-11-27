@@ -3,7 +3,15 @@ import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { aaThreshold, contrastRatio, over } from '../src/ui/theme/contrast';
-import { CHIPS, THEMES, WASHES, contrastPairs, type ThemeName } from '../src/ui/theme/palette';
+import {
+  CHIPS,
+  THEMES,
+  WASHES,
+  chipOnSurface,
+  contrastPairs,
+  type ChipKind,
+  type ThemeName,
+} from '../src/ui/theme/palette';
 
 // Read from disk: Vitest stubs CSS imports, even with ?raw.
 const css = readFileSync(
@@ -68,6 +76,13 @@ describe('tokens.css matches palette.ts', () => {
       expect(dark[`chip-${kind}-bg`]).toBe(c.bg);
       expect(dark[`chip-${kind}-line`]).toBe(c.line);
       expect(dark[`chip-${kind}-ink`]).toBe(c.ink);
+    }
+  });
+
+  it('has every surface chip ink, per theme', () => {
+    for (const kind of Object.keys(CHIPS) as ChipKind[]) {
+      expect(dark[`chip-${kind}-on-surface`], `${kind} dark`).toBe(chipOnSurface('dark', kind));
+      expect(light[`chip-${kind}-on-surface`], `${kind} light`).toBe(chipOnSurface('light', kind));
     }
   });
 });

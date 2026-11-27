@@ -23,7 +23,7 @@ export function Hero() {
         <motion.div initial="hidden" animate="shown" variants={staggered(0.06, 0.15)}>
           <motion.p
             variants={item}
-            className="inline-flex items-center gap-2 rounded-full border border-line bg-raised/60 py-1 pr-3 pl-2 font-mono text-[0.75rem] text-fg-2"
+            className="inline-flex items-center gap-2 rounded-full border border-line bg-raised/60 py-1 pr-3 pl-2 font-mono text-caption text-fg-2"
           >
             <span aria-hidden="true" className="size-1.5 rounded-full bg-accent" />
             For tenancy, job and freelance contracts

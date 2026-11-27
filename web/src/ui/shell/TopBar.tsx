@@ -5,7 +5,16 @@ import { Wordmark } from '../components/Wordmark';
 import { DeviceStatusPill } from './DeviceStatusPill';
 
 /** The shared top bar: wordmark, optional page links, device status, History and one action. */
-export function TopBar({ nav, action }: { nav?: ReactNode; action?: ReactNode }) {
+export function TopBar({
+  nav,
+  action,
+  landing = false,
+}: {
+  nav?: ReactNode;
+  action?: ReactNode;
+  /** The landing page: the device pill shows its neutral label. */
+  landing?: boolean;
+}) {
   return (
     <header className="fixed inset-x-0 top-0 z-40 border-b border-line bg-[color-mix(in_srgb,var(--bg-base)_90%,transparent)]">
       <div className="mx-auto flex h-16 max-w-[1200px] items-center gap-3 px-4 sm:gap-6 sm:px-6">
@@ -18,7 +27,7 @@ export function TopBar({ nav, action }: { nav?: ReactNode; action?: ReactNode })
           </nav>
         )}
         <div className="ml-auto flex items-center gap-2 sm:gap-3">
-          <DeviceStatusPill />
+          <DeviceStatusPill landing={landing} />
           <Link
             to="/history"
             className="inline-flex h-8 items-center gap-1.5 rounded-control px-2 text-caption font-medium text-fg-2 transition-colors hover:text-fg"

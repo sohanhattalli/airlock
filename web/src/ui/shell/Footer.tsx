@@ -86,7 +86,7 @@ export function Footer({ landing = false }: { landing?: boolean }) {
 function FooterColumn({ title, children }: { title: string; children: React.ReactNode }) {
   return (
     <div>
-      <h2 className="font-mono text-[0.75rem] tracking-[0.08em] text-fg-3 uppercase">{title}</h2>
+      <h2 className="font-mono text-caption tracking-[0.08em] text-fg-3 uppercase">{title}</h2>
       <div className="mt-3 flex flex-col items-start gap-2">{children}</div>
     </div>
   );

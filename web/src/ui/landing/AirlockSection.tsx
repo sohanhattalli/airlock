@@ -4,9 +4,10 @@ import { AirlockCrossing } from '../components/AirlockCrossing';
 import { CROSSING_STAGES, type CrossingStage } from '../components/crossing';
 import { EntityChip } from '../components/EntityChip';
 import { MaskedValue } from '../components/MaskedValue';
+import { ScrambleText } from '../components/ScrambleText';
+import { Tooltip } from '../primitives/Tooltip';
 import { cn } from '../lib/cn';
 import { useLoop } from '../motion/useLoop';
-import DecryptedText from '../vendor/reactbits/DecryptedText';
 import { Section } from './Section';
 
 // Fictional, from shared/fixtures/tenancy-dubai.txt. Canned: no model is called here.
@@ -78,7 +79,7 @@ export function AirlockSection() {
   const name = (i: 0 | 1) =>
     restored ? (
       <span className="rounded-[4px] bg-accent-wash px-1 font-medium text-fg shadow-[inset_0_-1px_0_var(--accent-ink)]">
-        <DecryptedText text={ROWS[i].value} animateOn="view" sequential speed={18} />
+        <ScrambleText text={ROWS[i].value} glyphs="abcdefghijklmnopqrstuvwxyz" />
       </span>
     ) : (
       <EntityChip surface="dark" kind="person" placeholder={ROWS[i].placeholder} />
@@ -89,6 +90,14 @@ export function AirlockSection() {
       id="airlock"
       eyebrow="The airlock"
       title="Only placeholders cross the line."
+      action={
+        !calm && (
+          <PauseButton
+            paused={manual !== null}
+            onToggle={() => setManual(manual === null ? step : null)}
+          />
+        )
+      }
       lead="When you ask for the deep review, Airlock masks the contract on your computer, checks the outgoing text at the boundary and sends only placeholders to the cloud model. The answer comes back the same way, and your browser puts the real names back in."
     >
       <div ref={ref}>
@@ -126,7 +135,7 @@ export function AirlockSection() {
             </div>
           }
           outbound={
-            <div className="font-mono text-[0.6875rem] leading-5 text-fg-2">
+            <div className="font-mono text-caption leading-5 text-fg-2">
               <p className="text-fg-3">Outgoing · masked</p>
               <p className="mt-1.5 flex flex-wrap items-center gap-1">
                 Landlord <EntityChip surface="dark" kind="person" placeholder="[PERSON_1]" />
@@ -140,7 +149,7 @@ export function AirlockSection() {
           }
           answer={
             <div className="text-caption text-fg-2">
-              <p className="font-mono text-[0.6875rem] text-fg-3">
+              <p className="font-mono text-caption text-fg-3">
                 Answer · <span className="text-sev-high">1 high</span>
               </p>
               <p className="mt-1.5 leading-[1.7]">
@@ -152,8 +161,8 @@ export function AirlockSection() {
         />
       </div>
 
-      <div className="mt-6 flex flex-col gap-3 lg:flex-row lg:items-stretch">
-        <ol className="grid flex-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
+      <div className="mt-6">
+        <ol className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
           {STEPS.map((s, i) => (
             <li key={s.title}>
               <button
@@ -176,31 +185,35 @@ export function AirlockSection() {
                   >
                     {i + 1}. {s.title}
                   </span>
-                  <span className="font-mono text-[0.6875rem] text-fg-3">{s.where}</span>
+                  <span className="font-mono text-caption text-fg-3">{s.where}</span>
                 </span>
                 <span className="mt-1.5 block text-caption text-fg-2">{s.body}</span>
               </button>
             </li>
           ))}
         </ol>
-        {!calm && (
-          <button
-            type="button"
-            onClick={() => setManual(manual === null ? step : null)}
-            className="inline-flex items-center justify-center gap-2 self-start rounded-card border border-line px-4 py-3 text-caption text-fg-2 transition-colors hover:bg-raised hover:text-fg lg:self-stretch"
-          >
-            {manual === null ? (
-              <>
-                <Pause className="size-4" aria-hidden="true" /> Pause
-              </>
-            ) : (
-              <>
-                <Play className="size-4" aria-hidden="true" /> Play
-              </>
-            )}
-          </button>
-        )}
       </div>
     </Section>
+  );
+}
+
+/** The loop's pause control: a small icon button beside the section title. */
+function PauseButton({ paused, onToggle }: { paused: boolean; onToggle: () => void }) {
+  const label = paused ? 'Play the animation' : 'Pause the animation';
+  return (
+    <Tooltip label={label}>
+      <button
+        type="button"
+        onClick={onToggle}
+        aria-label={label}
+        className="inline-flex size-9 items-center justify-center rounded-full border border-line text-fg-2 transition-colors hover:border-line-strong hover:bg-raised hover:text-fg"
+      >
+        {paused ? (
+          <Play className="size-4" aria-hidden="true" />
+        ) : (
+          <Pause className="size-4" aria-hidden="true" />
+        )}
+      </button>
+    </Tooltip>
   );
 }

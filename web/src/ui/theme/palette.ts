@@ -59,7 +59,8 @@ export const THEMES: Record<ThemeName, ThemeColours> = {
     'ink-muted': '#55595E',
     'text-primary': '#15171A',
     'text-secondary': '#4C525A',
-    'text-tertiary': '#5E646C',
+    // #5E646C was 4.06:1 on the cloud wash; darkened to pass on both washes.
+    'text-tertiary': '#565C64',
     accent: '#3DDBB4',
     'accent-ink': '#08624F',
     'on-accent': '#04140F',
@@ -83,6 +84,17 @@ export const CHIPS: Record<ChipKind, { bg: string; line: string; ink: string; la
   contact: { bg: '#E5DFED', line: '#C4B7D7', ink: '#473463', label: 'Contact' },
   account: { bg: '#D4E9E5', line: '#A4CEC5', ink: '#1B5047', label: 'Account' },
 };
+
+/**
+ * Text colour of a chip drawn on the app's own surfaces (EntityChip surface="dark"): the pale chip
+ * fill in the dark theme, the chip ink in the light theme. tokens.css: --chip-<kind>-on-surface.
+ */
+export function chipOnSurface(theme: ThemeName, kind: ChipKind): string {
+  return theme === 'dark' ? CHIPS[kind].bg : CHIPS[kind].ink;
+}
+
+/** A surface chip's fill: its line colour at 14% (EntityChip), over the surface beneath it. */
+export const SURFACE_CHIP_ALPHA = 0.14;
 
 /** The translucent washes in tokens.css: colour and alpha per theme (palette.test checks them). */
 export const WASHES: Record<ThemeName, { accent: [string, number]; cloud: [string, number] }> = {
@@ -129,14 +141,35 @@ export function contrastPairs(theme: ThemeName): ContrastPair[] {
     where: p.where,
   }));
   // Text on the tinted washes (the airlock chamber, the lanes), composited over the base layer.
+  const surfaces: [string, string][] = [
+    ['bg-base', t['bg-base']],
+    ['surface-raised', t['surface-raised']],
+    ['surface-overlay', t['surface-overlay']],
+  ];
   for (const [wash, [colour, alpha]] of Object.entries(WASHES[theme])) {
     const bg = over(colour, alpha, t['bg-base']);
-    for (const fg of ['text-primary', 'text-secondary', 'accent-ink', 'cloud-ink'] as const) {
+    surfaces.push([`the ${wash} wash`, bg]);
+    for (const fg of [
+      'text-primary',
+      'text-secondary',
+      'text-tertiary',
+      'accent-ink',
+      'cloud-ink',
+    ] as const) {
       rows.push({ fg: t[fg], bg, use: 'text', where: `${fg} on the ${wash} wash` });
     }
   }
-  for (const [kind, c] of Object.entries(CHIPS)) {
+  for (const [kind, c] of Object.entries(CHIPS) as [ChipKind, (typeof CHIPS)[ChipKind]][]) {
     rows.push({ fg: c.ink, bg: c.bg, use: 'text', where: `${c.label} chip (${kind}) label` });
+    // The same chip drawn on the app's surfaces, not on paper (the airlock panes, How it works).
+    for (const [name, surface] of surfaces) {
+      rows.push({
+        fg: chipOnSurface(theme, kind),
+        bg: over(c.line, SURFACE_CHIP_ALPHA, surface),
+        use: 'text',
+        where: `${c.label} chip on ${name}`,
+      });
+    }
   }
   return rows;
 }

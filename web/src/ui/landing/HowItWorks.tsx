@@ -132,7 +132,7 @@ function CrossingStill() {
   return (
     <div className="absolute inset-0 grid grid-cols-[1fr_auto_1fr] items-center">
       <div className="flex h-full flex-col justify-between bg-accent-wash/60 p-3">
-        <p className="flex items-center gap-1.5 font-mono text-[0.6875rem] text-accent-ink">
+        <p className="flex items-center gap-1.5 font-mono text-caption text-accent-ink">
           <Laptop className="size-3.5" /> Device
         </p>
         <p className="font-serif text-[0.8125rem] leading-5 text-fg-2">Priya Venkataraman</p>
@@ -143,7 +143,7 @@ function CrossingStill() {
         <span className="absolute right-0 bottom-3 h-[30%] w-[3px] rounded-full bg-fg-3" />
       </div>
       <div className="flex h-full flex-col justify-between bg-cloud-wash/60 p-3">
-        <p className="flex items-center justify-end gap-1.5 font-mono text-[0.6875rem] text-cloud-ink">
+        <p className="flex items-center justify-end gap-1.5 font-mono text-caption text-cloud-ink">
           Cloud <Cloud className="size-3.5" />
         </p>
         <p className="flex justify-end">
@@ -169,7 +169,7 @@ function ReceiptDemo() {
   const { ref, step } = useLoop<HTMLDivElement>(RECEIPT_MARKS, RECEIPT_PERIOD);
   return (
     <div ref={ref} className="absolute inset-0 flex justify-center pt-4">
-      <div className="surface-overlay w-[86%] rounded-t-[10px] border-b-0 px-4 pt-3 font-mono text-[0.6875rem] text-fg-2">
+      <div className="surface-overlay w-[86%] rounded-t-[10px] border-b-0 px-4 pt-3 font-mono text-caption text-fg-2">
         <p className="flex justify-between border-b border-dashed border-line-strong pb-2 text-fg-3">
           <span>Receipt</span>
           <span>4 calls</span>
@@ -230,7 +230,7 @@ function OfflineDemo() {
         </AnimatePresence>
       </div>
       <div>
-        <p className="font-mono text-[0.6875rem] text-fg-3">Quick read · on device</p>
+        <p className="font-mono text-caption text-fg-3">Quick read · on device</p>
         <ul className="mt-2 space-y-1.5">
           {QUICK.map((line, i) => (
             <motion.li

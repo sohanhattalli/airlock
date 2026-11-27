@@ -8,7 +8,7 @@ export function ProofStrip() {
   return (
     <section aria-label="Measured results" className="border-t border-line bg-raised/40">
       <div className="mx-auto max-w-[1200px] px-4 py-12 sm:px-6">
-        <dl className="grid grid-cols-2 gap-x-6 gap-y-10 lg:grid-cols-4">
+        <dl className="grid gap-x-6 gap-y-10 sm:grid-cols-2">
           {measured.proof.map((p) => (
             <div key={p.id} className="flex flex-col border-l border-line pl-5">
               <dt>

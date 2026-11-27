@@ -108,6 +108,14 @@
   --chip-account-bg: #d4e9e5;
   --chip-account-line: #a4cec5;
   --chip-account-ink: #1b5047;
+
+  /* Chip text on the app's own surfaces (EntityChip surface="dark"): the pale fill. */
+  --chip-person-on-surface: #f2ded6;
+  --chip-org-on-surface: #f0e3c6;
+  --chip-address-on-surface: #e0e7cf;
+  --chip-id-on-surface: #dbe2ed;
+  --chip-contact-on-surface: #e5dfed;
+  --chip-account-on-surface: #d4e9e5;
 }
 
 :root[data-theme='light'] {
@@ -118,12 +126,20 @@
   --surface-overlay: #f3f1ec;
   --text-primary: #15171a;
   --text-secondary: #4c525a;
-  --text-tertiary: #5e646c;
+  --text-tertiary: #565c64;
   --accent-ink: #08624f;
   --cloud-ink: #42587a;
   --sev-high: #a8392a;
   --sev-medium: #8a4f0c;
   --sev-low: #5e646c;
+
+  /* Chip text on the app's own surfaces: the chip ink, so it reads on a light surface. */
+  --chip-person-on-surface: #6b2d1d;
+  --chip-org-on-surface: #5e4210;
+  --chip-address-on-surface: #3c4e16;
+  --chip-id-on-surface: #2c4163;
+  --chip-contact-on-surface: #473463;
+  --chip-account-on-surface: #1b5047;
 
   --line: rgb(20 22 26 / 0.1);
   --line-strong: rgb(20 22 26 / 0.18);

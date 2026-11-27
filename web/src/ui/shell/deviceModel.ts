@@ -14,6 +14,16 @@ export interface DeviceModelState {
   error: string | null;
 }
 
+/**
+ * The landing page's two labels (design review 5A): never "Unavailable" on the landing page; the
+ * detailed model status lives inside the app.
+ */
+export function landingLabel(phase: DevicePhase): { long: string; short: string } {
+  return phase === 'ready'
+    ? { long: 'On-device ready', short: 'On-device ready' }
+    : { long: 'Full shield needs Chrome', short: 'Needs Chrome' };
+}
+
 let state: DeviceModelState = { phase: 'checking', progress: null, error: null };
 const listeners = new Set<() => void>();
 let started = false;

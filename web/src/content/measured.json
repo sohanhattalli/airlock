@@ -2,7 +2,7 @@
   "provisional": true,
   "label": "Measured on Nov 24 to 26",
   "machine": "MacBook Air M3 (16 GB), Chrome 158",
-  "source": "Lab panel runs on 24 and 26 Nov 2026, before docs/EVAL.md exists. Prompt 8 regenerates this file from docs/EVAL.md.",
+  "source": "Lab panel runs on 24 and 26 Nov 2026. The detailed table and run history are in docs/EVAL.md; prompt 8 regenerates this file from the full evaluation there.",
   "proof": [
     {
       "id": "recall",
@@ -19,65 +19,33 @@
       "suffix": "%",
       "label": "of addresses and ID numbers caught",
       "detail": "Same run, every fixture"
-    },
-    {
-      "id": "planted",
-      "value": 3,
-      "decimals": 0,
-      "suffix": " of 3",
-      "label": "planted risky clauses flagged by the review",
-      "detail": "Tenancy test, masked text only"
-    },
-    {
-      "id": "quotes",
-      "value": 5,
-      "decimals": 0,
-      "suffix": " of 5",
-      "label": "quoted clauses matched to the document",
-      "detail": "Same review, checked in code"
     }
   ],
-  "table": [
+  "results": [
     {
-      "what": "Masking recall, 8 fictional contracts",
-      "result": "99.3% (141 of 142)",
-      "run": "Nov 24, mask.v2"
+      "id": "recall",
+      "value": "99.3%",
+      "label": "of names, IDs and addresses masked before anything is sent",
+      "detail": "141 of 142 details in 8 fictional contracts, found on the device."
     },
     {
-      "what": "Addresses and ID numbers",
-      "result": "100%",
-      "run": "Nov 24, mask.v2"
+      "id": "address-id",
+      "value": "100%",
+      "label": "of addresses and ID numbers caught",
+      "detail": "The details that slip through are names that appear only once."
     },
     {
-      "what": "Wrongly masked words",
-      "result": "1, harmless",
-      "run": "Nov 24, mask.v2"
+      "id": "mask-time",
+      "value": "19 s",
+      "label": "to mask each section on the device",
+      "detail": "Sections of up to 2,500 characters; a long contract has several."
     },
     {
-      "what": "Masking time per section, on device",
-      "result": "18.8 s",
-      "run": "Nov 24, 2,500 characters max"
-    },
-    {
-      "what": "Quick read, 3 sections on device",
-      "result": "38.4 s (v1: 122.6 s)",
-      "run": "Nov 26, quickRead.v2"
-    },
-    {
-      "what": "Planted risky clauses found",
-      "result": "3 of 3",
-      "run": "Nov 26, tenancy, cloud review"
-    },
-    {
-      "what": "Quotes matched to the document",
-      "result": "5 of 5",
-      "run": "Nov 26, same review"
+      "id": "quick-read",
+      "value": "38 s",
+      "label": "for the quick read of a tenancy contract",
+      "detail": "Three sections, written on the device while you check the masking."
     }
   ],
-  "statements": [
-    "Masking runs entirely on the device. In the Nov 26 tenancy test, the cloud review received the contract with its people, organisations, addresses and numbers replaced by placeholders, apart from the one leak described below.",
-    "Every address and ID number was caught. The details that slip through are names that appear only once in a document.",
-    "A shorter quick read prompt (v2) cut the on-device quick read from 122.6 to 38.4 seconds on the same contract."
-  ],
-  "limits": "Small test set: 8 fictional contracts, single runs, one machine, so run-to-run noise is as large as some differences shown. In one Nov 26 run a bank name the model missed reached the cloud; a bank-name detector added the same day now masks it, checked by replaying that document. Single-word names cannot be caught by the safety net, so Airlock asks you to review the masking before anything is sent."
+  "limits": "Masking isn't perfect, so you review every detail before anything is sent."
 }

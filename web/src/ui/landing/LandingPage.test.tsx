@@ -1,4 +1,4 @@
-import { render, screen, within } from '@testing-library/react';
+import { render, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router';
 import { describe, expect, it } from 'vitest';
 import { App } from '../../App';
@@ -40,6 +40,32 @@ describe('Landing page', () => {
     const proof = screen.getByRole('region', { name: 'Measured results' });
     for (const p of measured.proof) expect(within(proof).getByText(p.label)).toBeInTheDocument();
     expect(within(proof).getByText(new RegExp(measured.label))).toBeInTheDocument();
+  });
+
+  it('shows two proof numbers and four results, none of them single-test counts', () => {
+    renderAt('/');
+    expect(measured.proof.map((p) => p.id)).toEqual(['recall', 'address-id']);
+    const results = document.getElementById('results')!;
+    expect(within(results).getAllByRole('listitem')).toHaveLength(4);
+    expect(document.body.textContent).not.toMatch(/\b3 of 3\b|\b5 of 5\b|mask\.v\d|v1:/);
+    expect(within(results).getByText(measured.limits)).toBeInTheDocument();
+  });
+
+  it('never says "Unavailable" on the landing page', async () => {
+    renderAt('/');
+    // jsdom has no on-device model, so the live phase settles on "unavailable".
+    await waitFor(() =>
+      expect(screen.getByRole('button', { name: /Full shield needs Chrome/ })).toBeInTheDocument(),
+    );
+    expect(document.body.textContent).not.toMatch(/unavailable/i);
+  });
+
+  it('puts the pause control beside the airlock title, with an accessible label', () => {
+    renderAt('/');
+    const title = screen.getByRole('heading', { level: 2, name: /Only placeholders/ });
+    expect(
+      within(title.parentElement!).getByRole('button', { name: 'Pause the animation' }),
+    ).toBeInTheDocument();
   });
 
   it('has every section and question', () => {

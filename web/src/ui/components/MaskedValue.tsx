@@ -3,18 +3,16 @@ import { cn } from '../lib/cn';
 import { useCalm } from '../motion/hooks';
 import { spring } from '../motion/presets';
 import { CHIPS, type ChipKind } from '../theme/palette';
-import DecryptedText from '../vendor/reactbits/DecryptedText';
 import { chipText } from './chips';
 import { EntityChip } from './EntityChip';
+import { ScrambleText } from './ScrambleText';
 
 export type MaskState = 'raw' | 'detected' | 'masked';
 
-const GLYPHS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_';
-
 /**
  * The decrypt moment for one detected value. raw: the original text. detected: a tinted sweep
- * marks it. masked: it resolves into its placeholder chip, the label decrypting letter by letter.
- * Under reduced motion every change is an instant swap. The value keeps its start position, so
+ * marks it. masked: it resolves into its placeholder chip, the label scrambling for under 500 ms
+ * and resting on the readable label (PERSON_1). Under reduced motion every change is an instant swap. The value keeps its start position, so
  * the change never shifts anything before it.
  */
 export function MaskedValue({
@@ -56,7 +54,7 @@ export function MaskedValue({
             <EntityChip kind={kind} placeholder={placeholder} />
           ) : (
             <span
-              className="inline-flex items-center rounded-[7px] px-1.5 py-px align-baseline font-mono text-[0.8em] leading-[1.45] font-medium tracking-[0.01em] whitespace-nowrap"
+              className="inline-flex items-center rounded-[7px] px-1.5 py-px align-baseline font-mono text-[length:max(0.8em,0.8125rem)] leading-[1.45] font-medium tracking-[0.01em] whitespace-nowrap"
               style={{
                 background: `var(--chip-${kind}-bg)`,
                 boxShadow: `inset 0 0 0 1px var(--chip-${kind}-line)`,
@@ -66,14 +64,9 @@ export function MaskedValue({
               <span className="sr-only">
                 {CHIPS[kind].label} hidden as {label}
               </span>
-              <DecryptedText
-                text={label}
-                animateOn="view"
-                sequential
-                speed={38}
-                characters={GLYPHS}
-                aria-hidden="true"
-              />
+              <span aria-hidden="true">
+                <ScrambleText text={label} />
+              </span>
             </span>
           )}
         </motion.span>

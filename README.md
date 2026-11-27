@@ -12,6 +12,15 @@ Built for the #BuildHybridAI 2026 hackathon.
 
 Early scaffold. See [docs/SPEC.md](docs/SPEC.md) for the product specification.
 
+## Results so far
+
+Provisional lab results from 24 to 26 Nov 2026 (MacBook Air M3, Chrome 158, 8 fictional contracts):
+
+- 99.3% of names, IDs and addresses masked on the device (141 of 142), and 100% of addresses and ID numbers.
+- About 19 seconds to mask each section of up to 2,500 characters on the device, and 38 seconds for the quick read of a three-section tenancy (122.6 seconds with the first prompt version).
+
+Masking isn't perfect, so Airlock asks you to review every detail before anything is sent. In one run on 26 Nov a bank name the model missed reached the cloud; a bank-name detector added the same day now masks it. Names that appear only once are the details most likely to slip through. The detailed table, the masking history by prompt version and the limits are in [docs/EVAL.md](docs/EVAL.md).
+
 ## Development
 
 ```sh
@@ -35,7 +44,7 @@ Other scripts in `web/`: `npm run build`, `npm run test`, `npm run lint`, `npm r
 | `shared/prompts` | Versioned prompt text files |
 | `shared/schemas` | JSON schema definitions as TypeScript |
 | `shared/fixtures` | Fictional contracts and ground truth |
-| `docs/` | Specification, design system (`DESIGN.md`) and screenshots |
+| `docs/` | Specification, design system (`DESIGN.md`), evaluation (`EVAL.md`) and screenshots |
 
 All sample contracts in `shared/fixtures` are fictional.
 

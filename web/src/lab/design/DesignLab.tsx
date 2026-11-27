@@ -44,7 +44,7 @@ export default function DesignLab() {
       <div className="mx-auto max-w-[1200px] space-y-16 px-4 py-12 sm:px-6">
         <header className="flex flex-wrap items-end justify-between gap-6">
           <div>
-            <p className="font-mono text-[0.75rem] tracking-[0.08em] text-fg-3 uppercase">
+            <p className="font-mono text-caption tracking-[0.08em] text-fg-3 uppercase">
               Lab · not linked from the app
             </p>
             <h1 className="mt-2 text-heading font-semibold">Design system</h1>
@@ -97,8 +97,8 @@ function Colours() {
         {Object.entries(THEMES[theme]).map(([name, hex]) => (
           <div key={name} className="surface rounded-card p-2">
             <div className="h-12 rounded-[8px] border border-line" style={{ background: hex }} />
-            <p className="mt-2 font-mono text-[0.6875rem] text-fg">--{name}</p>
-            <p className="font-mono text-[0.6875rem] text-fg-3">{hex}</p>
+            <p className="mt-2 font-mono text-caption text-fg">--{name}</p>
+            <p className="font-mono text-caption text-fg-3">{hex}</p>
           </div>
         ))}
       </div>
@@ -169,7 +169,7 @@ function Type() {
             key={name}
             className="grid gap-2 border-b border-line pb-4 sm:grid-cols-[8rem_1fr] sm:items-baseline"
           >
-            <span className="font-mono text-[0.75rem] text-fg-3">{name}</span>
+            <span className="font-mono text-caption text-fg-3">{name}</span>
             <span className={cls}>{sample}</span>
           </div>
         ))}
@@ -200,7 +200,7 @@ function Shape() {
         {[1, 2, 3, 4, 6, 8, 12, 16].map((n) => (
           <div key={n} className="text-center">
             <div className="bg-accent-wash" style={{ width: n * 4, height: n * 4 }} />
-            <p className="mt-1 font-mono text-[0.6875rem] text-fg-3">{n * 4}</p>
+            <p className="mt-1 font-mono text-caption text-fg-3">{n * 4}</p>
           </div>
         ))}
       </div>
@@ -218,7 +218,7 @@ function Buttons() {
       <div className="space-y-4">
         {variants.map((v) => (
           <div key={v} className="flex flex-wrap items-center gap-3">
-            <span className="w-24 font-mono text-[0.75rem] text-fg-3">{v}</span>
+            <span className="w-24 font-mono text-caption text-fg-3">{v}</span>
             <Button variant={v}>Default</Button>
             <Button variant={v} className="brightness-[1.06] [&.surface]:bg-overlay">
               Hover
@@ -238,7 +238,7 @@ function Buttons() {
           </div>
         ))}
         <div className="flex flex-wrap items-center gap-3">
-          <span className="w-24 font-mono text-[0.75rem] text-fg-3">sizes</span>
+          <span className="w-24 font-mono text-caption text-fg-3">sizes</span>
           <Button size="sm" variant="primary">
             Small
           </Button>
@@ -408,7 +408,7 @@ function Crossing() {
           </div>
         }
         outbound={
-          <p className="font-mono text-[0.6875rem] text-fg-2">
+          <p className="font-mono text-caption text-fg-2">
             <EntityChip surface="dark" kind="person" placeholder="[PERSON_1]" /> masked text
           </p>
         }

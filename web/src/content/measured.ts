@@ -16,8 +16,8 @@ export interface Measured {
   machine: string;
   source: string;
   proof: ProofNumber[];
-  table: { what: string; result: string; run: string }[];
-  statements: string[];
+  /** The four user-facing results on the landing page. The detailed table is in docs/EVAL.md. */
+  results: { id: string; value: string; label: string; detail: string }[];
   limits: string;
 }
 
@@ -30,8 +30,9 @@ export function parseMeasured(input: unknown): Measured {
     typeof m.machine === 'string' &&
     Array.isArray(m.proof) &&
     m.proof.every((p) => typeof p.value === 'number' && Number.isFinite(p.value) && !!p.label) &&
-    Array.isArray(m.table) &&
-    Array.isArray(m.statements) &&
+    Array.isArray(m.results) &&
+    m.results.length === 4 &&
+    m.results.every((r) => !!r.value && !!r.label && !!r.detail) &&
     typeof m.limits === 'string';
   if (!ok) throw new Error('measured.json is malformed');
   return m as Measured;

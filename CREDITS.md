@@ -6,7 +6,7 @@ Airlock is released under the Apache License 2.0 (see [LICENSE](LICENSE)). It in
 
 | Work | Where | Licence | Changes |
 | --- | --- | --- | --- |
-| [React Bits](https://reactbits.dev) by David Haz: `BlurText`, `DecryptedText`, `CountUp`, `SpotlightCard`, `Magnet`, `LightRays` (TypeScript + Tailwind variants, installed with the shadcn CLI) | `web/src/ui/vendor/reactbits/` | MIT + Commons Clause | Strict TypeScript fixes, settings synced in layout effects, palettes read Airlock's CSS tokens, `BlurText` gained an `as` prop, `LightRays` gained `paused` and `onFrame`. Each file's header lists its changes. |
+| [React Bits](https://reactbits.dev) by David Haz: `BlurText`, `CountUp`, `SpotlightCard`, `Magnet`, `LightRays` (TypeScript + Tailwind variants, installed with the shadcn CLI) | `web/src/ui/vendor/reactbits/` | MIT + Commons Clause | Strict TypeScript fixes, settings synced in layout effects, palettes read Airlock's CSS tokens, `BlurText` gained an `as` prop, `LightRays` gained `paused` and `onFrame`. Each file's header lists its changes. |
 
 ## Fonts (self-hosted in `web/public/fonts/`)
 

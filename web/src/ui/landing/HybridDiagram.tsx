@@ -45,7 +45,7 @@ export function HybridDiagram() {
       lead="Every model call goes through Firebase AI Logic's hybrid inference, with the mode fixed in code for each step. One gateway makes every call and refuses any prompt that still contains an original value."
     >
       <div className="surface overflow-hidden rounded-card">
-        <div className="hidden grid-cols-[minmax(0,13rem)_minmax(0,1fr)_minmax(0,1fr)] border-b border-line px-6 py-3 font-mono text-[0.75rem] md:grid">
+        <div className="hidden grid-cols-[minmax(0,13rem)_minmax(0,1fr)_minmax(0,1fr)] border-b border-line px-6 py-3 font-mono text-caption md:grid">
           <span className="text-fg-3">Step and mode</span>
           <span className="flex items-center gap-1.5 text-accent-ink">
             <Laptop className="size-3.5" aria-hidden="true" /> This device
@@ -69,7 +69,7 @@ export function HybridDiagram() {
             >
               <div>
                 <p className="text-title font-semibold text-fg">{s.step}</p>
-                <p className="mt-1 font-mono text-[0.75rem] text-fg-3">{s.mode}</p>
+                <p className="mt-1 font-mono text-caption text-fg-3">{s.mode}</p>
               </div>
               <div>
                 <Lanes lane={s.lane} />
@@ -90,8 +90,7 @@ export function HybridDiagram() {
 
 /** Two lanes split by the airlock line; a bar shows where the step runs. */
 function Lanes({ lane }: { lane: Lane }) {
-  const bar =
-    'flex h-8 items-center rounded-[8px] px-3 font-mono text-[0.6875rem] whitespace-nowrap';
+  const bar = 'flex h-8 items-center rounded-[8px] px-3 font-mono text-caption whitespace-nowrap';
   const device = cn(
     bar,
     'bg-accent-wash text-accent-ink shadow-[inset_0_0_0_1px_color-mix(in_srgb,var(--accent-ink)_35%,transparent)]',
@@ -108,7 +107,7 @@ function Lanes({ lane }: { lane: Lane }) {
         className="absolute inset-y-[-6px] left-1/2 w-px -translate-x-1/2 bg-line-strong"
       />
       <div>
-        <p className="mb-1.5 font-mono text-[0.6875rem] text-accent-ink md:hidden">This device</p>
+        <p className="mb-1.5 font-mono text-caption text-accent-ink md:hidden">This device</p>
         {lane === 'device' && <div className={device}>runs here</div>}
         {lane === 'prefer' && <div className={device}>runs here first</div>}
         {lane === 'cloud-lite' && (
@@ -117,7 +116,7 @@ function Lanes({ lane }: { lane: Lane }) {
         {lane === 'cloud' && <div className={cn(ghost, 'border-line-strong')}>not on device</div>}
       </div>
       <div>
-        <p className="mb-1.5 font-mono text-[0.6875rem] text-cloud-ink md:hidden">Cloud</p>
+        <p className="mb-1.5 font-mono text-caption text-cloud-ink md:hidden">Cloud</p>
         {lane === 'device' && <div className={cn(ghost, 'border-line-strong')}>never</div>}
         {lane === 'prefer' && <div className={cn(ghost, 'border-cloud-ink/40')}>fallback</div>}
         {(lane === 'cloud' || lane === 'cloud-lite') && <div className={cloud}>runs here</div>}

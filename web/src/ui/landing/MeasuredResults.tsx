@@ -1,7 +1,9 @@
+import { ArrowUpRight } from 'lucide-react';
 import { measured } from '../../content/measured';
+import { REPO_URL } from '../shell/Footer';
 import { Section } from './Section';
 
-/** Measured results in place of testimonials: a table, short statements and the limits. */
+/** Measured results in place of testimonials: four user-facing results and the one limit. */
 export function MeasuredResults() {
   return (
     <Section
@@ -12,56 +14,27 @@ export function MeasuredResults() {
         measured.provisional ? 'Provisional until the full evaluation is published.' : ''
       }`}
     >
-      <div className="grid gap-10 lg:grid-cols-[minmax(0,7fr)_minmax(0,5fr)] lg:gap-14">
-        <div className="surface overflow-x-auto rounded-card">
-          <table className="w-full text-left text-caption">
-            <caption className="sr-only">Airlock test results</caption>
-            <thead className="font-mono text-[0.75rem] text-fg-3">
-              <tr className="border-b border-line">
-                <th scope="col" className="px-5 py-3 font-normal">
-                  What we measured
-                </th>
-                <th scope="col" className="px-5 py-3 font-normal">
-                  Result
-                </th>
-                <th scope="col" className="hidden px-5 py-3 font-normal sm:table-cell">
-                  Run
-                </th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-line">
-              {measured.table.map((row) => (
-                <tr key={row.what}>
-                  <th scope="row" className="px-5 py-3.5 font-normal text-fg-2">
-                    {row.what}
-                    <span className="mt-1 block font-mono text-[0.75rem] text-fg-3 sm:hidden">
-                      {row.run}
-                    </span>
-                  </th>
-                  <td className="px-5 py-3.5 align-top font-medium text-fg sm:align-middle">
-                    {row.result}
-                  </td>
-                  <td className="hidden px-5 py-3.5 font-mono text-[0.75rem] text-fg-3 sm:table-cell">
-                    {row.run}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-        <div>
-          <ul className="space-y-5">
-            {measured.statements.map((s) => (
-              <li key={s} className="border-l border-line-strong pl-4 text-body text-fg">
-                {s}
-              </li>
-            ))}
-          </ul>
-          <p className="mt-8 rounded-card border border-dashed border-line-strong p-4 text-caption text-fg-2">
-            <span className="font-medium text-fg">Limits. </span>
-            {measured.limits}
-          </p>
-        </div>
+      <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        {measured.results.map((r) => (
+          <li key={r.id} className="surface flex flex-col rounded-card p-5">
+            <span className="text-heading font-semibold text-fg tabular-nums">{r.value}</span>
+            <span className="mt-2 text-body text-fg">{r.label}</span>
+            <span className="mt-2 text-caption text-fg-2">{r.detail}</span>
+          </li>
+        ))}
+      </ul>
+      <div className="mt-8 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <p className="text-body text-fg-2">
+          <span className="font-medium text-fg">Limits. </span>
+          {measured.limits}
+        </p>
+        <a
+          href={`${REPO_URL}/blob/main/docs/EVAL.md`}
+          className="inline-flex items-center gap-1 self-start text-caption text-fg-2 underline underline-offset-4 hover:text-fg sm:self-auto"
+        >
+          Full results and run history
+          <ArrowUpRight className="size-3.5" aria-hidden="true" />
+        </a>
       </div>
     </Section>
   );

@@ -5,6 +5,7 @@ import { Button } from '../primitives/Button';
 import { Popover, PopoverContent, PopoverTrigger } from '../primitives/Popover';
 import {
   downloadDeviceModel,
+  landingLabel,
   refreshDeviceModel,
   useDeviceModel,
   type DeviceModelState,
@@ -29,14 +30,20 @@ const SHORT: Record<DevicePhase, string> = {
 
 const pct = (p: number | null) => (p === null ? '' : ` ${Math.round(p * 100)}%`);
 
-/** The top bar pill: the on-device model's state, opening a short explainer with the next step. */
+/**
+ * The top bar pill: the on-device model's state, opening a short explainer with the next step.
+ * On the landing page it shows only the neutral landingLabel and has no download button.
+ */
 export function DeviceStatusPill({
   className,
   preview,
+  landing = false,
 }: {
   className?: string;
   /** /lab/design only: show this state instead of the live one. */
   preview?: DeviceModelState;
+  /** The landing page's neutral version. */
+  landing?: boolean;
 }) {
   const live = useDeviceModel();
   const { phase, progress, error } = preview ?? live;
@@ -48,36 +55,78 @@ export function DeviceStatusPill({
     return () => window.removeEventListener('focus', onFocus);
   }, []);
 
-  const label = `${LABEL[phase]}${phase === 'downloading' ? pct(progress) : ''}`;
+  const label = landing
+    ? landingLabel(phase).long
+    : `${LABEL[phase]}${phase === 'downloading' ? pct(progress) : ''}`;
+  const short = landing
+    ? landingLabel(phase).short
+    : `${SHORT[phase]}${phase === 'downloading' ? pct(progress) : ''}`;
+  const dot: DevicePhase = landing && phase !== 'ready' ? 'checking' : phase;
 
   return (
     <Popover>
       <PopoverTrigger
         className={cn(
-          'group inline-flex h-8 items-center gap-2 rounded-full border border-line bg-raised/70 pr-3 pl-2.5 font-mono text-[0.75rem] tracking-[0.01em] text-fg-2 transition-colors hover:border-line-strong hover:text-fg',
+          'group inline-flex h-8 items-center gap-2 rounded-full border border-line bg-raised/70 pr-3 pl-2.5 font-mono text-caption tracking-[0.01em] text-fg-2 transition-colors hover:border-line-strong hover:text-fg',
           className,
         )}
         aria-label={`${label}. About the on-device model`}
       >
-        <StatusDot phase={phase} progress={progress} />
+        <StatusDot phase={dot} progress={progress} />
         <span className="whitespace-nowrap max-sm:hidden" aria-hidden="true">
           {label}
         </span>
         <span className="whitespace-nowrap sm:hidden" aria-hidden="true">
-          {SHORT[phase]}
-          {phase === 'downloading' ? pct(progress) : ''}
+          {short}
         </span>
       </PopoverTrigger>
       <PopoverContent aria-label="On-device model">
-        <Explainer phase={phase} progress={progress} />
-        {error && (
-          <p className="mt-3 text-caption text-sev-high" role="alert">
-            The download stopped: {error}
-          </p>
+        {landing ? (
+          <LandingExplainer ready={phase === 'ready'} />
+        ) : (
+          <>
+            <AppDetail phase={phase} progress={progress} error={error} />
+          </>
         )}
-        {phase === 'downloadable' && <DownloadButton />}
       </PopoverContent>
     </Popover>
+  );
+}
+
+function AppDetail({
+  phase,
+  progress,
+  error,
+}: {
+  phase: DevicePhase;
+  progress: number | null;
+  error: string | null;
+}) {
+  return (
+    <>
+      <Explainer phase={phase} progress={progress} />
+      {error && (
+        <p className="mt-3 text-caption text-sev-high" role="alert">
+          The download stopped: {error}
+        </p>
+      )}
+      {phase === 'downloadable' && <DownloadButton />}
+    </>
+  );
+}
+
+function LandingExplainer({ ready }: { ready: boolean }) {
+  return (
+    <div>
+      <p className="text-body font-medium text-fg">
+        {ready ? 'The on-device model is ready' : 'The full shield runs in Chrome'}
+      </p>
+      <p className="mt-1.5 text-caption text-fg-2">
+        {ready
+          ? 'Gemini Nano runs inside Chrome on this computer. Airlock uses it to find names, IDs and addresses before anything is sent.'
+          : 'Airlock finds names, IDs and addresses with Gemini Nano, which runs inside Chrome on desktop. Elsewhere it still masks emails, phone numbers, ID and account numbers by pattern. The app shows this computer’s status when you open a contract.'}
+      </p>
+    </div>
   );
 }
 
