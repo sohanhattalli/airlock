@@ -16,7 +16,7 @@ export function TopBar({
   landing?: boolean;
 }) {
   return (
-    <header className="fixed inset-x-0 top-0 z-40 border-b border-line bg-[color-mix(in_srgb,var(--bg-base)_90%,transparent)]">
+    <header className="fixed inset-x-0 top-0 z-40 border-b border-line bg-base">
       <div className="mx-auto flex h-16 max-w-[1200px] items-center gap-3 px-4 sm:gap-6 sm:px-6">
         <Link to="/" className="rounded-control" aria-label="Airlock home">
           <Wordmark />

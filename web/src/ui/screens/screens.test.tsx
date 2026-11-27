@@ -196,6 +196,28 @@ describe('Shield screen', () => {
   });
 });
 
+describe('Shield screen after the review has started', () => {
+  it('says the masking is locked and offers Start over', async () => {
+    const { id, session } = await masked();
+    void session.pipeline.confirmShield();
+    const user = userEvent.setup();
+    renderAt(`/shield/${id}`);
+    expect(
+      await screen.findByRole('heading', { level: 1, name: 'Masking confirmed' }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText(
+        /Masking is locked because the review has started\. Start over to change it\./,
+      ),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /hidden as PERSON_1\. Options/ })).toBeNull();
+    await user.click(screen.getByRole('button', { name: 'Start over' }));
+    expect(
+      await screen.findByRole('heading', { level: 1, name: 'Check the masking' }),
+    ).toBeInTheDocument();
+  });
+});
+
 /** Confirms the masking and waits until the quick read is complete. */
 async function confirmed(r?: Responder) {
   const m = await masked(r);

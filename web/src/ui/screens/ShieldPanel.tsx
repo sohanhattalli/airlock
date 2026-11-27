@@ -1,4 +1,4 @@
-import { Check } from 'lucide-react';
+import { Check, Lock } from 'lucide-react';
 import { useState } from 'react';
 import { chipText } from '../components/chips';
 import type { NameCandidate } from '../../core/nameCandidates';
@@ -68,6 +68,12 @@ export function ShieldPanel({
     <div className="flex flex-col gap-6">
       <h2 className="sr-only">Masking details</h2>
       <ShieldBadge level={map.shieldLevel} />
+      {!editable && (
+        <p className="flex items-start gap-2 rounded-control bg-raised px-3 py-2 text-caption text-fg-2">
+          <Lock className="mt-0.5 size-3.5 shrink-0" aria-hidden="true" />
+          Locked because the review has started. Start over to change the masking.
+        </p>
+      )}
       <WithheldCount count={withheldCount(map)} />
 
       {possible.length > 0 && (

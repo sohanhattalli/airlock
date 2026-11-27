@@ -1,4 +1,4 @@
-import { ArrowRight, Laptop, ListChecks, ScanText } from 'lucide-react';
+import { ArrowRight, Laptop, ListChecks, Lock, RotateCcw, ScanText } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
 import { addUserEntity, toggleEntity } from '../../core/entityMap';
@@ -53,6 +53,8 @@ export default function ShieldScreen() {
   const pipeline = session.pipeline;
   const doc: DocState | null = 'doc' in state && state.doc ? state.doc : null;
   const editable = state.status === 'awaitingShieldReview';
+  // After "Looks right, continue" the review uses this masking, so it can no longer change here.
+  const locked = doc !== null && !editable;
   const update = (map: EntityMap) => editable && pipeline.updateMap(map);
 
   const handlers = doc && {
@@ -89,7 +91,9 @@ export default function ShieldScreen() {
         <BackLink to="/start">Start again</BackLink>
         <div className="mt-3 flex flex-wrap items-end justify-between gap-4">
           <div>
-            <h1 className="text-heading font-semibold text-fg">Check the masking</h1>
+            <h1 className="text-heading font-semibold text-fg">
+              {locked ? 'Masking confirmed' : 'Check the masking'}
+            </h1>
             <p className="mt-2 text-body text-fg-2">{session.title}</p>
           </div>
           <ShortcutsHelp />
@@ -112,12 +116,30 @@ export default function ShieldScreen() {
             <div className="min-w-0">
               {state.status === 'ingesting' || state.status === 'masking' ? (
                 <MaskingRail state={state} />
+              ) : locked ? (
+                <div
+                  role="status"
+                  className="surface mb-4 flex flex-col gap-4 rounded-card p-4 sm:flex-row sm:items-center sm:justify-between"
+                >
+                  <p className="flex items-start gap-2.5 text-body text-fg">
+                    <Lock className="mt-1 size-4 shrink-0 text-fg-2" aria-hidden="true" />
+                    <span>
+                      Masking is locked because the review has started. Start over to change it.
+                      <span className="mt-0.5 block text-caption text-fg-2">
+                        Starting over masks this document again on this device. This review stays
+                        open until you leave.
+                      </span>
+                    </span>
+                  </p>
+                  <Button variant="secondary" className="shrink-0" onClick={retry}>
+                    <RotateCcw className="size-4" aria-hidden="true" />
+                    Start over
+                  </Button>
+                </div>
               ) : (
                 <p className="mb-4 flex items-start gap-2 text-body text-fg-2">
                   <ScanText className="mt-1 size-4 shrink-0 text-accent-ink" aria-hidden="true" />
-                  {editable
-                    ? 'Check the names. If one was missed, select it and choose Mask this.'
-                    : 'Masking confirmed. This is what the cloud review will see.'}
+                  Check the names. If one was missed, select it and choose Mask this.
                 </p>
               )}
               <ScriptedNote text={session.services.scripted} />
@@ -206,7 +228,7 @@ export default function ShieldScreen() {
             </p>
           </div>
           <Button variant="primary" disabled={!doc} onClick={proceed}>
-            {doc && !editable ? 'Go to the review' : 'Looks right, continue'}
+            {locked ? 'Go to the review' : 'Looks right, continue'}
             <ArrowRight className="size-4" aria-hidden="true" />
           </Button>
         </ActionBar>
