@@ -1777,11 +1777,8 @@ describe('deep model chain and per-day limits', () => {
   const modelOf = (fake: ReturnType<typeof fakeGateway>) =>
     fake.created.map((c) => c.inCloudParams?.model);
 
-  it('the default deep_models list is Flash-Lite, then 3.8 Flash (thinking LOW)', () => {
-    expect(parseModelList(CONFIG_DEFAULTS.deep_models)).toEqual([
-      'gemini-3.5-flash-lite',
-      'gemini-3.8-flash',
-    ]);
+  it('the default deep_models list is Flash-Lite only; 3.8 Flash keeps its thinking level if listed', () => {
+    expect(parseModelList(CONFIG_DEFAULTS.deep_models)).toEqual(['gemini-3.5-flash-lite']);
     expect(parseThinkingLevels(CONFIG_DEFAULTS.deep_thinking)).toEqual({
       'gemini-3.8-flash': 'LOW',
     });
