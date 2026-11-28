@@ -31,9 +31,9 @@ export function Questions() {
         </AccordionItem>
         <AccordionItem value="browsers" question="Which browsers does it support?">
           Chrome on a desktop or laptop that can run Gemini Nano, Chrome's built-in model, which
-          Chrome downloads once. Elsewhere, Airlock can still mask emails, phone numbers, ID and
-          account numbers by pattern, and it labels that result as a basic shield because names and
-          addresses need the on-device model.
+          Chrome downloads once. Elsewhere, Airlock masks emails, phone numbers, ID and account
+          numbers, addresses and possible names by pattern, and labels that result a basic shield
+          because no model has checked the names.
         </AccordionItem>
       </Accordion>
     </Section>

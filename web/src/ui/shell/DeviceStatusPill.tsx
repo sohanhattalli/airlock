@@ -124,7 +124,7 @@ function LandingExplainer({ ready }: { ready: boolean }) {
       <p className="mt-1.5 text-caption text-fg-2">
         {ready
           ? 'Gemini Nano runs inside Chrome on this computer. Airlock uses it to find names, IDs and addresses before anything is sent.'
-          : 'Airlock finds names, IDs and addresses with Gemini Nano, which runs inside Chrome on desktop. Elsewhere it still masks emails, phone numbers, ID and account numbers by pattern. The app shows this computer’s status when you open a contract.'}
+          : 'Airlock finds names, IDs and addresses with Gemini Nano, which runs inside Chrome on desktop. Elsewhere it still masks emails, phone numbers, ID and account numbers, addresses and possible names by pattern. The app shows this computer’s status when you open a contract.'}
       </p>
     </div>
   );
@@ -180,11 +180,11 @@ function Explainer({ phase, progress }: { phase: DevicePhase; progress: number |
     ready:
       'Gemini Nano runs inside Chrome on this computer. Airlock uses it to find names, IDs and addresses and to write the quick read, without sending your document anywhere.',
     downloadable:
-      'Chrome downloads Gemini Nano once and keeps it. Until then Airlock can only mask by pattern: emails, phone numbers, ID and account numbers.',
+      'Chrome downloads Gemini Nano once and keeps it. Until then Airlock masks by pattern only: emails, phone numbers, ID and account numbers, addresses and possible names.',
     downloading:
       'Keep this tab open. When it finishes, masking of names and addresses runs on this computer.',
     unavailable:
-      'This browser or computer cannot run Gemini Nano. Airlock still masks emails, phone numbers, ID and account numbers by pattern and labels the result "basic shield". Full masking needs Chrome on a supported desktop.',
+      'This browser or computer cannot run Gemini Nano. Airlock still masks emails, phone numbers, ID and account numbers, addresses and possible names by pattern and labels the result "basic shield". Full masking needs Chrome on a supported desktop.',
   }[phase];
   return (
     <div>

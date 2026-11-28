@@ -52,8 +52,10 @@ const LEADING = new Set(
 // A capitalised word with at least one lowercase letter (so not ALL CAPS), allowing hyphens and
 // apostrophes ("Pryce-Jones", "O'Donoghue", "Ji-woo"), or an initial ("J.").
 const WORD = "\\p{Lu}[\\p{L}'’\\-]*\\p{Ll}[\\p{L}'’\\-]*|\\p{Lu}\\.";
+// Words are separated by one space or tab, never a line break: "Exceptions\nThese" is a heading
+// followed by a sentence, not a name.
 const SEQUENCE = new RegExp(
-  `(?<![\\p{L}\\p{N}])(?:${WORD})(?:\\s(?:(?:${PARTICLES})\\s)*(?:${WORD})){1,4}(?![\\p{L}\\p{N}])`,
+  `(?<![\\p{L}\\p{N}])(?:${WORD})(?:[ \\t](?:(?:${PARTICLES})[ \\t])*(?:${WORD})){1,4}(?![\\p{L}\\p{N}])`,
   'gu',
 );
 
@@ -94,7 +96,7 @@ export interface NameCandidate {
 }
 
 /**
- * Sequences of 2 to 4 capitalised words (hyphens, apostrophes, initials and lowercase particles
+ * Sequences of 2 to 4 capitalised words on one line (hyphens, apostrophes, initials and lowercase particles
  * such as "bin" or "van der" allowed) that overlap no masked value, after dropping leading
  * position-capitalised words. Excluded: any role word, defined term, month or day, or organisation
  * or legal keyword; an organisation or address keyword as the last word; a place; and sequences
@@ -105,7 +107,7 @@ export function findNameCandidates(text: string, map: EntityMap): NameCandidate[
   const masked = findMatches(src, map).map((m) => [m.start, m.end] as const);
   const out = new Map<string, NameCandidate>();
   for (const m of src.matchAll(SEQUENCE)) {
-    let words = m[0].split(/\s/);
+    let words = m[0].split(/[ \t]/);
     let start = m.index;
     while (words.length > 0 && LEADING.has((words[0] ?? '').toLowerCase())) {
       start += (words[0] ?? '').length + 1;

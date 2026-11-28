@@ -228,6 +228,29 @@ export function detectNationalInsurance(text: string): Hit[] {
   return collect(text, NATIONAL_INSURANCE, 'ID');
 }
 
+// Indian GSTIN: state code (2 digits), the holder's PAN, an entity digit, "Z", a check character.
+const GSTIN = new RegExp(
+  `${NOT_ALNUM_BEFORE}\\d{2}[A-Z]{5}\\d{4}[A-Z][1-9A-Z]Z[0-9A-Z]${NOT_ALNUM_AFTER}`,
+  'gu',
+);
+
+/** Finds Indian GST identification numbers ("07AAAAA0000A1Z5"), typed ID. */
+export function detectGstins(text: string): Hit[] {
+  return collect(text, GSTIN, 'ID');
+}
+
+// Indian PAN: five letters (the fourth is the holder type: person, company, firm and so on),
+// four digits, one letter.
+const PAN = new RegExp(
+  `${NOT_ALNUM_BEFORE}[A-Z]{3}[ABCFGHJLPT][A-Z]\\d{4}[A-Z]${NOT_ALNUM_AFTER}`,
+  'gu',
+);
+
+/** Finds Indian Permanent Account Numbers ("ABCPR0000K") whose fourth letter is a valid holder type, typed ID. */
+export function detectPans(text: string): Hit[] {
+  return collect(text, PAN, 'ID');
+}
+
 const LONG_DIGITS = /(?<!\d)\d{8,}(?!\d)/g;
 
 /** Finds any run of 8 or more consecutive digits. */
@@ -254,7 +277,7 @@ export function detectUrls(text: string): Hit[] {
 // ---------- ORG ----------
 
 const LEGAL_SUFFIX =
-  'L\\.L\\.C\\.|LLC|Ltd\\.?|LTD\\.?|Limited|LIMITED|PJSC|PSC|Inc\\.?|INC\\.?|Corp\\.?|CORP\\.?|plc|PLC|FZ-LLC|FZE|GmbH|GMBH|SA|AG|LLP';
+  'Co\\.?(?!-)|L\\.L\\.C\\.|LLC|Ltd\\.?|LTD\\.?|Limited|LIMITED|PJSC|PSC|Inc\\.?|INC\\.?|Corp\\.?|CORP\\.?|plc|PLC|FZ-LLC|FZE|GmbH|GMBH|SA|AG|LLP';
 // A capitalised word (any case after the first letter, so headings in capitals count), or "&".
 const ORG_WORD = "\\p{Lu}[\\p{L}\\p{N}'’.\\-]*|&";
 // Words are separated by spaces or tabs only, so a name never runs across a line break.
@@ -309,7 +332,7 @@ const hasNameWord = (v: string, suffix: RegExp) =>
 
 /**
  * Finds organisation names: 1 to 5 capitalised words (allowing "&" and "of") followed by a legal
- * suffix such as LLC, Ltd, PJSC, Inc, plc, FZE or GmbH; or a capitalised sequence of 2 to 6 words
+ * suffix such as LLC, Ltd, PJSC, Inc, plc, FZE, GmbH or "Co." ("Co-op" is not a suffix); or a capitalised sequence of 2 to 6 words
  * containing "Bank". Never crosses a line break.
  */
 export function detectOrganisations(text: string): Hit[] {
@@ -394,16 +417,34 @@ const ADDRESS_PIECE = new RegExp(
   'uy',
 );
 const NOT_A_PIECE =
-  /^(?:Email|E-mail|Tel|Telephone|Phone|Mobile|Fax|Attn|Attention|Website|Registered|Company|Trade|Licence|License|Passport|IBAN|Account|Represented|Signed|Dated)\b|\b(?:January|February|March|April|May|June|July|August|September|October|November|December)\b/u;
+  /^(?:Emirates[ \t]+ID|PAN|GSTIN|GST|SSN|EIN|TRN|VAT|National[ \t]+(?:ID|Insurance)|Social[ \t]+Security|Email|E-mail|Tel|Telephone|Phone|Mobile|Fax|Attn|Attention|Website|Registered|Company|Trade|Licence|License|Passport|IBAN|Account|Represented|Signed|Dated)\b|\b(?:January|February|March|April|May|June|July|August|September|October|November|December)\b/u;
 const MAX_ADDRESS_PIECES = 6;
+
+// Numbers that are never part of an address: a piece containing one ends the address, so
+// "Dubai, UAE, Emirates ID 784-..." leaves the ID to its own detector.
+const NOT_IN_ADDRESS: ((text: string) => Hit[])[] = [
+  detectEmiratesIds,
+  detectSsns,
+  detectNationalInsurance,
+  detectGstins,
+  detectPans,
+  detectIbans,
+  detectCards,
+  detectLongDigitRuns,
+  detectPhones,
+  detectEmails,
+];
 
 /**
  * Finds street addresses without any model: a unit ("Villa 17", "Office 1204", "Flat 2"), a PO
  * Box, a numbered street ("44 Palm Shade Road"), "Street 4B", or a named tower, joined with up to
  * six following comma-separated pieces made of capitalised words or numbers (area, city,
- * postcode, country). Stops at an email, phone or other label, a date, or lowercase text.
+ * postcode, country). Stops at an email, phone, ID or other label, at a piece holding an ID,
+ * account or phone number, at a date, or at lowercase text.
  */
 export function detectAddresses(text: string): Hit[] {
+  const blockers = NOT_IN_ADDRESS.flatMap((d) => d(text));
+  const blocked = (s: number, e: number) => blockers.some((b) => s < b.end && b.start < e);
   const out: Hit[] = [];
   let lastEnd = -1;
   for (const m of text.matchAll(ADDRESS_START)) {
@@ -412,7 +453,7 @@ export function detectAddresses(text: string): Hit[] {
     for (let pieces = 0; pieces < MAX_ADDRESS_PIECES; pieces++) {
       ADDRESS_PIECE.lastIndex = end;
       const p = ADDRESS_PIECE.exec(text);
-      if (!p || NOT_A_PIECE.test(p[1] ?? '')) break;
+      if (!p || NOT_A_PIECE.test(p[1] ?? '') || blocked(p.index, p.index + p[0].length)) break;
       end = p.index + p[0].length;
     }
     const value = text.slice(m.index, end);
@@ -432,6 +473,8 @@ const DETECTORS: ((text: string) => Hit[])[] = [
   detectPassports,
   detectLicences,
   detectNationalInsurance,
+  detectGstins,
+  detectPans,
   detectLongDigitRuns,
   detectEmails,
   detectUrls,

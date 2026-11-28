@@ -28,7 +28,7 @@ export const SHIELD_TEXT: Record<ShieldLevel, { name: string; line: string }> = 
   },
   basic: {
     name: 'Basic shield',
-    line: 'The on-device model was not available, so only patterns were masked: emails, phone numbers, ID and account numbers. Check the names yourself.',
+    line: 'The on-device model was not available, so Airlock masked by pattern: emails, phone numbers, ID and account numbers, addresses and every possible name. No model checked the names, so some may not be names, and a one-word name can slip through.',
   },
 };
 

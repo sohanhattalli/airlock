@@ -89,6 +89,15 @@ describe('findNameCandidates', () => {
     expect(names('Park Ji-woo signed.')).toEqual(['Park Ji-woo']);
   });
 
+  it('never joins words across a line break', () => {
+    expect(names('4. Exceptions\nThese obligations do not apply.')).toEqual([]);
+    expect(names('Helen\nAchterberg')).toEqual([]);
+    expect(names('Signed: Rosa Lindahl\nWitness: Omar Haddad')).toEqual([
+      'Rosa Lindahl',
+      'Omar Haddad',
+    ]);
+  });
+
   it('skips anything already masked', () => {
     const t = 'Helen Achterberg met Omar Haddad.';
     const map = buildEntityMap('d', t, [], [{ text: 'Omar Haddad', type: 'PERSON' }], 'full');

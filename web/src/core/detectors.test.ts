@@ -6,11 +6,13 @@ import {
   detectDates,
   detectEmails,
   detectEmiratesIds,
+  detectGstins,
   detectIbans,
   detectLicences,
   detectLongDigitRuns,
   detectMoney,
   detectOrganisations,
+  detectPans,
   detectPassports,
   detectPhones,
   detectSortCodes,
@@ -294,6 +296,31 @@ describe('detect', () => {
   });
 });
 
+suite(
+  'detectGstins',
+  detectGstins,
+  [
+    ['Lotus Advisory LLP, GSTIN 07AAAAA0000A1Z5, of Office 501', '07AAAAA0000A1Z5'],
+    ['GST number: 27ABCPR0000K1ZV.', '27ABCPR0000K1ZV'],
+  ],
+  ['order 07AAAAA0000A1Z', 'ref 7AAAAA0000A1Z5', 'code X07AAAAA0000A1Z5'],
+);
+
+suite(
+  'detectPans',
+  detectPans,
+  [
+    ['(the "Writer"), PAN ABCPR0000K, email', 'ABCPR0000K'],
+    ['company PAN: AAACM0000F.', 'AAACM0000F'],
+  ],
+  [
+    'ref ABCDE1234F',
+    'PAN abcpr0000k',
+    'invoice ABCPR0000KX',
+    'GSTIN 07AAAAA0000A1Z5 is not a bare PAN',
+  ],
+);
+
 describe('detectOrganisations', () => {
   const values = (t: string) => detectOrganisations(t).map((h) => h.value);
 
@@ -316,6 +343,9 @@ describe('detectOrganisations', () => {
     ['paid by Bank of Ireland today', 'Bank of Ireland'],
     ['Acme Widgets GmbH and Zeta Holdings LLP signed', 'Acme Widgets GmbH'],
     ['through Coastal Savings Bank to', 'Coastal Savings Bank'],
+    ['and Puget Mercantile Co., 410 Harbor Way', 'Puget Mercantile Co.'],
+    ['supplied by Harrow & Finch Co to the Buyer', 'Harrow & Finch Co'],
+    ['invoiced by Bright Co. The Client pays', 'Bright Co'],
   ])('finds %j', (text, value) => {
     expect(values(text)).toContain(value);
   });
@@ -326,6 +356,9 @@ describe('detectOrganisations', () => {
     'closed on a Bank Holiday weekend',
     'The Company Ltd',
     'RESIDENTIAL TENANCY AGREEMENT\nLtd',
+    'The Company Co.',
+    'a Housing Co-op member',
+    'Riverside Housing Co-operative rules',
   ])('ignores %j', (text) => {
     expect(values(text)).toEqual([]);
   });
@@ -365,6 +398,27 @@ describe('detectAddresses (no model needed)', () => {
     ]);
     expect(values('Villa 9, Dubai, Telephone: +971 4 555 0100')).toEqual(['Villa 9, Dubai']);
     expect(values('Unit 7, Leeds, 3 January 2027')).toEqual(['Unit 7, Leeds']);
+  });
+
+  it('stops before an ID label or an ID number, so the ID stays its own entity', () => {
+    const text =
+      'of Villa 17, Street 4B, Al Barsha 2, Dubai, UAE, Emirates ID 784-1985-0000417-2, Email: a@b.example';
+    expect(values(text)).toEqual(['Villa 17, Street 4B, Al Barsha 2, Dubai, UAE']);
+    expect(detect(text).map((h) => [h.type, h.value])).toEqual([
+      ['ADDRESS', 'Villa 17, Street 4B, Al Barsha 2, Dubai, UAE'],
+      ['ID', '784-1985-0000417-2'],
+      ['EMAIL', 'a@b.example'],
+    ]);
+    // An unlabelled ID number after the country, and the Indian tax IDs.
+    expect(values('Villa 17, Dubai, UAE, 784-1985-0000417-2.')).toEqual(['Villa 17, Dubai, UAE']);
+    expect(
+      values('Flat 3C, 12 Indiranagar Double Road, Bengaluru 560038, India, PAN ABCPR0000K'),
+    ).toEqual(['Flat 3C, 12 Indiranagar Double Road, Bengaluru 560038, India']);
+    expect(values('Office 501, New Delhi 110001, GSTIN 07AAAAA0000A1Z5.')).toEqual([
+      'Office 501, New Delhi 110001',
+    ]);
+    // Area names that only look like labels are kept.
+    expect(values('Villa 5, Emirates Hills, Dubai.')).toEqual(['Villa 5, Emirates Hills, Dubai']);
   });
 
   it('does not fire on ordinary contract text', () => {
