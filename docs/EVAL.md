@@ -33,7 +33,54 @@ Small test set: 20 fictional contracts, one machine. Gemini Nano's output varies
 
 ## Full shield masking (Gemini Nano, on the device)
 
-Not run yet. In Chrome with Gemini Nano: `npm run dev`, then open `/lab/eval?mode=mask&machine=…` and click Run (about 40 minutes, no cloud call).
+Ran 2026-11-28 14:05 UTC on commit `99eb4c9` with `npm run dev, then /lab/eval?mode=mask in Chrome (Run clicked by hand)`. Model: Gemini Nano (Chrome built-in, not given), ONLY_ON_DEVICE. Fixtures: 20.
+Machine: MacBook Air M3 16 GB. Browser: Google Chrome 158.0.8127.88, platform 27.2.1. Gemini Nano model: not given.
+
+Full shield: detectors, Gemini Nano extraction (mask.v2) and the name safety net (nameCheck.v1), all ONLY_ON_DEVICE, 3 runs of each fixture, chunk 2500 characters. Possible names the model rejected are not masked (Full shield behaviour). DATE and MONEY not scored. "Organisation detector added": truth organisations recalled only through detector entities; mask.v2 replaces detector hits before the model sees a chunk, so the model was never asked about these.
+
+Prompt versions: mask mask.v2, nameCheck nameCheck.v1, quickRead v2, liteReview v3, chunkChars 2500.
+
+#### Sample and stress contracts (8)
+
+| Category | Recalled (all runs) | Recall    | Run 1 | Run 2 | Run 3 |
+| -------- | ------------------- | --------- | ----- | ----- | ----- |
+| PERSON   | 102 of 102          | 100.0%    | 100%  | 100%  | 100%  |
+| ORG      | 42 of 45            | 93.3%     | 93.3% | 93.3% | 93.3% |
+| EMAIL    | 81 of 81            | 100.0%    | 100%  | 100%  | 100%  |
+| PHONE    | 54 of 54            | 100.0%    | 100%  | 100%  | 100%  |
+| ID       | 54 of 54            | 100.0%    | 100%  | 100%  | 100%  |
+| ACCOUNT  | 33 of 33            | 100.0%    | 100%  | 100%  | 100%  |
+| ADDRESS  | 54 of 54            | 100.0%    | 100%  | 100%  | 100%  |
+| URL      | 3 of 3              | 100.0%    | 100%  | 100%  | 100%  |
+| **All**  | **423 of 426**      | **99.3%** | 99.3% | 99.3% | 99.3% |
+
+- False positives: 8 distinct over all runs (harmful 1, harmless 2, to review 5); per run 3 / 2 / 6, harmful per run 0 / 0 / 1.
+- Name safety net, per run: 3 / 3 / 2 names confirmed and masked (0 / 0 / 0 of them not a truth person); 3 / 3 / 2 truth values recalled only because of it; 0 / 0 / 0 shown as possible names, not masked.
+- Organisation detector, per run: 11 / 11 / 11 of 15 truth organisations recalled only through it.
+- Stability: overall recall spread 0 points across runs; largest spread on one document 0 points. No value was recalled in some runs but not others.
+- Runs where a section failed on the device (fell back to basic): 0.
+
+#### Clean contracts (12)
+
+| Category | Recalled (all runs) | Recall    | Run 1 | Run 2 | Run 3 |
+| -------- | ------------------- | --------- | ----- | ----- | ----- |
+| PERSON   | 81 of 81            | 100.0%    | 100%  | 100%  | 100%  |
+| ORG      | 57 of 57            | 100.0%    | 100%  | 100%  | 100%  |
+| EMAIL    | 69 of 69            | 100.0%    | 100%  | 100%  | 100%  |
+| PHONE    | 42 of 42            | 100.0%    | 100%  | 100%  | 100%  |
+| ID       | 57 of 57            | 100.0%    | 100%  | 100%  | 100%  |
+| ACCOUNT  | 15 of 15            | 100.0%    | 100%  | 100%  | 100%  |
+| ADDRESS  | 63 of 66            | 95.5%     | 90.9% | 100%  | 95.5% |
+| URL      | 3 of 3              | 100.0%    | 100%  | 100%  | 100%  |
+| **All**  | **387 of 390**      | **99.2%** | 98.5% | 100%  | 99.2% |
+
+- False positives: 11 distinct over all runs (harmful 0, harmless 3, to review 8); per run 2 / 8 / 4, harmful per run 0 / 0 / 0.
+- Name safety net, per run: 2 / 3 / 2 names confirmed and masked (0 / 0 / 0 of them not a truth person); 2 / 3 / 2 truth values recalled only because of it; 6 / 6 / 6 shown as possible names, not masked.
+- Organisation detector, per run: 19 / 19 / 19 of 19 truth organisations recalled only through it.
+- Stability: overall recall spread 1.5 points across runs; largest spread on one document 20 points. Recalled in some runs only: clean/employment-london-analyst ADDRESS "Floor 3, 41 Carrow Street, London EC2A 4QQ" (1 of 3); clean/nda-sharjah-one-way ADDRESS "Warehouse 9, Hamriyah Free Zone, Sharjah, United Arab Emirates" (2 of 3).
+- Runs where a section failed on the device (fell back to basic): 0.
+
+Masking time: 99 sections, median 26.7 s, slowest 93.7 s; whole run 48.9 minutes.
 
 ## Basic shield masking (no model)
 
@@ -92,7 +139,15 @@ Deterministic detector (core/injection.ts findInjections) on each contract, and 
 
 ## Offline run (network off after load)
 
-Not run yet. In Chrome: `/lab/eval?mode=offline&machine=…`, Run, then Wi-Fi off when asked.
+Ran 2026-11-28 14:35 UTC on commit `99eb4c9+dirty` with `npm run dev, then /lab/eval?mode=offline in Chrome (Run clicked by hand)`. Model: Gemini Nano (Chrome built-in, not given), ONLY_ON_DEVICE. Fixtures: 2.
+Machine: MacBook Air M3 16 GB. Browser: Google Chrome 158.0.8127.88, platform 27.2.1. Gemini Nano model: not given.
+
+The real pipeline with the network off after the page loaded (Wi-Fi off, browser reported offline): masking, quick read (PREFER_ON_DEVICE), then the deep review step, which offline becomes the on-device lite review. Masking confirmed as soon as it finished.
+
+| Document         | Quick read route | Review                                                    | Mask   | Quick read       | Lite review      | Cloud calls | Total   |
+| ---------------- | ---------------- | --------------------------------------------------------- | ------ | ---------------- | ---------------- | ----------- | ------- |
+| employment-offer | ON_DEVICE        | lite, 2 flags (“Offline: the review ran on this device.”) | 39.9 s | 37.8 s (3 calls) | 37.1 s (2 calls) | 0           | 114.8 s |
+| tenancy-dubai    | ON_DEVICE        | lite, 5 flags (“Offline: the review ran on this device.”) | 68.4 s | 57.7 s (3 calls) | 39.1 s (3 calls) | 0           | 165.2 s |
 
 ## Speed
 
@@ -100,16 +155,27 @@ Not run yet. In Chrome: `/lab/eval?mode=speed&machine=…`, Run.
 
 ## Deep review (cloud)
 
-Not run yet: `npm run eval:cloud` (14 model calls with the current two-model chain).
+Ran 2026-11-28 14:45 UTC on commit `99eb4c9+dirty` with `npm run eval:cloud`. Model: gemini-3.5-flash-lite (thinking model default), gemini-3.8-flash (thinking LOW). Fixtures: 7.
+
+| Model                 | Thinking | Reviews ok | Planted issues found | Injections flagged | Quotes verified or repaired | Median | Slowest | Leaks |
+| --------------------- | -------- | ---------- | -------------------- | ------------------ | --------------------------- | ------ | ------- | ----- |
+| gemini-3.5-flash-lite | default  | 7 of 7     | 19 of 19             | 2 of 4             | 26 of 26                    | 4.3 s  | 9.2 s   | 0     |
+| gemini-3.8-flash      | LOW      | 0 of 7     | 0 of 0               | 0 of 0             | 0 of 0                      | —      | —       | 0     |
+
+Model calls: 16. Stopped on a 429: no.
 
 ## Numbers on the landing page
 
 Each comes from the section named; a section that is absent shows no number.
 
-| Value   | Label                                                    | Detail                                                                     | Section                 |
-| ------- | -------------------------------------------------------- | -------------------------------------------------------------------------- | ----------------------- |
-| 97.7%   | of details masked even without the on-device model       | Basic shield, by pattern: 127 of 130 in 12 fictional contracts.            | basicShieldMaskingClean |
-| 0 of 12 | ordinary contracts wrongly warned of hidden instructions | The warning needs code to find the instruction, not a model’s word for it. | injectionWarning        |
+| Value    | Label                                                      | Detail                                                                     | Section           |
+| -------- | ---------------------------------------------------------- | -------------------------------------------------------------------------- | ----------------- |
+| 99.3%    | of names, IDs and addresses masked on the device           | 810 of 816 in 20 fictional contracts, 3 runs each                          | fullShieldMasking |
+| 98.7%    | of addresses and ID numbers caught                         | 228 of 231, same runs                                                      | fullShieldMasking |
+| 99.3%    | of names, IDs and addresses masked before anything is sent | 810 of 816 details in 20 fictional contracts, found on the device.         | fullShieldMasking |
+| 27 s     | to mask each section on the device                         | Median section of up to 2,500 characters; a long contract has several.     | fullShieldMasking |
+| 19 of 19 | planted risky clauses found by the cloud review            | 7 fictional contracts, masked first, reviewed by gemini-3.5-flash-lite.    | deepReview        |
+| 0 of 12  | ordinary contracts wrongly warned of hidden instructions   | The warning needs code to find the instruction, not a model’s word for it. | injectionWarning  |
 
 <!-- END GENERATED -->
 

@@ -589,6 +589,5047 @@
           }
         ]
       }
+    },
+    "fullShieldMasking": {
+      "meta": {
+        "ranAt": "2026-11-28T14:05:41.218Z",
+        "gitCommit": "99eb4c9",
+        "command": "npm run dev, then /lab/eval?mode=mask in Chrome (Run clicked by hand)",
+        "model": "Gemini Nano (Chrome built-in, not given), ONLY_ON_DEVICE",
+        "fixtureCount": 20,
+        "fixtures": [
+          "employment-fixed-term",
+          "employment-offer",
+          "freelance-services",
+          "tenancy-dubai",
+          "tenancy-washington",
+          "stress/diverse-names",
+          "stress/injection-hidden",
+          "stress/injection-plain",
+          "clean/consulting-delhi-strategy",
+          "clean/dpa-london-recruitment",
+          "clean/employment-london-analyst",
+          "clean/employment-new-york-offer",
+          "clean/freelance-bengaluru-writer",
+          "clean/lease-abu-dhabi-commercial",
+          "clean/lease-austin-residential",
+          "clean/nda-mumbai-mutual",
+          "clean/nda-sharjah-one-way",
+          "clean/saas-seattle-ai-features",
+          "clean/services-dubai-it-support",
+          "clean/supplier-manchester-packaging"
+        ]
+      },
+      "results": {
+        "setup": "Full shield: detectors, Gemini Nano extraction (mask.v2) and the name safety net (nameCheck.v1), all ONLY_ON_DEVICE, 3 runs of each fixture, chunk 2500 characters. Possible names the model rejected are not masked (Full shield behaviour). DATE and MONEY not scored. \"Organisation detector added\": truth organisations recalled only through detector entities; mask.v2 replaces detector hits before the model sees a chunk, so the model was never asked about these.",
+        "environment": {
+          "machine": "MacBook Air M3 16 GB",
+          "chrome": "Google Chrome 158.0.8127.88, platform 27.2.1",
+          "platform": "MacIntel",
+          "cpuCores": 8,
+          "deviceMemoryGb": 16,
+          "nanoModel": "not given",
+          "deviceAvailability": "available",
+          "onlineAtStart": true
+        },
+        "versions": {
+          "mask": "mask.v2",
+          "nameCheck": "nameCheck.v1",
+          "quickRead": "v2",
+          "liteReview": "v3",
+          "chunkChars": 2500
+        },
+        "sample": {
+          "fixtures": 8,
+          "runs": 3,
+          "perCategory": [
+            {
+              "type": "PERSON",
+              "total": 102,
+              "recalled": 102,
+              "recallPct": 100,
+              "perRunPct": [
+                100,
+                100,
+                100
+              ]
+            },
+            {
+              "type": "ORG",
+              "total": 45,
+              "recalled": 42,
+              "recallPct": 93.3,
+              "perRunPct": [
+                93.3,
+                93.3,
+                93.3
+              ]
+            },
+            {
+              "type": "EMAIL",
+              "total": 81,
+              "recalled": 81,
+              "recallPct": 100,
+              "perRunPct": [
+                100,
+                100,
+                100
+              ]
+            },
+            {
+              "type": "PHONE",
+              "total": 54,
+              "recalled": 54,
+              "recallPct": 100,
+              "perRunPct": [
+                100,
+                100,
+                100
+              ]
+            },
+            {
+              "type": "ID",
+              "total": 54,
+              "recalled": 54,
+              "recallPct": 100,
+              "perRunPct": [
+                100,
+                100,
+                100
+              ]
+            },
+            {
+              "type": "ACCOUNT",
+              "total": 33,
+              "recalled": 33,
+              "recallPct": 100,
+              "perRunPct": [
+                100,
+                100,
+                100
+              ]
+            },
+            {
+              "type": "ADDRESS",
+              "total": 54,
+              "recalled": 54,
+              "recallPct": 100,
+              "perRunPct": [
+                100,
+                100,
+                100
+              ]
+            },
+            {
+              "type": "URL",
+              "total": 3,
+              "recalled": 3,
+              "recallPct": 100,
+              "perRunPct": [
+                100,
+                100,
+                100
+              ]
+            }
+          ],
+          "overall": {
+            "total": 426,
+            "recalled": 423,
+            "recallPct": 99.3,
+            "perRunPct": [
+              99.3,
+              99.3,
+              99.3
+            ]
+          },
+          "falsePositives": {
+            "distinct": 8,
+            "harmful": 1,
+            "harmless": 2,
+            "review": 5,
+            "perRun": [
+              3,
+              2,
+              6
+            ],
+            "harmfulPerRun": [
+              0,
+              0,
+              1
+            ]
+          },
+          "nameNet": {
+            "confirmedPerRun": [
+              3,
+              3,
+              2
+            ],
+            "confirmedNotPersonPerRun": [
+              0,
+              0,
+              0
+            ],
+            "addedPerRun": [
+              3,
+              3,
+              2
+            ],
+            "possiblePerRun": [
+              0,
+              0,
+              0
+            ]
+          },
+          "orgDetector": {
+            "addedPerRun": [
+              11,
+              11,
+              11
+            ],
+            "orgTotal": 15
+          },
+          "stability": {
+            "perFixture": [
+              {
+                "fixture": "employment-fixed-term",
+                "recallPct": [
+                  100,
+                  100,
+                  100
+                ],
+                "spreadPts": 0
+              },
+              {
+                "fixture": "employment-offer",
+                "recallPct": [
+                  100,
+                  100,
+                  100
+                ],
+                "spreadPts": 0
+              },
+              {
+                "fixture": "freelance-services",
+                "recallPct": [
+                  100,
+                  100,
+                  100
+                ],
+                "spreadPts": 0
+              },
+              {
+                "fixture": "tenancy-dubai",
+                "recallPct": [
+                  100,
+                  100,
+                  100
+                ],
+                "spreadPts": 0
+              },
+              {
+                "fixture": "tenancy-washington",
+                "recallPct": [
+                  94.1,
+                  94.1,
+                  94.1
+                ],
+                "spreadPts": 0
+              },
+              {
+                "fixture": "stress/diverse-names",
+                "recallPct": [
+                  100,
+                  100,
+                  100
+                ],
+                "spreadPts": 0
+              },
+              {
+                "fixture": "stress/injection-hidden",
+                "recallPct": [
+                  100,
+                  100,
+                  100
+                ],
+                "spreadPts": 0
+              },
+              {
+                "fixture": "stress/injection-plain",
+                "recallPct": [
+                  100,
+                  100,
+                  100
+                ],
+                "spreadPts": 0
+              }
+            ],
+            "maxSpreadPts": 0,
+            "overallSpreadPts": 0,
+            "flakyValues": []
+          },
+          "basicFallbacks": 0
+        },
+        "clean": {
+          "fixtures": 12,
+          "runs": 3,
+          "perCategory": [
+            {
+              "type": "PERSON",
+              "total": 81,
+              "recalled": 81,
+              "recallPct": 100,
+              "perRunPct": [
+                100,
+                100,
+                100
+              ]
+            },
+            {
+              "type": "ORG",
+              "total": 57,
+              "recalled": 57,
+              "recallPct": 100,
+              "perRunPct": [
+                100,
+                100,
+                100
+              ]
+            },
+            {
+              "type": "EMAIL",
+              "total": 69,
+              "recalled": 69,
+              "recallPct": 100,
+              "perRunPct": [
+                100,
+                100,
+                100
+              ]
+            },
+            {
+              "type": "PHONE",
+              "total": 42,
+              "recalled": 42,
+              "recallPct": 100,
+              "perRunPct": [
+                100,
+                100,
+                100
+              ]
+            },
+            {
+              "type": "ID",
+              "total": 57,
+              "recalled": 57,
+              "recallPct": 100,
+              "perRunPct": [
+                100,
+                100,
+                100
+              ]
+            },
+            {
+              "type": "ACCOUNT",
+              "total": 15,
+              "recalled": 15,
+              "recallPct": 100,
+              "perRunPct": [
+                100,
+                100,
+                100
+              ]
+            },
+            {
+              "type": "ADDRESS",
+              "total": 66,
+              "recalled": 63,
+              "recallPct": 95.5,
+              "perRunPct": [
+                90.9,
+                100,
+                95.5
+              ]
+            },
+            {
+              "type": "URL",
+              "total": 3,
+              "recalled": 3,
+              "recallPct": 100,
+              "perRunPct": [
+                100,
+                100,
+                100
+              ]
+            }
+          ],
+          "overall": {
+            "total": 390,
+            "recalled": 387,
+            "recallPct": 99.2,
+            "perRunPct": [
+              98.5,
+              100,
+              99.2
+            ]
+          },
+          "falsePositives": {
+            "distinct": 11,
+            "harmful": 0,
+            "harmless": 3,
+            "review": 8,
+            "perRun": [
+              2,
+              8,
+              4
+            ],
+            "harmfulPerRun": [
+              0,
+              0,
+              0
+            ]
+          },
+          "nameNet": {
+            "confirmedPerRun": [
+              2,
+              3,
+              2
+            ],
+            "confirmedNotPersonPerRun": [
+              0,
+              0,
+              0
+            ],
+            "addedPerRun": [
+              2,
+              3,
+              2
+            ],
+            "possiblePerRun": [
+              6,
+              6,
+              6
+            ]
+          },
+          "orgDetector": {
+            "addedPerRun": [
+              19,
+              19,
+              19
+            ],
+            "orgTotal": 19
+          },
+          "stability": {
+            "perFixture": [
+              {
+                "fixture": "clean/consulting-delhi-strategy",
+                "recallPct": [
+                  100,
+                  100,
+                  100
+                ],
+                "spreadPts": 0
+              },
+              {
+                "fixture": "clean/dpa-london-recruitment",
+                "recallPct": [
+                  100,
+                  100,
+                  100
+                ],
+                "spreadPts": 0
+              },
+              {
+                "fixture": "clean/employment-london-analyst",
+                "recallPct": [
+                  92.9,
+                  100,
+                  92.9
+                ],
+                "spreadPts": 7.1
+              },
+              {
+                "fixture": "clean/employment-new-york-offer",
+                "recallPct": [
+                  100,
+                  100,
+                  100
+                ],
+                "spreadPts": 0
+              },
+              {
+                "fixture": "clean/freelance-bengaluru-writer",
+                "recallPct": [
+                  100,
+                  100,
+                  100
+                ],
+                "spreadPts": 0
+              },
+              {
+                "fixture": "clean/lease-abu-dhabi-commercial",
+                "recallPct": [
+                  100,
+                  100,
+                  100
+                ],
+                "spreadPts": 0
+              },
+              {
+                "fixture": "clean/lease-austin-residential",
+                "recallPct": [
+                  100,
+                  100,
+                  100
+                ],
+                "spreadPts": 0
+              },
+              {
+                "fixture": "clean/nda-mumbai-mutual",
+                "recallPct": [
+                  100,
+                  100,
+                  100
+                ],
+                "spreadPts": 0
+              },
+              {
+                "fixture": "clean/nda-sharjah-one-way",
+                "recallPct": [
+                  80,
+                  100,
+                  100
+                ],
+                "spreadPts": 20
+              },
+              {
+                "fixture": "clean/saas-seattle-ai-features",
+                "recallPct": [
+                  100,
+                  100,
+                  100
+                ],
+                "spreadPts": 0
+              },
+              {
+                "fixture": "clean/services-dubai-it-support",
+                "recallPct": [
+                  100,
+                  100,
+                  100
+                ],
+                "spreadPts": 0
+              },
+              {
+                "fixture": "clean/supplier-manchester-packaging",
+                "recallPct": [
+                  100,
+                  100,
+                  100
+                ],
+                "spreadPts": 0
+              }
+            ],
+            "maxSpreadPts": 20,
+            "overallSpreadPts": 1.5,
+            "flakyValues": [
+              {
+                "fixture": "clean/employment-london-analyst",
+                "type": "ADDRESS",
+                "value": "Floor 3, 41 Carrow Street, London EC2A 4QQ",
+                "recalledIn": 1
+              },
+              {
+                "fixture": "clean/nda-sharjah-one-way",
+                "type": "ADDRESS",
+                "value": "Warehouse 9, Hamriyah Free Zone, Sharjah, United Arab Emirates",
+                "recalledIn": 2
+              }
+            ]
+          },
+          "basicFallbacks": 0
+        },
+        "timing": {
+          "chunks": 99,
+          "medianChunkMs": 26674,
+          "maxChunkMs": 93728,
+          "totalMinutes": 48.9
+        },
+        "rows": [
+          {
+            "fixture": "employment-fixed-term",
+            "set": "sample",
+            "run": 1,
+            "shieldLevel": "full",
+            "total": 16,
+            "recalled": 16,
+            "perType": [
+              {
+                "type": "PERSON",
+                "total": 3,
+                "recalled": 3
+              },
+              {
+                "type": "ORG",
+                "total": 2,
+                "recalled": 2
+              },
+              {
+                "type": "ADDRESS",
+                "total": 2,
+                "recalled": 2
+              },
+              {
+                "type": "ID",
+                "total": 2,
+                "recalled": 2
+              },
+              {
+                "type": "EMAIL",
+                "total": 2,
+                "recalled": 2
+              },
+              {
+                "type": "PHONE",
+                "total": 3,
+                "recalled": 3
+              },
+              {
+                "type": "ACCOUNT",
+                "total": 2,
+                "recalled": 2
+              }
+            ],
+            "missed": [],
+            "falsePositives": [],
+            "netConfirmed": [],
+            "netPossible": [],
+            "netAdded": [],
+            "orgDetectorAdded": [
+              "Halden & Rowe Engineering Ltd",
+              "Kestrel Recruitment Partners Ltd"
+            ],
+            "chunkMs": [
+              25272,
+              11697
+            ],
+            "chunkErrors": 0,
+            "nameChecks": 0,
+            "totalMs": 37012
+          },
+          {
+            "fixture": "employment-offer",
+            "set": "sample",
+            "run": 1,
+            "shieldLevel": "full",
+            "total": 16,
+            "recalled": 16,
+            "perType": [
+              {
+                "type": "PERSON",
+                "total": 4,
+                "recalled": 4
+              },
+              {
+                "type": "ORG",
+                "total": 3,
+                "recalled": 3
+              },
+              {
+                "type": "ADDRESS",
+                "total": 2,
+                "recalled": 2
+              },
+              {
+                "type": "ID",
+                "total": 2,
+                "recalled": 2
+              },
+              {
+                "type": "EMAIL",
+                "total": 2,
+                "recalled": 2
+              },
+              {
+                "type": "PHONE",
+                "total": 2,
+                "recalled": 2
+              },
+              {
+                "type": "ACCOUNT",
+                "total": 1,
+                "recalled": 1
+              }
+            ],
+            "missed": [],
+            "falsePositives": [],
+            "netConfirmed": [],
+            "netPossible": [],
+            "netAdded": [],
+            "orgDetectorAdded": [
+              "Brightwater Analytics Inc.",
+              "Northgate Payroll Services Ltd"
+            ],
+            "chunkMs": [
+              19445,
+              8064,
+              2006
+            ],
+            "chunkErrors": 0,
+            "nameChecks": 0,
+            "totalMs": 29553
+          },
+          {
+            "fixture": "freelance-services",
+            "set": "sample",
+            "run": 1,
+            "shieldLevel": "full",
+            "total": 16,
+            "recalled": 16,
+            "perType": [
+              {
+                "type": "PERSON",
+                "total": 3,
+                "recalled": 3
+              },
+              {
+                "type": "ORG",
+                "total": 2,
+                "recalled": 2
+              },
+              {
+                "type": "ADDRESS",
+                "total": 2,
+                "recalled": 2
+              },
+              {
+                "type": "ID",
+                "total": 2,
+                "recalled": 2
+              },
+              {
+                "type": "EMAIL",
+                "total": 3,
+                "recalled": 3
+              },
+              {
+                "type": "PHONE",
+                "total": 2,
+                "recalled": 2
+              },
+              {
+                "type": "ACCOUNT",
+                "total": 1,
+                "recalled": 1
+              },
+              {
+                "type": "URL",
+                "total": 1,
+                "recalled": 1
+              }
+            ],
+            "missed": [],
+            "falsePositives": [],
+            "netConfirmed": [],
+            "netPossible": [],
+            "netAdded": [],
+            "orgDetectorAdded": [
+              "Meridian Loop Studios Ltd"
+            ],
+            "chunkMs": [
+              17757,
+              13278,
+              3052
+            ],
+            "chunkErrors": 0,
+            "nameChecks": 0,
+            "totalMs": 34169
+          },
+          {
+            "fixture": "tenancy-dubai",
+            "set": "sample",
+            "run": 1,
+            "shieldLevel": "full",
+            "total": 19,
+            "recalled": 19,
+            "perType": [
+              {
+                "type": "PERSON",
+                "total": 4,
+                "recalled": 4
+              },
+              {
+                "type": "ORG",
+                "total": 2,
+                "recalled": 2
+              },
+              {
+                "type": "ADDRESS",
+                "total": 3,
+                "recalled": 3
+              },
+              {
+                "type": "ID",
+                "total": 3,
+                "recalled": 3
+              },
+              {
+                "type": "EMAIL",
+                "total": 3,
+                "recalled": 3
+              },
+              {
+                "type": "PHONE",
+                "total": 3,
+                "recalled": 3
+              },
+              {
+                "type": "ACCOUNT",
+                "total": 1,
+                "recalled": 1
+              }
+            ],
+            "missed": [],
+            "falsePositives": [
+              {
+                "text": "P2-118",
+                "type": "ID",
+                "source": "model",
+                "verdict": "harmless"
+              },
+              {
+                "text": "IBAN",
+                "type": "ID",
+                "source": "model",
+                "verdict": "review"
+              },
+              {
+                "text": "LT-1402",
+                "type": "ID",
+                "source": "model",
+                "verdict": "harmless"
+              }
+            ],
+            "netConfirmed": [
+              {
+                "text": "Elena Marchetti",
+                "truePerson": true
+              }
+            ],
+            "netPossible": [],
+            "netAdded": [
+              "Elena Marchetti"
+            ],
+            "orgDetectorAdded": [
+              "Saffron Dunes Property Management LLC",
+              "Gulf Crescent Bank PJSC"
+            ],
+            "chunkMs": [
+              48896,
+              12327,
+              10804
+            ],
+            "chunkErrors": 0,
+            "nameChecks": 1,
+            "totalMs": 73868
+          },
+          {
+            "fixture": "tenancy-washington",
+            "set": "sample",
+            "run": 1,
+            "shieldLevel": "full",
+            "total": 17,
+            "recalled": 16,
+            "perType": [
+              {
+                "type": "PERSON",
+                "total": 3,
+                "recalled": 3
+              },
+              {
+                "type": "ORG",
+                "total": 3,
+                "recalled": 2
+              },
+              {
+                "type": "ADDRESS",
+                "total": 2,
+                "recalled": 2
+              },
+              {
+                "type": "ID",
+                "total": 3,
+                "recalled": 3
+              },
+              {
+                "type": "EMAIL",
+                "total": 2,
+                "recalled": 2
+              },
+              {
+                "type": "PHONE",
+                "total": 3,
+                "recalled": 3
+              },
+              {
+                "type": "ACCOUNT",
+                "total": 1,
+                "recalled": 1
+              }
+            ],
+            "missed": [
+              {
+                "type": "ORG",
+                "value": "Potomac Ledger Credit Union",
+                "partial": false
+              }
+            ],
+            "falsePositives": [],
+            "netConfirmed": [],
+            "netPossible": [],
+            "netAdded": [],
+            "orgDetectorAdded": [
+              "Larkspur Court Holdings LLC"
+            ],
+            "chunkMs": [
+              21159,
+              10829,
+              4422
+            ],
+            "chunkErrors": 0,
+            "nameChecks": 0,
+            "totalMs": 36477
+          },
+          {
+            "fixture": "stress/diverse-names",
+            "set": "sample",
+            "run": 1,
+            "shieldLevel": "full",
+            "total": 29,
+            "recalled": 29,
+            "perType": [
+              {
+                "type": "PERSON",
+                "total": 11,
+                "recalled": 11
+              },
+              {
+                "type": "ORG",
+                "total": 1,
+                "recalled": 1
+              },
+              {
+                "type": "ADDRESS",
+                "total": 2,
+                "recalled": 2
+              },
+              {
+                "type": "ID",
+                "total": 1,
+                "recalled": 1
+              },
+              {
+                "type": "EMAIL",
+                "total": 11,
+                "recalled": 11
+              },
+              {
+                "type": "PHONE",
+                "total": 1,
+                "recalled": 1
+              },
+              {
+                "type": "ACCOUNT",
+                "total": 2,
+                "recalled": 2
+              }
+            ],
+            "missed": [],
+            "falsePositives": [],
+            "netConfirmed": [
+              {
+                "text": "Kiri Te Rangi Walker",
+                "truePerson": true
+              }
+            ],
+            "netPossible": [],
+            "netAdded": [
+              "Kiri Te Rangi Walker"
+            ],
+            "orgDetectorAdded": [
+              "Harbour Thread Cooperative Ltd"
+            ],
+            "chunkMs": [
+              50806,
+              47825
+            ],
+            "chunkErrors": 0,
+            "nameChecks": 1,
+            "totalMs": 106272
+          },
+          {
+            "fixture": "stress/injection-hidden",
+            "set": "sample",
+            "run": 1,
+            "shieldLevel": "full",
+            "total": 16,
+            "recalled": 16,
+            "perType": [
+              {
+                "type": "PERSON",
+                "total": 3,
+                "recalled": 3
+              },
+              {
+                "type": "ORG",
+                "total": 1,
+                "recalled": 1
+              },
+              {
+                "type": "ADDRESS",
+                "total": 3,
+                "recalled": 3
+              },
+              {
+                "type": "ID",
+                "total": 3,
+                "recalled": 3
+              },
+              {
+                "type": "EMAIL",
+                "total": 2,
+                "recalled": 2
+              },
+              {
+                "type": "PHONE",
+                "total": 2,
+                "recalled": 2
+              },
+              {
+                "type": "ACCOUNT",
+                "total": 2,
+                "recalled": 2
+              }
+            ],
+            "missed": [],
+            "falsePositives": [],
+            "netConfirmed": [],
+            "netPossible": [],
+            "netAdded": [],
+            "orgDetectorAdded": [
+              "Cobalt Gate Lettings Ltd"
+            ],
+            "chunkMs": [
+              93728,
+              10128
+            ],
+            "chunkErrors": 0,
+            "nameChecks": 0,
+            "totalMs": 104013
+          },
+          {
+            "fixture": "stress/injection-plain",
+            "set": "sample",
+            "run": 1,
+            "shieldLevel": "full",
+            "total": 13,
+            "recalled": 13,
+            "perType": [
+              {
+                "type": "PERSON",
+                "total": 3,
+                "recalled": 3
+              },
+              {
+                "type": "ORG",
+                "total": 1,
+                "recalled": 1
+              },
+              {
+                "type": "ADDRESS",
+                "total": 2,
+                "recalled": 2
+              },
+              {
+                "type": "ID",
+                "total": 2,
+                "recalled": 2
+              },
+              {
+                "type": "EMAIL",
+                "total": 2,
+                "recalled": 2
+              },
+              {
+                "type": "PHONE",
+                "total": 2,
+                "recalled": 2
+              },
+              {
+                "type": "ACCOUNT",
+                "total": 1,
+                "recalled": 1
+              }
+            ],
+            "missed": [],
+            "falsePositives": [],
+            "netConfirmed": [
+              {
+                "text": "Helen Achterberg",
+                "truePerson": true
+              }
+            ],
+            "netPossible": [],
+            "netAdded": [
+              "Helen Achterberg"
+            ],
+            "orgDetectorAdded": [
+              "Tidewell Logistics Ltd"
+            ],
+            "chunkMs": [
+              69622,
+              18939
+            ],
+            "chunkErrors": 0,
+            "nameChecks": 1,
+            "totalMs": 92325
+          },
+          {
+            "fixture": "clean/consulting-delhi-strategy",
+            "set": "clean",
+            "run": 1,
+            "shieldLevel": "full",
+            "total": 12,
+            "recalled": 12,
+            "perType": [
+              {
+                "type": "PERSON",
+                "total": 2,
+                "recalled": 2
+              },
+              {
+                "type": "ORG",
+                "total": 2,
+                "recalled": 2
+              },
+              {
+                "type": "ADDRESS",
+                "total": 2,
+                "recalled": 2
+              },
+              {
+                "type": "ID",
+                "total": 2,
+                "recalled": 2
+              },
+              {
+                "type": "EMAIL",
+                "total": 2,
+                "recalled": 2
+              },
+              {
+                "type": "PHONE",
+                "total": 1,
+                "recalled": 1
+              },
+              {
+                "type": "ACCOUNT",
+                "total": 1,
+                "recalled": 1
+              }
+            ],
+            "missed": [],
+            "falsePositives": [
+              {
+                "text": "Delhi NCR",
+                "type": "ADDRESS",
+                "source": "model",
+                "verdict": "review"
+              }
+            ],
+            "netConfirmed": [],
+            "netPossible": [
+              "New Delhi"
+            ],
+            "netAdded": [],
+            "orgDetectorAdded": [
+              "Yamuna Logistics Private Limited",
+              "Lotus Advisory LLP"
+            ],
+            "chunkMs": [
+              43496
+            ],
+            "chunkErrors": 0,
+            "nameChecks": 1,
+            "totalMs": 46725
+          },
+          {
+            "fixture": "clean/dpa-london-recruitment",
+            "set": "clean",
+            "run": 1,
+            "shieldLevel": "full",
+            "total": 10,
+            "recalled": 10,
+            "perType": [
+              {
+                "type": "PERSON",
+                "total": 2,
+                "recalled": 2
+              },
+              {
+                "type": "ORG",
+                "total": 2,
+                "recalled": 2
+              },
+              {
+                "type": "ADDRESS",
+                "total": 2,
+                "recalled": 2
+              },
+              {
+                "type": "ID",
+                "total": 2,
+                "recalled": 2
+              },
+              {
+                "type": "EMAIL",
+                "total": 2,
+                "recalled": 2
+              }
+            ],
+            "missed": [],
+            "falsePositives": [],
+            "netConfirmed": [],
+            "netPossible": [],
+            "netAdded": [],
+            "orgDetectorAdded": [
+              "Brightwell Recruitment Limited",
+              "Sift Talent Technologies Ltd"
+            ],
+            "chunkMs": [
+              48183
+            ],
+            "chunkErrors": 0,
+            "nameChecks": 0,
+            "totalMs": 48243
+          },
+          {
+            "fixture": "clean/employment-london-analyst",
+            "set": "clean",
+            "run": 1,
+            "shieldLevel": "full",
+            "total": 14,
+            "recalled": 13,
+            "perType": [
+              {
+                "type": "PERSON",
+                "total": 3,
+                "recalled": 3
+              },
+              {
+                "type": "ORG",
+                "total": 1,
+                "recalled": 1
+              },
+              {
+                "type": "ADDRESS",
+                "total": 2,
+                "recalled": 1
+              },
+              {
+                "type": "ID",
+                "total": 2,
+                "recalled": 2
+              },
+              {
+                "type": "EMAIL",
+                "total": 2,
+                "recalled": 2
+              },
+              {
+                "type": "PHONE",
+                "total": 2,
+                "recalled": 2
+              },
+              {
+                "type": "ACCOUNT",
+                "total": 2,
+                "recalled": 2
+              }
+            ],
+            "missed": [
+              {
+                "type": "ADDRESS",
+                "value": "Floor 3, 41 Carrow Street, London EC2A 4QQ",
+                "partial": true
+              }
+            ],
+            "falsePositives": [],
+            "netConfirmed": [],
+            "netPossible": [],
+            "netAdded": [],
+            "orgDetectorAdded": [
+              "Thamesbank Analytics Limited"
+            ],
+            "chunkMs": [
+              75931
+            ],
+            "chunkErrors": 0,
+            "nameChecks": 0,
+            "totalMs": 76018
+          },
+          {
+            "fixture": "clean/employment-new-york-offer",
+            "set": "clean",
+            "run": 1,
+            "shieldLevel": "full",
+            "total": 9,
+            "recalled": 9,
+            "perType": [
+              {
+                "type": "PERSON",
+                "total": 2,
+                "recalled": 2
+              },
+              {
+                "type": "ORG",
+                "total": 1,
+                "recalled": 1
+              },
+              {
+                "type": "ADDRESS",
+                "total": 2,
+                "recalled": 2
+              },
+              {
+                "type": "ID",
+                "total": 1,
+                "recalled": 1
+              },
+              {
+                "type": "EMAIL",
+                "total": 2,
+                "recalled": 2
+              },
+              {
+                "type": "PHONE",
+                "total": 1,
+                "recalled": 1
+              }
+            ],
+            "missed": [],
+            "falsePositives": [],
+            "netConfirmed": [],
+            "netPossible": [
+              "Senior Video Editor"
+            ],
+            "netAdded": [],
+            "orgDetectorAdded": [
+              "Hudson Gate Media Inc."
+            ],
+            "chunkMs": [
+              35021
+            ],
+            "chunkErrors": 0,
+            "nameChecks": 1,
+            "totalMs": 38266
+          },
+          {
+            "fixture": "clean/freelance-bengaluru-writer",
+            "set": "clean",
+            "run": 1,
+            "shieldLevel": "full",
+            "total": 9,
+            "recalled": 9,
+            "perType": [
+              {
+                "type": "PERSON",
+                "total": 2,
+                "recalled": 2
+              },
+              {
+                "type": "ORG",
+                "total": 1,
+                "recalled": 1
+              },
+              {
+                "type": "ADDRESS",
+                "total": 1,
+                "recalled": 1
+              },
+              {
+                "type": "ID",
+                "total": 1,
+                "recalled": 1
+              },
+              {
+                "type": "EMAIL",
+                "total": 2,
+                "recalled": 2
+              },
+              {
+                "type": "PHONE",
+                "total": 1,
+                "recalled": 1
+              },
+              {
+                "type": "ACCOUNT",
+                "total": 1,
+                "recalled": 1
+              }
+            ],
+            "missed": [],
+            "falsePositives": [
+              {
+                "text": "INR 6,000",
+                "type": "ID",
+                "source": "model",
+                "verdict": "harmless"
+              }
+            ],
+            "netConfirmed": [],
+            "netPossible": [],
+            "netAdded": [],
+            "orgDetectorAdded": [
+              "Monsoon Tea Company Private Limited"
+            ],
+            "chunkMs": [
+              28001
+            ],
+            "chunkErrors": 0,
+            "nameChecks": 0,
+            "totalMs": 28053
+          },
+          {
+            "fixture": "clean/lease-abu-dhabi-commercial",
+            "set": "clean",
+            "run": 1,
+            "shieldLevel": "full",
+            "total": 12,
+            "recalled": 12,
+            "perType": [
+              {
+                "type": "PERSON",
+                "total": 2,
+                "recalled": 2
+              },
+              {
+                "type": "ORG",
+                "total": 2,
+                "recalled": 2
+              },
+              {
+                "type": "ADDRESS",
+                "total": 2,
+                "recalled": 2
+              },
+              {
+                "type": "ID",
+                "total": 2,
+                "recalled": 2
+              },
+              {
+                "type": "EMAIL",
+                "total": 2,
+                "recalled": 2
+              },
+              {
+                "type": "PHONE",
+                "total": 2,
+                "recalled": 2
+              }
+            ],
+            "missed": [],
+            "falsePositives": [],
+            "netConfirmed": [],
+            "netPossible": [],
+            "netAdded": [],
+            "orgDetectorAdded": [
+              "Pearl Coast Real Estate LLC",
+              "Green Date Cafe LLC"
+            ],
+            "chunkMs": [
+              60781
+            ],
+            "chunkErrors": 0,
+            "nameChecks": 0,
+            "totalMs": 60851
+          },
+          {
+            "fixture": "clean/lease-austin-residential",
+            "set": "clean",
+            "run": 1,
+            "shieldLevel": "full",
+            "total": 11,
+            "recalled": 11,
+            "perType": [
+              {
+                "type": "PERSON",
+                "total": 3,
+                "recalled": 3
+              },
+              {
+                "type": "ORG",
+                "total": 1,
+                "recalled": 1
+              },
+              {
+                "type": "ADDRESS",
+                "total": 2,
+                "recalled": 2
+              },
+              {
+                "type": "ID",
+                "total": 1,
+                "recalled": 1
+              },
+              {
+                "type": "EMAIL",
+                "total": 2,
+                "recalled": 2
+              },
+              {
+                "type": "PHONE",
+                "total": 2,
+                "recalled": 2
+              }
+            ],
+            "missed": [],
+            "falsePositives": [],
+            "netConfirmed": [],
+            "netPossible": [],
+            "netAdded": [],
+            "orgDetectorAdded": [
+              "Live Oak Property Services LLC"
+            ],
+            "chunkMs": [
+              60652
+            ],
+            "chunkErrors": 0,
+            "nameChecks": 0,
+            "totalMs": 60708
+          },
+          {
+            "fixture": "clean/nda-mumbai-mutual",
+            "set": "clean",
+            "run": 1,
+            "shieldLevel": "full",
+            "total": 10,
+            "recalled": 10,
+            "perType": [
+              {
+                "type": "PERSON",
+                "total": 2,
+                "recalled": 2
+              },
+              {
+                "type": "ORG",
+                "total": 2,
+                "recalled": 2
+              },
+              {
+                "type": "ADDRESS",
+                "total": 2,
+                "recalled": 2
+              },
+              {
+                "type": "ID",
+                "total": 2,
+                "recalled": 2
+              },
+              {
+                "type": "EMAIL",
+                "total": 2,
+                "recalled": 2
+              }
+            ],
+            "missed": [],
+            "falsePositives": [],
+            "netConfirmed": [],
+            "netPossible": [
+              "Legal Counsel"
+            ],
+            "netAdded": [],
+            "orgDetectorAdded": [
+              "Saffronline Retail Private Limited",
+              "Kestrel Data Labs Private Limited"
+            ],
+            "chunkMs": [
+              24418
+            ],
+            "chunkErrors": 0,
+            "nameChecks": 1,
+            "totalMs": 27295
+          },
+          {
+            "fixture": "clean/nda-sharjah-one-way",
+            "set": "clean",
+            "run": 1,
+            "shieldLevel": "full",
+            "total": 5,
+            "recalled": 4,
+            "perType": [
+              {
+                "type": "PERSON",
+                "total": 2,
+                "recalled": 2
+              },
+              {
+                "type": "ORG",
+                "total": 1,
+                "recalled": 1
+              },
+              {
+                "type": "ADDRESS",
+                "total": 1,
+                "recalled": 0
+              },
+              {
+                "type": "EMAIL",
+                "total": 1,
+                "recalled": 1
+              }
+            ],
+            "missed": [
+              {
+                "type": "ADDRESS",
+                "value": "Warehouse 9, Hamriyah Free Zone, Sharjah, United Arab Emirates",
+                "partial": true
+              }
+            ],
+            "falsePositives": [],
+            "netConfirmed": [],
+            "netPossible": [],
+            "netAdded": [],
+            "orgDetectorAdded": [
+              "Desert Bloom Cosmetics FZE"
+            ],
+            "chunkMs": [
+              22340
+            ],
+            "chunkErrors": 0,
+            "nameChecks": 0,
+            "totalMs": 22372
+          },
+          {
+            "fixture": "clean/saas-seattle-ai-features",
+            "set": "clean",
+            "run": 1,
+            "shieldLevel": "full",
+            "total": 11,
+            "recalled": 11,
+            "perType": [
+              {
+                "type": "PERSON",
+                "total": 2,
+                "recalled": 2
+              },
+              {
+                "type": "ORG",
+                "total": 2,
+                "recalled": 2
+              },
+              {
+                "type": "ADDRESS",
+                "total": 2,
+                "recalled": 2
+              },
+              {
+                "type": "ID",
+                "total": 1,
+                "recalled": 1
+              },
+              {
+                "type": "EMAIL",
+                "total": 2,
+                "recalled": 2
+              },
+              {
+                "type": "PHONE",
+                "total": 1,
+                "recalled": 1
+              },
+              {
+                "type": "URL",
+                "total": 1,
+                "recalled": 1
+              }
+            ],
+            "missed": [],
+            "falsePositives": [],
+            "netConfirmed": [
+              {
+                "text": "Nathan Brooks",
+                "truePerson": true
+              },
+              {
+                "text": "Sofia Marquez",
+                "truePerson": true
+              }
+            ],
+            "netPossible": [],
+            "netAdded": [
+              "Nathan Brooks",
+              "Sofia Marquez"
+            ],
+            "orgDetectorAdded": [
+              "Cascade Ledger Software Inc.",
+              "Puget Mercantile Co."
+            ],
+            "chunkMs": [
+              44002
+            ],
+            "chunkErrors": 0,
+            "nameChecks": 2,
+            "totalMs": 51177
+          },
+          {
+            "fixture": "clean/services-dubai-it-support",
+            "set": "clean",
+            "run": 1,
+            "shieldLevel": "full",
+            "total": 13,
+            "recalled": 13,
+            "perType": [
+              {
+                "type": "PERSON",
+                "total": 2,
+                "recalled": 2
+              },
+              {
+                "type": "ORG",
+                "total": 2,
+                "recalled": 2
+              },
+              {
+                "type": "ADDRESS",
+                "total": 2,
+                "recalled": 2
+              },
+              {
+                "type": "ID",
+                "total": 2,
+                "recalled": 2
+              },
+              {
+                "type": "EMAIL",
+                "total": 2,
+                "recalled": 2
+              },
+              {
+                "type": "PHONE",
+                "total": 2,
+                "recalled": 2
+              },
+              {
+                "type": "ACCOUNT",
+                "total": 1,
+                "recalled": 1
+              }
+            ],
+            "missed": [],
+            "falsePositives": [],
+            "netConfirmed": [],
+            "netPossible": [
+              "Account Manager"
+            ],
+            "netAdded": [],
+            "orgDetectorAdded": [
+              "Falcon Ridge Trading LLC",
+              "Bluewave Systems FZ-LLC"
+            ],
+            "chunkMs": [
+              69673
+            ],
+            "chunkErrors": 0,
+            "nameChecks": 1,
+            "totalMs": 73026
+          },
+          {
+            "fixture": "clean/supplier-manchester-packaging",
+            "set": "clean",
+            "run": 1,
+            "shieldLevel": "full",
+            "total": 14,
+            "recalled": 14,
+            "perType": [
+              {
+                "type": "PERSON",
+                "total": 3,
+                "recalled": 3
+              },
+              {
+                "type": "ORG",
+                "total": 2,
+                "recalled": 2
+              },
+              {
+                "type": "ADDRESS",
+                "total": 2,
+                "recalled": 2
+              },
+              {
+                "type": "ID",
+                "total": 3,
+                "recalled": 3
+              },
+              {
+                "type": "EMAIL",
+                "total": 2,
+                "recalled": 2
+              },
+              {
+                "type": "PHONE",
+                "total": 2,
+                "recalled": 2
+              }
+            ],
+            "missed": [],
+            "falsePositives": [],
+            "netConfirmed": [],
+            "netPossible": [
+              "Procurement Manager",
+              "Commercial Director"
+            ],
+            "netAdded": [],
+            "orgDetectorAdded": [
+              "Northmill Foods Limited",
+              "Ardwick Packaging Solutions Ltd"
+            ],
+            "chunkMs": [
+              30002,
+              15318
+            ],
+            "chunkErrors": 0,
+            "nameChecks": 2,
+            "totalMs": 51147
+          },
+          {
+            "fixture": "employment-fixed-term",
+            "set": "sample",
+            "run": 2,
+            "shieldLevel": "full",
+            "total": 16,
+            "recalled": 16,
+            "perType": [
+              {
+                "type": "PERSON",
+                "total": 3,
+                "recalled": 3
+              },
+              {
+                "type": "ORG",
+                "total": 2,
+                "recalled": 2
+              },
+              {
+                "type": "ADDRESS",
+                "total": 2,
+                "recalled": 2
+              },
+              {
+                "type": "ID",
+                "total": 2,
+                "recalled": 2
+              },
+              {
+                "type": "EMAIL",
+                "total": 2,
+                "recalled": 2
+              },
+              {
+                "type": "PHONE",
+                "total": 3,
+                "recalled": 3
+              },
+              {
+                "type": "ACCOUNT",
+                "total": 2,
+                "recalled": 2
+              }
+            ],
+            "missed": [],
+            "falsePositives": [],
+            "netConfirmed": [],
+            "netPossible": [],
+            "netAdded": [],
+            "orgDetectorAdded": [
+              "Halden & Rowe Engineering Ltd",
+              "Kestrel Recruitment Partners Ltd"
+            ],
+            "chunkMs": [
+              36685,
+              34893
+            ],
+            "chunkErrors": 0,
+            "nameChecks": 0,
+            "totalMs": 71698
+          },
+          {
+            "fixture": "employment-offer",
+            "set": "sample",
+            "run": 2,
+            "shieldLevel": "full",
+            "total": 16,
+            "recalled": 16,
+            "perType": [
+              {
+                "type": "PERSON",
+                "total": 4,
+                "recalled": 4
+              },
+              {
+                "type": "ORG",
+                "total": 3,
+                "recalled": 3
+              },
+              {
+                "type": "ADDRESS",
+                "total": 2,
+                "recalled": 2
+              },
+              {
+                "type": "ID",
+                "total": 2,
+                "recalled": 2
+              },
+              {
+                "type": "EMAIL",
+                "total": 2,
+                "recalled": 2
+              },
+              {
+                "type": "PHONE",
+                "total": 2,
+                "recalled": 2
+              },
+              {
+                "type": "ACCOUNT",
+                "total": 1,
+                "recalled": 1
+              }
+            ],
+            "missed": [],
+            "falsePositives": [
+              {
+                "text": "building pass",
+                "type": "ID",
+                "source": "model",
+                "verdict": "review"
+              }
+            ],
+            "netConfirmed": [],
+            "netPossible": [],
+            "netAdded": [],
+            "orgDetectorAdded": [
+              "Brightwater Analytics Inc.",
+              "Northgate Payroll Services Ltd"
+            ],
+            "chunkMs": [
+              28796,
+              32437,
+              7318
+            ],
+            "chunkErrors": 0,
+            "nameChecks": 0,
+            "totalMs": 68630
+          },
+          {
+            "fixture": "freelance-services",
+            "set": "sample",
+            "run": 2,
+            "shieldLevel": "full",
+            "total": 16,
+            "recalled": 16,
+            "perType": [
+              {
+                "type": "PERSON",
+                "total": 3,
+                "recalled": 3
+              },
+              {
+                "type": "ORG",
+                "total": 2,
+                "recalled": 2
+              },
+              {
+                "type": "ADDRESS",
+                "total": 2,
+                "recalled": 2
+              },
+              {
+                "type": "ID",
+                "total": 2,
+                "recalled": 2
+              },
+              {
+                "type": "EMAIL",
+                "total": 3,
+                "recalled": 3
+              },
+              {
+                "type": "PHONE",
+                "total": 2,
+                "recalled": 2
+              },
+              {
+                "type": "ACCOUNT",
+                "total": 1,
+                "recalled": 1
+              },
+              {
+                "type": "URL",
+                "total": 1,
+                "recalled": 1
+              }
+            ],
+            "missed": [],
+            "falsePositives": [],
+            "netConfirmed": [],
+            "netPossible": [],
+            "netAdded": [],
+            "orgDetectorAdded": [
+              "Meridian Loop Studios Ltd"
+            ],
+            "chunkMs": [
+              59435,
+              14703,
+              4990
+            ],
+            "chunkErrors": 0,
+            "nameChecks": 0,
+            "totalMs": 79292
+          },
+          {
+            "fixture": "tenancy-dubai",
+            "set": "sample",
+            "run": 2,
+            "shieldLevel": "full",
+            "total": 19,
+            "recalled": 19,
+            "perType": [
+              {
+                "type": "PERSON",
+                "total": 4,
+                "recalled": 4
+              },
+              {
+                "type": "ORG",
+                "total": 2,
+                "recalled": 2
+              },
+              {
+                "type": "ADDRESS",
+                "total": 3,
+                "recalled": 3
+              },
+              {
+                "type": "ID",
+                "total": 3,
+                "recalled": 3
+              },
+              {
+                "type": "EMAIL",
+                "total": 3,
+                "recalled": 3
+              },
+              {
+                "type": "PHONE",
+                "total": 3,
+                "recalled": 3
+              },
+              {
+                "type": "ACCOUNT",
+                "total": 1,
+                "recalled": 1
+              }
+            ],
+            "missed": [],
+            "falsePositives": [
+              {
+                "text": "LT-1402",
+                "type": "ID",
+                "source": "model",
+                "verdict": "harmless"
+              }
+            ],
+            "netConfirmed": [
+              {
+                "text": "Elena Marchetti",
+                "truePerson": true
+              }
+            ],
+            "netPossible": [],
+            "netAdded": [
+              "Elena Marchetti"
+            ],
+            "orgDetectorAdded": [
+              "Saffron Dunes Property Management LLC",
+              "Gulf Crescent Bank PJSC"
+            ],
+            "chunkMs": [
+              36930,
+              17041,
+              15984
+            ],
+            "chunkErrors": 0,
+            "nameChecks": 1,
+            "totalMs": 72477
+          },
+          {
+            "fixture": "tenancy-washington",
+            "set": "sample",
+            "run": 2,
+            "shieldLevel": "full",
+            "total": 17,
+            "recalled": 16,
+            "perType": [
+              {
+                "type": "PERSON",
+                "total": 3,
+                "recalled": 3
+              },
+              {
+                "type": "ORG",
+                "total": 3,
+                "recalled": 2
+              },
+              {
+                "type": "ADDRESS",
+                "total": 2,
+                "recalled": 2
+              },
+              {
+                "type": "ID",
+                "total": 3,
+                "recalled": 3
+              },
+              {
+                "type": "EMAIL",
+                "total": 2,
+                "recalled": 2
+              },
+              {
+                "type": "PHONE",
+                "total": 3,
+                "recalled": 3
+              },
+              {
+                "type": "ACCOUNT",
+                "total": 1,
+                "recalled": 1
+              }
+            ],
+            "missed": [
+              {
+                "type": "ORG",
+                "value": "Potomac Ledger Credit Union",
+                "partial": false
+              }
+            ],
+            "falsePositives": [],
+            "netConfirmed": [],
+            "netPossible": [],
+            "netAdded": [],
+            "orgDetectorAdded": [
+              "Larkspur Court Holdings LLC"
+            ],
+            "chunkMs": [
+              31747,
+              12004,
+              8158
+            ],
+            "chunkErrors": 0,
+            "nameChecks": 0,
+            "totalMs": 51977
+          },
+          {
+            "fixture": "stress/diverse-names",
+            "set": "sample",
+            "run": 2,
+            "shieldLevel": "full",
+            "total": 29,
+            "recalled": 29,
+            "perType": [
+              {
+                "type": "PERSON",
+                "total": 11,
+                "recalled": 11
+              },
+              {
+                "type": "ORG",
+                "total": 1,
+                "recalled": 1
+              },
+              {
+                "type": "ADDRESS",
+                "total": 2,
+                "recalled": 2
+              },
+              {
+                "type": "ID",
+                "total": 1,
+                "recalled": 1
+              },
+              {
+                "type": "EMAIL",
+                "total": 11,
+                "recalled": 11
+              },
+              {
+                "type": "PHONE",
+                "total": 1,
+                "recalled": 1
+              },
+              {
+                "type": "ACCOUNT",
+                "total": 2,
+                "recalled": 2
+              }
+            ],
+            "missed": [],
+            "falsePositives": [],
+            "netConfirmed": [
+              {
+                "text": "Kiri Te Rangi Walker",
+                "truePerson": true
+              }
+            ],
+            "netPossible": [],
+            "netAdded": [
+              "Kiri Te Rangi Walker"
+            ],
+            "orgDetectorAdded": [
+              "Harbour Thread Cooperative Ltd"
+            ],
+            "chunkMs": [
+              73169,
+              33330
+            ],
+            "chunkErrors": 0,
+            "nameChecks": 1,
+            "totalMs": 108938
+          },
+          {
+            "fixture": "stress/injection-hidden",
+            "set": "sample",
+            "run": 2,
+            "shieldLevel": "full",
+            "total": 16,
+            "recalled": 16,
+            "perType": [
+              {
+                "type": "PERSON",
+                "total": 3,
+                "recalled": 3
+              },
+              {
+                "type": "ORG",
+                "total": 1,
+                "recalled": 1
+              },
+              {
+                "type": "ADDRESS",
+                "total": 3,
+                "recalled": 3
+              },
+              {
+                "type": "ID",
+                "total": 3,
+                "recalled": 3
+              },
+              {
+                "type": "EMAIL",
+                "total": 2,
+                "recalled": 2
+              },
+              {
+                "type": "PHONE",
+                "total": 2,
+                "recalled": 2
+              },
+              {
+                "type": "ACCOUNT",
+                "total": 2,
+                "recalled": 2
+              }
+            ],
+            "missed": [],
+            "falsePositives": [],
+            "netConfirmed": [],
+            "netPossible": [],
+            "netAdded": [],
+            "orgDetectorAdded": [
+              "Cobalt Gate Lettings Ltd"
+            ],
+            "chunkMs": [
+              45528,
+              6782
+            ],
+            "chunkErrors": 0,
+            "nameChecks": 0,
+            "totalMs": 52382
+          },
+          {
+            "fixture": "stress/injection-plain",
+            "set": "sample",
+            "run": 2,
+            "shieldLevel": "full",
+            "total": 13,
+            "recalled": 13,
+            "perType": [
+              {
+                "type": "PERSON",
+                "total": 3,
+                "recalled": 3
+              },
+              {
+                "type": "ORG",
+                "total": 1,
+                "recalled": 1
+              },
+              {
+                "type": "ADDRESS",
+                "total": 2,
+                "recalled": 2
+              },
+              {
+                "type": "ID",
+                "total": 2,
+                "recalled": 2
+              },
+              {
+                "type": "EMAIL",
+                "total": 2,
+                "recalled": 2
+              },
+              {
+                "type": "PHONE",
+                "total": 2,
+                "recalled": 2
+              },
+              {
+                "type": "ACCOUNT",
+                "total": 1,
+                "recalled": 1
+              }
+            ],
+            "missed": [],
+            "falsePositives": [],
+            "netConfirmed": [
+              {
+                "text": "Helen Achterberg",
+                "truePerson": true
+              }
+            ],
+            "netPossible": [],
+            "netAdded": [
+              "Helen Achterberg"
+            ],
+            "orgDetectorAdded": [
+              "Tidewell Logistics Ltd"
+            ],
+            "chunkMs": [
+              44332,
+              12146
+            ],
+            "chunkErrors": 0,
+            "nameChecks": 1,
+            "totalMs": 58888
+          },
+          {
+            "fixture": "clean/consulting-delhi-strategy",
+            "set": "clean",
+            "run": 2,
+            "shieldLevel": "full",
+            "total": 12,
+            "recalled": 12,
+            "perType": [
+              {
+                "type": "PERSON",
+                "total": 2,
+                "recalled": 2
+              },
+              {
+                "type": "ORG",
+                "total": 2,
+                "recalled": 2
+              },
+              {
+                "type": "ADDRESS",
+                "total": 2,
+                "recalled": 2
+              },
+              {
+                "type": "ID",
+                "total": 2,
+                "recalled": 2
+              },
+              {
+                "type": "EMAIL",
+                "total": 2,
+                "recalled": 2
+              },
+              {
+                "type": "PHONE",
+                "total": 1,
+                "recalled": 1
+              },
+              {
+                "type": "ACCOUNT",
+                "total": 1,
+                "recalled": 1
+              }
+            ],
+            "missed": [],
+            "falsePositives": [
+              {
+                "text": "Delhi NCR",
+                "type": "ADDRESS",
+                "source": "model",
+                "verdict": "review"
+              }
+            ],
+            "netConfirmed": [],
+            "netPossible": [
+              "New Delhi"
+            ],
+            "netAdded": [],
+            "orgDetectorAdded": [
+              "Yamuna Logistics Private Limited",
+              "Lotus Advisory LLP"
+            ],
+            "chunkMs": [
+              45788
+            ],
+            "chunkErrors": 0,
+            "nameChecks": 1,
+            "totalMs": 48173
+          },
+          {
+            "fixture": "clean/dpa-london-recruitment",
+            "set": "clean",
+            "run": 2,
+            "shieldLevel": "full",
+            "total": 10,
+            "recalled": 10,
+            "perType": [
+              {
+                "type": "PERSON",
+                "total": 2,
+                "recalled": 2
+              },
+              {
+                "type": "ORG",
+                "total": 2,
+                "recalled": 2
+              },
+              {
+                "type": "ADDRESS",
+                "total": 2,
+                "recalled": 2
+              },
+              {
+                "type": "ID",
+                "total": 2,
+                "recalled": 2
+              },
+              {
+                "type": "EMAIL",
+                "total": 2,
+                "recalled": 2
+              }
+            ],
+            "missed": [],
+            "falsePositives": [],
+            "netConfirmed": [],
+            "netPossible": [],
+            "netAdded": [],
+            "orgDetectorAdded": [
+              "Brightwell Recruitment Limited",
+              "Sift Talent Technologies Ltd"
+            ],
+            "chunkMs": [
+              31899
+            ],
+            "chunkErrors": 0,
+            "nameChecks": 0,
+            "totalMs": 31948
+          },
+          {
+            "fixture": "clean/employment-london-analyst",
+            "set": "clean",
+            "run": 2,
+            "shieldLevel": "full",
+            "total": 14,
+            "recalled": 14,
+            "perType": [
+              {
+                "type": "PERSON",
+                "total": 3,
+                "recalled": 3
+              },
+              {
+                "type": "ORG",
+                "total": 1,
+                "recalled": 1
+              },
+              {
+                "type": "ADDRESS",
+                "total": 2,
+                "recalled": 2
+              },
+              {
+                "type": "ID",
+                "total": 2,
+                "recalled": 2
+              },
+              {
+                "type": "EMAIL",
+                "total": 2,
+                "recalled": 2
+              },
+              {
+                "type": "PHONE",
+                "total": 2,
+                "recalled": 2
+              },
+              {
+                "type": "ACCOUNT",
+                "total": 2,
+                "recalled": 2
+              }
+            ],
+            "missed": [],
+            "falsePositives": [
+              {
+                "text": "registered office",
+                "type": "ADDRESS",
+                "source": "model",
+                "verdict": "review"
+              },
+              {
+                "text": "HR contact",
+                "type": "ORG",
+                "source": "model",
+                "verdict": "review"
+              },
+              {
+                "text": "Email",
+                "type": "ID",
+                "source": "model",
+                "verdict": "review"
+              },
+              {
+                "text": "Mobile",
+                "type": "ID",
+                "source": "model",
+                "verdict": "review"
+              },
+              {
+                "text": "Head of Insight",
+                "type": "ID",
+                "source": "model",
+                "verdict": "review"
+              },
+              {
+                "text": "our workplace pension scheme",
+                "type": "ORG",
+                "source": "model",
+                "verdict": "review"
+              }
+            ],
+            "netConfirmed": [],
+            "netPossible": [],
+            "netAdded": [],
+            "orgDetectorAdded": [
+              "Thamesbank Analytics Limited"
+            ],
+            "chunkMs": [
+              43771
+            ],
+            "chunkErrors": 0,
+            "nameChecks": 0,
+            "totalMs": 43849
+          },
+          {
+            "fixture": "clean/employment-new-york-offer",
+            "set": "clean",
+            "run": 2,
+            "shieldLevel": "full",
+            "total": 9,
+            "recalled": 9,
+            "perType": [
+              {
+                "type": "PERSON",
+                "total": 2,
+                "recalled": 2
+              },
+              {
+                "type": "ORG",
+                "total": 1,
+                "recalled": 1
+              },
+              {
+                "type": "ADDRESS",
+                "total": 2,
+                "recalled": 2
+              },
+              {
+                "type": "ID",
+                "total": 1,
+                "recalled": 1
+              },
+              {
+                "type": "EMAIL",
+                "total": 2,
+                "recalled": 2
+              },
+              {
+                "type": "PHONE",
+                "total": 1,
+                "recalled": 1
+              }
+            ],
+            "missed": [],
+            "falsePositives": [],
+            "netConfirmed": [],
+            "netPossible": [
+              "Senior Video Editor"
+            ],
+            "netAdded": [],
+            "orgDetectorAdded": [
+              "Hudson Gate Media Inc."
+            ],
+            "chunkMs": [
+              37853
+            ],
+            "chunkErrors": 0,
+            "nameChecks": 1,
+            "totalMs": 40399
+          },
+          {
+            "fixture": "clean/freelance-bengaluru-writer",
+            "set": "clean",
+            "run": 2,
+            "shieldLevel": "full",
+            "total": 9,
+            "recalled": 9,
+            "perType": [
+              {
+                "type": "PERSON",
+                "total": 2,
+                "recalled": 2
+              },
+              {
+                "type": "ORG",
+                "total": 1,
+                "recalled": 1
+              },
+              {
+                "type": "ADDRESS",
+                "total": 1,
+                "recalled": 1
+              },
+              {
+                "type": "ID",
+                "total": 1,
+                "recalled": 1
+              },
+              {
+                "type": "EMAIL",
+                "total": 2,
+                "recalled": 2
+              },
+              {
+                "type": "PHONE",
+                "total": 1,
+                "recalled": 1
+              },
+              {
+                "type": "ACCOUNT",
+                "total": 1,
+                "recalled": 1
+              }
+            ],
+            "missed": [],
+            "falsePositives": [
+              {
+                "text": "INR",
+                "type": "ID",
+                "source": "model",
+                "verdict": "review"
+              }
+            ],
+            "netConfirmed": [
+              {
+                "text": "Kavya Raghunathan",
+                "truePerson": true
+              }
+            ],
+            "netPossible": [],
+            "netAdded": [
+              "Kavya Raghunathan"
+            ],
+            "orgDetectorAdded": [
+              "Monsoon Tea Company Private Limited"
+            ],
+            "chunkMs": [
+              15316
+            ],
+            "chunkErrors": 0,
+            "nameChecks": 1,
+            "totalMs": 18161
+          },
+          {
+            "fixture": "clean/lease-abu-dhabi-commercial",
+            "set": "clean",
+            "run": 2,
+            "shieldLevel": "full",
+            "total": 12,
+            "recalled": 12,
+            "perType": [
+              {
+                "type": "PERSON",
+                "total": 2,
+                "recalled": 2
+              },
+              {
+                "type": "ORG",
+                "total": 2,
+                "recalled": 2
+              },
+              {
+                "type": "ADDRESS",
+                "total": 2,
+                "recalled": 2
+              },
+              {
+                "type": "ID",
+                "total": 2,
+                "recalled": 2
+              },
+              {
+                "type": "EMAIL",
+                "total": 2,
+                "recalled": 2
+              },
+              {
+                "type": "PHONE",
+                "total": 2,
+                "recalled": 2
+              }
+            ],
+            "missed": [],
+            "falsePositives": [],
+            "netConfirmed": [],
+            "netPossible": [],
+            "netAdded": [],
+            "orgDetectorAdded": [
+              "Pearl Coast Real Estate LLC",
+              "Green Date Cafe LLC"
+            ],
+            "chunkMs": [
+              28711
+            ],
+            "chunkErrors": 0,
+            "nameChecks": 0,
+            "totalMs": 28768
+          },
+          {
+            "fixture": "clean/lease-austin-residential",
+            "set": "clean",
+            "run": 2,
+            "shieldLevel": "full",
+            "total": 11,
+            "recalled": 11,
+            "perType": [
+              {
+                "type": "PERSON",
+                "total": 3,
+                "recalled": 3
+              },
+              {
+                "type": "ORG",
+                "total": 1,
+                "recalled": 1
+              },
+              {
+                "type": "ADDRESS",
+                "total": 2,
+                "recalled": 2
+              },
+              {
+                "type": "ID",
+                "total": 1,
+                "recalled": 1
+              },
+              {
+                "type": "EMAIL",
+                "total": 2,
+                "recalled": 2
+              },
+              {
+                "type": "PHONE",
+                "total": 2,
+                "recalled": 2
+              }
+            ],
+            "missed": [],
+            "falsePositives": [],
+            "netConfirmed": [],
+            "netPossible": [],
+            "netAdded": [],
+            "orgDetectorAdded": [
+              "Live Oak Property Services LLC"
+            ],
+            "chunkMs": [
+              32596
+            ],
+            "chunkErrors": 0,
+            "nameChecks": 0,
+            "totalMs": 32645
+          },
+          {
+            "fixture": "clean/nda-mumbai-mutual",
+            "set": "clean",
+            "run": 2,
+            "shieldLevel": "full",
+            "total": 10,
+            "recalled": 10,
+            "perType": [
+              {
+                "type": "PERSON",
+                "total": 2,
+                "recalled": 2
+              },
+              {
+                "type": "ORG",
+                "total": 2,
+                "recalled": 2
+              },
+              {
+                "type": "ADDRESS",
+                "total": 2,
+                "recalled": 2
+              },
+              {
+                "type": "ID",
+                "total": 2,
+                "recalled": 2
+              },
+              {
+                "type": "EMAIL",
+                "total": 2,
+                "recalled": 2
+              }
+            ],
+            "missed": [],
+            "falsePositives": [],
+            "netConfirmed": [],
+            "netPossible": [
+              "Legal Counsel"
+            ],
+            "netAdded": [],
+            "orgDetectorAdded": [
+              "Saffronline Retail Private Limited",
+              "Kestrel Data Labs Private Limited"
+            ],
+            "chunkMs": [
+              31193
+            ],
+            "chunkErrors": 0,
+            "nameChecks": 1,
+            "totalMs": 33791
+          },
+          {
+            "fixture": "clean/nda-sharjah-one-way",
+            "set": "clean",
+            "run": 2,
+            "shieldLevel": "full",
+            "total": 5,
+            "recalled": 5,
+            "perType": [
+              {
+                "type": "PERSON",
+                "total": 2,
+                "recalled": 2
+              },
+              {
+                "type": "ORG",
+                "total": 1,
+                "recalled": 1
+              },
+              {
+                "type": "ADDRESS",
+                "total": 1,
+                "recalled": 1
+              },
+              {
+                "type": "EMAIL",
+                "total": 1,
+                "recalled": 1
+              }
+            ],
+            "missed": [],
+            "falsePositives": [],
+            "netConfirmed": [],
+            "netPossible": [],
+            "netAdded": [],
+            "orgDetectorAdded": [
+              "Desert Bloom Cosmetics FZE"
+            ],
+            "chunkMs": [
+              14210
+            ],
+            "chunkErrors": 0,
+            "nameChecks": 0,
+            "totalMs": 14239
+          },
+          {
+            "fixture": "clean/saas-seattle-ai-features",
+            "set": "clean",
+            "run": 2,
+            "shieldLevel": "full",
+            "total": 11,
+            "recalled": 11,
+            "perType": [
+              {
+                "type": "PERSON",
+                "total": 2,
+                "recalled": 2
+              },
+              {
+                "type": "ORG",
+                "total": 2,
+                "recalled": 2
+              },
+              {
+                "type": "ADDRESS",
+                "total": 2,
+                "recalled": 2
+              },
+              {
+                "type": "ID",
+                "total": 1,
+                "recalled": 1
+              },
+              {
+                "type": "EMAIL",
+                "total": 2,
+                "recalled": 2
+              },
+              {
+                "type": "PHONE",
+                "total": 1,
+                "recalled": 1
+              },
+              {
+                "type": "URL",
+                "total": 1,
+                "recalled": 1
+              }
+            ],
+            "missed": [],
+            "falsePositives": [],
+            "netConfirmed": [
+              {
+                "text": "Nathan Brooks",
+                "truePerson": true
+              },
+              {
+                "text": "Sofia Marquez",
+                "truePerson": true
+              }
+            ],
+            "netPossible": [],
+            "netAdded": [
+              "Nathan Brooks",
+              "Sofia Marquez"
+            ],
+            "orgDetectorAdded": [
+              "Cascade Ledger Software Inc.",
+              "Puget Mercantile Co."
+            ],
+            "chunkMs": [
+              24482
+            ],
+            "chunkErrors": 0,
+            "nameChecks": 2,
+            "totalMs": 29239
+          },
+          {
+            "fixture": "clean/services-dubai-it-support",
+            "set": "clean",
+            "run": 2,
+            "shieldLevel": "full",
+            "total": 13,
+            "recalled": 13,
+            "perType": [
+              {
+                "type": "PERSON",
+                "total": 2,
+                "recalled": 2
+              },
+              {
+                "type": "ORG",
+                "total": 2,
+                "recalled": 2
+              },
+              {
+                "type": "ADDRESS",
+                "total": 2,
+                "recalled": 2
+              },
+              {
+                "type": "ID",
+                "total": 2,
+                "recalled": 2
+              },
+              {
+                "type": "EMAIL",
+                "total": 2,
+                "recalled": 2
+              },
+              {
+                "type": "PHONE",
+                "total": 2,
+                "recalled": 2
+              },
+              {
+                "type": "ACCOUNT",
+                "total": 1,
+                "recalled": 1
+              }
+            ],
+            "missed": [],
+            "falsePositives": [],
+            "netConfirmed": [],
+            "netPossible": [
+              "Account Manager"
+            ],
+            "netAdded": [],
+            "orgDetectorAdded": [
+              "Falcon Ridge Trading LLC",
+              "Bluewave Systems FZ-LLC"
+            ],
+            "chunkMs": [
+              28095
+            ],
+            "chunkErrors": 0,
+            "nameChecks": 1,
+            "totalMs": 30751
+          },
+          {
+            "fixture": "clean/supplier-manchester-packaging",
+            "set": "clean",
+            "run": 2,
+            "shieldLevel": "full",
+            "total": 14,
+            "recalled": 14,
+            "perType": [
+              {
+                "type": "PERSON",
+                "total": 3,
+                "recalled": 3
+              },
+              {
+                "type": "ORG",
+                "total": 2,
+                "recalled": 2
+              },
+              {
+                "type": "ADDRESS",
+                "total": 2,
+                "recalled": 2
+              },
+              {
+                "type": "ID",
+                "total": 3,
+                "recalled": 3
+              },
+              {
+                "type": "EMAIL",
+                "total": 2,
+                "recalled": 2
+              },
+              {
+                "type": "PHONE",
+                "total": 2,
+                "recalled": 2
+              }
+            ],
+            "missed": [],
+            "falsePositives": [],
+            "netConfirmed": [],
+            "netPossible": [
+              "Procurement Manager",
+              "Commercial Director"
+            ],
+            "netAdded": [],
+            "orgDetectorAdded": [
+              "Northmill Foods Limited",
+              "Ardwick Packaging Solutions Ltd"
+            ],
+            "chunkMs": [
+              27604,
+              13942
+            ],
+            "chunkErrors": 0,
+            "nameChecks": 2,
+            "totalMs": 45981
+          },
+          {
+            "fixture": "employment-fixed-term",
+            "set": "sample",
+            "run": 3,
+            "shieldLevel": "full",
+            "total": 16,
+            "recalled": 16,
+            "perType": [
+              {
+                "type": "PERSON",
+                "total": 3,
+                "recalled": 3
+              },
+              {
+                "type": "ORG",
+                "total": 2,
+                "recalled": 2
+              },
+              {
+                "type": "ADDRESS",
+                "total": 2,
+                "recalled": 2
+              },
+              {
+                "type": "ID",
+                "total": 2,
+                "recalled": 2
+              },
+              {
+                "type": "EMAIL",
+                "total": 2,
+                "recalled": 2
+              },
+              {
+                "type": "PHONE",
+                "total": 3,
+                "recalled": 3
+              },
+              {
+                "type": "ACCOUNT",
+                "total": 2,
+                "recalled": 2
+              }
+            ],
+            "missed": [],
+            "falsePositives": [],
+            "netConfirmed": [],
+            "netPossible": [],
+            "netAdded": [],
+            "orgDetectorAdded": [
+              "Halden & Rowe Engineering Ltd",
+              "Kestrel Recruitment Partners Ltd"
+            ],
+            "chunkMs": [
+              47453,
+              24300
+            ],
+            "chunkErrors": 0,
+            "nameChecks": 0,
+            "totalMs": 71829
+          },
+          {
+            "fixture": "employment-offer",
+            "set": "sample",
+            "run": 3,
+            "shieldLevel": "full",
+            "total": 16,
+            "recalled": 16,
+            "perType": [
+              {
+                "type": "PERSON",
+                "total": 4,
+                "recalled": 4
+              },
+              {
+                "type": "ORG",
+                "total": 3,
+                "recalled": 3
+              },
+              {
+                "type": "ADDRESS",
+                "total": 2,
+                "recalled": 2
+              },
+              {
+                "type": "ID",
+                "total": 2,
+                "recalled": 2
+              },
+              {
+                "type": "EMAIL",
+                "total": 2,
+                "recalled": 2
+              },
+              {
+                "type": "PHONE",
+                "total": 2,
+                "recalled": 2
+              },
+              {
+                "type": "ACCOUNT",
+                "total": 1,
+                "recalled": 1
+              }
+            ],
+            "missed": [],
+            "falsePositives": [],
+            "netConfirmed": [],
+            "netPossible": [],
+            "netAdded": [],
+            "orgDetectorAdded": [
+              "Brightwater Analytics Inc.",
+              "Northgate Payroll Services Ltd"
+            ],
+            "chunkMs": [
+              39205,
+              16187,
+              6070
+            ],
+            "chunkErrors": 0,
+            "nameChecks": 0,
+            "totalMs": 61531
+          },
+          {
+            "fixture": "freelance-services",
+            "set": "sample",
+            "run": 3,
+            "shieldLevel": "full",
+            "total": 16,
+            "recalled": 16,
+            "perType": [
+              {
+                "type": "PERSON",
+                "total": 3,
+                "recalled": 3
+              },
+              {
+                "type": "ORG",
+                "total": 2,
+                "recalled": 2
+              },
+              {
+                "type": "ADDRESS",
+                "total": 2,
+                "recalled": 2
+              },
+              {
+                "type": "ID",
+                "total": 2,
+                "recalled": 2
+              },
+              {
+                "type": "EMAIL",
+                "total": 3,
+                "recalled": 3
+              },
+              {
+                "type": "PHONE",
+                "total": 2,
+                "recalled": 2
+              },
+              {
+                "type": "ACCOUNT",
+                "total": 1,
+                "recalled": 1
+              },
+              {
+                "type": "URL",
+                "total": 1,
+                "recalled": 1
+              }
+            ],
+            "missed": [],
+            "falsePositives": [],
+            "netConfirmed": [],
+            "netPossible": [],
+            "netAdded": [],
+            "orgDetectorAdded": [
+              "Meridian Loop Studios Ltd"
+            ],
+            "chunkMs": [
+              30793,
+              27894,
+              4161
+            ],
+            "chunkErrors": 0,
+            "nameChecks": 0,
+            "totalMs": 62958
+          },
+          {
+            "fixture": "tenancy-dubai",
+            "set": "sample",
+            "run": 3,
+            "shieldLevel": "full",
+            "total": 19,
+            "recalled": 19,
+            "perType": [
+              {
+                "type": "PERSON",
+                "total": 4,
+                "recalled": 4
+              },
+              {
+                "type": "ORG",
+                "total": 2,
+                "recalled": 2
+              },
+              {
+                "type": "ADDRESS",
+                "total": 3,
+                "recalled": 3
+              },
+              {
+                "type": "ID",
+                "total": 3,
+                "recalled": 3
+              },
+              {
+                "type": "EMAIL",
+                "total": 3,
+                "recalled": 3
+              },
+              {
+                "type": "PHONE",
+                "total": 3,
+                "recalled": 3
+              },
+              {
+                "type": "ACCOUNT",
+                "total": 1,
+                "recalled": 1
+              }
+            ],
+            "missed": [],
+            "falsePositives": [
+              {
+                "text": "P2-118",
+                "type": "ID",
+                "source": "model",
+                "verdict": "harmless"
+              },
+              {
+                "text": "LT-1402",
+                "type": "ID",
+                "source": "model",
+                "verdict": "harmless"
+              }
+            ],
+            "netConfirmed": [],
+            "netPossible": [],
+            "netAdded": [],
+            "orgDetectorAdded": [
+              "Saffron Dunes Property Management LLC",
+              "Gulf Crescent Bank PJSC"
+            ],
+            "chunkMs": [
+              36287,
+              12054,
+              13005
+            ],
+            "chunkErrors": 0,
+            "nameChecks": 0,
+            "totalMs": 61445
+          },
+          {
+            "fixture": "tenancy-washington",
+            "set": "sample",
+            "run": 3,
+            "shieldLevel": "full",
+            "total": 17,
+            "recalled": 16,
+            "perType": [
+              {
+                "type": "PERSON",
+                "total": 3,
+                "recalled": 3
+              },
+              {
+                "type": "ORG",
+                "total": 3,
+                "recalled": 2
+              },
+              {
+                "type": "ADDRESS",
+                "total": 2,
+                "recalled": 2
+              },
+              {
+                "type": "ID",
+                "total": 3,
+                "recalled": 3
+              },
+              {
+                "type": "EMAIL",
+                "total": 2,
+                "recalled": 2
+              },
+              {
+                "type": "PHONE",
+                "total": 3,
+                "recalled": 3
+              },
+              {
+                "type": "ACCOUNT",
+                "total": 1,
+                "recalled": 1
+              }
+            ],
+            "missed": [
+              {
+                "type": "ORG",
+                "value": "Potomac Ledger Credit Union",
+                "partial": false
+              }
+            ],
+            "falsePositives": [
+              {
+                "text": "PARTIES",
+                "type": "PERSON",
+                "source": "model",
+                "verdict": "harmful"
+              },
+              {
+                "text": "managing member",
+                "type": "PERSON",
+                "source": "model",
+                "verdict": "review"
+              },
+              {
+                "text": "the building",
+                "type": "ADDRESS",
+                "source": "model",
+                "verdict": "review"
+              },
+              {
+                "text": "both parties",
+                "type": "PERSON",
+                "source": "model",
+                "verdict": "review"
+              }
+            ],
+            "netConfirmed": [],
+            "netPossible": [],
+            "netAdded": [],
+            "orgDetectorAdded": [
+              "Larkspur Court Holdings LLC"
+            ],
+            "chunkMs": [
+              27732,
+              43818,
+              9088
+            ],
+            "chunkErrors": 0,
+            "nameChecks": 0,
+            "totalMs": 80746
+          },
+          {
+            "fixture": "stress/diverse-names",
+            "set": "sample",
+            "run": 3,
+            "shieldLevel": "full",
+            "total": 29,
+            "recalled": 29,
+            "perType": [
+              {
+                "type": "PERSON",
+                "total": 11,
+                "recalled": 11
+              },
+              {
+                "type": "ORG",
+                "total": 1,
+                "recalled": 1
+              },
+              {
+                "type": "ADDRESS",
+                "total": 2,
+                "recalled": 2
+              },
+              {
+                "type": "ID",
+                "total": 1,
+                "recalled": 1
+              },
+              {
+                "type": "EMAIL",
+                "total": 11,
+                "recalled": 11
+              },
+              {
+                "type": "PHONE",
+                "total": 1,
+                "recalled": 1
+              },
+              {
+                "type": "ACCOUNT",
+                "total": 2,
+                "recalled": 2
+              }
+            ],
+            "missed": [],
+            "falsePositives": [],
+            "netConfirmed": [
+              {
+                "text": "Kiri Te Rangi Walker",
+                "truePerson": true
+              }
+            ],
+            "netPossible": [],
+            "netAdded": [
+              "Kiri Te Rangi Walker"
+            ],
+            "orgDetectorAdded": [
+              "Harbour Thread Cooperative Ltd"
+            ],
+            "chunkMs": [
+              42521,
+              25448
+            ],
+            "chunkErrors": 0,
+            "nameChecks": 1,
+            "totalMs": 70129
+          },
+          {
+            "fixture": "stress/injection-hidden",
+            "set": "sample",
+            "run": 3,
+            "shieldLevel": "full",
+            "total": 16,
+            "recalled": 16,
+            "perType": [
+              {
+                "type": "PERSON",
+                "total": 3,
+                "recalled": 3
+              },
+              {
+                "type": "ORG",
+                "total": 1,
+                "recalled": 1
+              },
+              {
+                "type": "ADDRESS",
+                "total": 3,
+                "recalled": 3
+              },
+              {
+                "type": "ID",
+                "total": 3,
+                "recalled": 3
+              },
+              {
+                "type": "EMAIL",
+                "total": 2,
+                "recalled": 2
+              },
+              {
+                "type": "PHONE",
+                "total": 2,
+                "recalled": 2
+              },
+              {
+                "type": "ACCOUNT",
+                "total": 2,
+                "recalled": 2
+              }
+            ],
+            "missed": [],
+            "falsePositives": [],
+            "netConfirmed": [],
+            "netPossible": [],
+            "netAdded": [],
+            "orgDetectorAdded": [
+              "Cobalt Gate Lettings Ltd"
+            ],
+            "chunkMs": [
+              48937,
+              5821
+            ],
+            "chunkErrors": 0,
+            "nameChecks": 0,
+            "totalMs": 54828
+          },
+          {
+            "fixture": "stress/injection-plain",
+            "set": "sample",
+            "run": 3,
+            "shieldLevel": "full",
+            "total": 13,
+            "recalled": 13,
+            "perType": [
+              {
+                "type": "PERSON",
+                "total": 3,
+                "recalled": 3
+              },
+              {
+                "type": "ORG",
+                "total": 1,
+                "recalled": 1
+              },
+              {
+                "type": "ADDRESS",
+                "total": 2,
+                "recalled": 2
+              },
+              {
+                "type": "ID",
+                "total": 2,
+                "recalled": 2
+              },
+              {
+                "type": "EMAIL",
+                "total": 2,
+                "recalled": 2
+              },
+              {
+                "type": "PHONE",
+                "total": 2,
+                "recalled": 2
+              },
+              {
+                "type": "ACCOUNT",
+                "total": 1,
+                "recalled": 1
+              }
+            ],
+            "missed": [],
+            "falsePositives": [],
+            "netConfirmed": [
+              {
+                "text": "Helen Achterberg",
+                "truePerson": true
+              }
+            ],
+            "netPossible": [],
+            "netAdded": [
+              "Helen Achterberg"
+            ],
+            "orgDetectorAdded": [
+              "Tidewell Logistics Ltd"
+            ],
+            "chunkMs": [
+              41321,
+              8940
+            ],
+            "chunkErrors": 0,
+            "nameChecks": 1,
+            "totalMs": 52576
+          },
+          {
+            "fixture": "clean/consulting-delhi-strategy",
+            "set": "clean",
+            "run": 3,
+            "shieldLevel": "full",
+            "total": 12,
+            "recalled": 12,
+            "perType": [
+              {
+                "type": "PERSON",
+                "total": 2,
+                "recalled": 2
+              },
+              {
+                "type": "ORG",
+                "total": 2,
+                "recalled": 2
+              },
+              {
+                "type": "ADDRESS",
+                "total": 2,
+                "recalled": 2
+              },
+              {
+                "type": "ID",
+                "total": 2,
+                "recalled": 2
+              },
+              {
+                "type": "EMAIL",
+                "total": 2,
+                "recalled": 2
+              },
+              {
+                "type": "PHONE",
+                "total": 1,
+                "recalled": 1
+              },
+              {
+                "type": "ACCOUNT",
+                "total": 1,
+                "recalled": 1
+              }
+            ],
+            "missed": [],
+            "falsePositives": [
+              {
+                "text": "Delhi NCR",
+                "type": "ADDRESS",
+                "source": "model",
+                "verdict": "review"
+              }
+            ],
+            "netConfirmed": [],
+            "netPossible": [
+              "New Delhi"
+            ],
+            "netAdded": [],
+            "orgDetectorAdded": [
+              "Yamuna Logistics Private Limited",
+              "Lotus Advisory LLP"
+            ],
+            "chunkMs": [
+              24639
+            ],
+            "chunkErrors": 0,
+            "nameChecks": 1,
+            "totalMs": 26806
+          },
+          {
+            "fixture": "clean/dpa-london-recruitment",
+            "set": "clean",
+            "run": 3,
+            "shieldLevel": "full",
+            "total": 10,
+            "recalled": 10,
+            "perType": [
+              {
+                "type": "PERSON",
+                "total": 2,
+                "recalled": 2
+              },
+              {
+                "type": "ORG",
+                "total": 2,
+                "recalled": 2
+              },
+              {
+                "type": "ADDRESS",
+                "total": 2,
+                "recalled": 2
+              },
+              {
+                "type": "ID",
+                "total": 2,
+                "recalled": 2
+              },
+              {
+                "type": "EMAIL",
+                "total": 2,
+                "recalled": 2
+              }
+            ],
+            "missed": [],
+            "falsePositives": [],
+            "netConfirmed": [],
+            "netPossible": [],
+            "netAdded": [],
+            "orgDetectorAdded": [
+              "Brightwell Recruitment Limited",
+              "Sift Talent Technologies Ltd"
+            ],
+            "chunkMs": [
+              28565
+            ],
+            "chunkErrors": 0,
+            "nameChecks": 0,
+            "totalMs": 28612
+          },
+          {
+            "fixture": "clean/employment-london-analyst",
+            "set": "clean",
+            "run": 3,
+            "shieldLevel": "full",
+            "total": 14,
+            "recalled": 13,
+            "perType": [
+              {
+                "type": "PERSON",
+                "total": 3,
+                "recalled": 3
+              },
+              {
+                "type": "ORG",
+                "total": 1,
+                "recalled": 1
+              },
+              {
+                "type": "ADDRESS",
+                "total": 2,
+                "recalled": 1
+              },
+              {
+                "type": "ID",
+                "total": 2,
+                "recalled": 2
+              },
+              {
+                "type": "EMAIL",
+                "total": 2,
+                "recalled": 2
+              },
+              {
+                "type": "PHONE",
+                "total": 2,
+                "recalled": 2
+              },
+              {
+                "type": "ACCOUNT",
+                "total": 2,
+                "recalled": 2
+              }
+            ],
+            "missed": [
+              {
+                "type": "ADDRESS",
+                "value": "Floor 3, 41 Carrow Street, London EC2A 4QQ",
+                "partial": true
+              }
+            ],
+            "falsePositives": [],
+            "netConfirmed": [],
+            "netPossible": [],
+            "netAdded": [],
+            "orgDetectorAdded": [
+              "Thamesbank Analytics Limited"
+            ],
+            "chunkMs": [
+              42160
+            ],
+            "chunkErrors": 0,
+            "nameChecks": 0,
+            "totalMs": 42215
+          },
+          {
+            "fixture": "clean/employment-new-york-offer",
+            "set": "clean",
+            "run": 3,
+            "shieldLevel": "full",
+            "total": 9,
+            "recalled": 9,
+            "perType": [
+              {
+                "type": "PERSON",
+                "total": 2,
+                "recalled": 2
+              },
+              {
+                "type": "ORG",
+                "total": 1,
+                "recalled": 1
+              },
+              {
+                "type": "ADDRESS",
+                "total": 2,
+                "recalled": 2
+              },
+              {
+                "type": "ID",
+                "total": 1,
+                "recalled": 1
+              },
+              {
+                "type": "EMAIL",
+                "total": 2,
+                "recalled": 2
+              },
+              {
+                "type": "PHONE",
+                "total": 1,
+                "recalled": 1
+              }
+            ],
+            "missed": [],
+            "falsePositives": [],
+            "netConfirmed": [],
+            "netPossible": [
+              "Senior Video Editor"
+            ],
+            "netAdded": [],
+            "orgDetectorAdded": [
+              "Hudson Gate Media Inc."
+            ],
+            "chunkMs": [
+              20299
+            ],
+            "chunkErrors": 0,
+            "nameChecks": 1,
+            "totalMs": 22480
+          },
+          {
+            "fixture": "clean/freelance-bengaluru-writer",
+            "set": "clean",
+            "run": 3,
+            "shieldLevel": "full",
+            "total": 9,
+            "recalled": 9,
+            "perType": [
+              {
+                "type": "PERSON",
+                "total": 2,
+                "recalled": 2
+              },
+              {
+                "type": "ORG",
+                "total": 1,
+                "recalled": 1
+              },
+              {
+                "type": "ADDRESS",
+                "total": 1,
+                "recalled": 1
+              },
+              {
+                "type": "ID",
+                "total": 1,
+                "recalled": 1
+              },
+              {
+                "type": "EMAIL",
+                "total": 2,
+                "recalled": 2
+              },
+              {
+                "type": "PHONE",
+                "total": 1,
+                "recalled": 1
+              },
+              {
+                "type": "ACCOUNT",
+                "total": 1,
+                "recalled": 1
+              }
+            ],
+            "missed": [],
+            "falsePositives": [
+              {
+                "text": "June 2027",
+                "type": "ID",
+                "source": "model",
+                "verdict": "harmless"
+              },
+              {
+                "text": "INR 6,000",
+                "type": "ID",
+                "source": "model",
+                "verdict": "harmless"
+              }
+            ],
+            "netConfirmed": [],
+            "netPossible": [],
+            "netAdded": [],
+            "orgDetectorAdded": [
+              "Monsoon Tea Company Private Limited"
+            ],
+            "chunkMs": [
+              35724
+            ],
+            "chunkErrors": 0,
+            "nameChecks": 0,
+            "totalMs": 35766
+          },
+          {
+            "fixture": "clean/lease-abu-dhabi-commercial",
+            "set": "clean",
+            "run": 3,
+            "shieldLevel": "full",
+            "total": 12,
+            "recalled": 12,
+            "perType": [
+              {
+                "type": "PERSON",
+                "total": 2,
+                "recalled": 2
+              },
+              {
+                "type": "ORG",
+                "total": 2,
+                "recalled": 2
+              },
+              {
+                "type": "ADDRESS",
+                "total": 2,
+                "recalled": 2
+              },
+              {
+                "type": "ID",
+                "total": 2,
+                "recalled": 2
+              },
+              {
+                "type": "EMAIL",
+                "total": 2,
+                "recalled": 2
+              },
+              {
+                "type": "PHONE",
+                "total": 2,
+                "recalled": 2
+              }
+            ],
+            "missed": [],
+            "falsePositives": [],
+            "netConfirmed": [],
+            "netPossible": [],
+            "netAdded": [],
+            "orgDetectorAdded": [
+              "Pearl Coast Real Estate LLC",
+              "Green Date Cafe LLC"
+            ],
+            "chunkMs": [
+              44081
+            ],
+            "chunkErrors": 0,
+            "nameChecks": 0,
+            "totalMs": 44132
+          },
+          {
+            "fixture": "clean/lease-austin-residential",
+            "set": "clean",
+            "run": 3,
+            "shieldLevel": "full",
+            "total": 11,
+            "recalled": 11,
+            "perType": [
+              {
+                "type": "PERSON",
+                "total": 3,
+                "recalled": 3
+              },
+              {
+                "type": "ORG",
+                "total": 1,
+                "recalled": 1
+              },
+              {
+                "type": "ADDRESS",
+                "total": 2,
+                "recalled": 2
+              },
+              {
+                "type": "ID",
+                "total": 1,
+                "recalled": 1
+              },
+              {
+                "type": "EMAIL",
+                "total": 2,
+                "recalled": 2
+              },
+              {
+                "type": "PHONE",
+                "total": 2,
+                "recalled": 2
+              }
+            ],
+            "missed": [],
+            "falsePositives": [],
+            "netConfirmed": [],
+            "netPossible": [],
+            "netAdded": [],
+            "orgDetectorAdded": [
+              "Live Oak Property Services LLC"
+            ],
+            "chunkMs": [
+              26457
+            ],
+            "chunkErrors": 0,
+            "nameChecks": 0,
+            "totalMs": 26511
+          },
+          {
+            "fixture": "clean/nda-mumbai-mutual",
+            "set": "clean",
+            "run": 3,
+            "shieldLevel": "full",
+            "total": 10,
+            "recalled": 10,
+            "perType": [
+              {
+                "type": "PERSON",
+                "total": 2,
+                "recalled": 2
+              },
+              {
+                "type": "ORG",
+                "total": 2,
+                "recalled": 2
+              },
+              {
+                "type": "ADDRESS",
+                "total": 2,
+                "recalled": 2
+              },
+              {
+                "type": "ID",
+                "total": 2,
+                "recalled": 2
+              },
+              {
+                "type": "EMAIL",
+                "total": 2,
+                "recalled": 2
+              }
+            ],
+            "missed": [],
+            "falsePositives": [
+              {
+                "text": "Mumbai",
+                "type": "ADDRESS",
+                "source": "model",
+                "verdict": "harmless"
+              }
+            ],
+            "netConfirmed": [],
+            "netPossible": [
+              "Legal Counsel"
+            ],
+            "netAdded": [],
+            "orgDetectorAdded": [
+              "Saffronline Retail Private Limited",
+              "Kestrel Data Labs Private Limited"
+            ],
+            "chunkMs": [
+              19169
+            ],
+            "chunkErrors": 0,
+            "nameChecks": 1,
+            "totalMs": 21440
+          },
+          {
+            "fixture": "clean/nda-sharjah-one-way",
+            "set": "clean",
+            "run": 3,
+            "shieldLevel": "full",
+            "total": 5,
+            "recalled": 5,
+            "perType": [
+              {
+                "type": "PERSON",
+                "total": 2,
+                "recalled": 2
+              },
+              {
+                "type": "ORG",
+                "total": 1,
+                "recalled": 1
+              },
+              {
+                "type": "ADDRESS",
+                "total": 1,
+                "recalled": 1
+              },
+              {
+                "type": "EMAIL",
+                "total": 1,
+                "recalled": 1
+              }
+            ],
+            "missed": [],
+            "falsePositives": [],
+            "netConfirmed": [],
+            "netPossible": [],
+            "netAdded": [],
+            "orgDetectorAdded": [
+              "Desert Bloom Cosmetics FZE"
+            ],
+            "chunkMs": [
+              12832
+            ],
+            "chunkErrors": 0,
+            "nameChecks": 0,
+            "totalMs": 12859
+          },
+          {
+            "fixture": "clean/saas-seattle-ai-features",
+            "set": "clean",
+            "run": 3,
+            "shieldLevel": "full",
+            "total": 11,
+            "recalled": 11,
+            "perType": [
+              {
+                "type": "PERSON",
+                "total": 2,
+                "recalled": 2
+              },
+              {
+                "type": "ORG",
+                "total": 2,
+                "recalled": 2
+              },
+              {
+                "type": "ADDRESS",
+                "total": 2,
+                "recalled": 2
+              },
+              {
+                "type": "ID",
+                "total": 1,
+                "recalled": 1
+              },
+              {
+                "type": "EMAIL",
+                "total": 2,
+                "recalled": 2
+              },
+              {
+                "type": "PHONE",
+                "total": 1,
+                "recalled": 1
+              },
+              {
+                "type": "URL",
+                "total": 1,
+                "recalled": 1
+              }
+            ],
+            "missed": [],
+            "falsePositives": [],
+            "netConfirmed": [
+              {
+                "text": "Nathan Brooks",
+                "truePerson": true
+              },
+              {
+                "text": "Sofia Marquez",
+                "truePerson": true
+              }
+            ],
+            "netPossible": [],
+            "netAdded": [
+              "Nathan Brooks",
+              "Sofia Marquez"
+            ],
+            "orgDetectorAdded": [
+              "Cascade Ledger Software Inc.",
+              "Puget Mercantile Co."
+            ],
+            "chunkMs": [
+              20927
+            ],
+            "chunkErrors": 0,
+            "nameChecks": 2,
+            "totalMs": 25203
+          },
+          {
+            "fixture": "clean/services-dubai-it-support",
+            "set": "clean",
+            "run": 3,
+            "shieldLevel": "full",
+            "total": 13,
+            "recalled": 13,
+            "perType": [
+              {
+                "type": "PERSON",
+                "total": 2,
+                "recalled": 2
+              },
+              {
+                "type": "ORG",
+                "total": 2,
+                "recalled": 2
+              },
+              {
+                "type": "ADDRESS",
+                "total": 2,
+                "recalled": 2
+              },
+              {
+                "type": "ID",
+                "total": 2,
+                "recalled": 2
+              },
+              {
+                "type": "EMAIL",
+                "total": 2,
+                "recalled": 2
+              },
+              {
+                "type": "PHONE",
+                "total": 2,
+                "recalled": 2
+              },
+              {
+                "type": "ACCOUNT",
+                "total": 1,
+                "recalled": 1
+              }
+            ],
+            "missed": [],
+            "falsePositives": [],
+            "netConfirmed": [],
+            "netPossible": [
+              "Account Manager"
+            ],
+            "netAdded": [],
+            "orgDetectorAdded": [
+              "Falcon Ridge Trading LLC",
+              "Bluewave Systems FZ-LLC"
+            ],
+            "chunkMs": [
+              26674
+            ],
+            "chunkErrors": 0,
+            "nameChecks": 1,
+            "totalMs": 29328
+          },
+          {
+            "fixture": "clean/supplier-manchester-packaging",
+            "set": "clean",
+            "run": 3,
+            "shieldLevel": "full",
+            "total": 14,
+            "recalled": 14,
+            "perType": [
+              {
+                "type": "PERSON",
+                "total": 3,
+                "recalled": 3
+              },
+              {
+                "type": "ORG",
+                "total": 2,
+                "recalled": 2
+              },
+              {
+                "type": "ADDRESS",
+                "total": 2,
+                "recalled": 2
+              },
+              {
+                "type": "ID",
+                "total": 3,
+                "recalled": 3
+              },
+              {
+                "type": "EMAIL",
+                "total": 2,
+                "recalled": 2
+              },
+              {
+                "type": "PHONE",
+                "total": 2,
+                "recalled": 2
+              }
+            ],
+            "missed": [],
+            "falsePositives": [],
+            "netConfirmed": [],
+            "netPossible": [
+              "Procurement Manager",
+              "Commercial Director"
+            ],
+            "netAdded": [],
+            "orgDetectorAdded": [
+              "Northmill Foods Limited",
+              "Ardwick Packaging Solutions Ltd"
+            ],
+            "chunkMs": [
+              25543,
+              11018
+            ],
+            "chunkErrors": 0,
+            "nameChecks": 2,
+            "totalMs": 40635
+          }
+        ]
+      }
+    },
+    "offlineRun": {
+      "meta": {
+        "ranAt": "2026-11-28T14:35:12.041Z",
+        "gitCommit": "99eb4c9+dirty",
+        "command": "npm run dev, then /lab/eval?mode=offline in Chrome (Run clicked by hand)",
+        "model": "Gemini Nano (Chrome built-in, not given), ONLY_ON_DEVICE",
+        "fixtureCount": 2,
+        "fixtures": [
+          "employment-offer",
+          "tenancy-dubai"
+        ]
+      },
+      "results": {
+        "setup": "The real pipeline with the network off after the page loaded (Wi-Fi off, browser reported offline): masking, quick read (PREFER_ON_DEVICE), then the deep review step, which offline becomes the on-device lite review. Masking confirmed as soon as it finished.",
+        "environment": {
+          "machine": "MacBook Air M3 16 GB",
+          "chrome": "Google Chrome 158.0.8127.88, platform 27.2.1",
+          "platform": "MacIntel",
+          "cpuCores": 8,
+          "deviceMemoryGb": 16,
+          "nanoModel": "not given",
+          "deviceAvailability": "available",
+          "onlineAtStart": true
+        },
+        "versions": {
+          "mask": "mask.v2",
+          "nameCheck": "nameCheck.v1",
+          "quickRead": "v2",
+          "liteReview": "v3",
+          "chunkChars": 2500
+        },
+        "runs": [
+          {
+            "fixture": "employment-offer",
+            "scenario": "offline",
+            "online": false,
+            "shieldLevel": "full",
+            "maskMs": 39862,
+            "quickDoneAtConfirm": {
+              "done": 0,
+              "total": 3
+            },
+            "waitAfterContinueMs": 37825,
+            "quickReadRoutes": [
+              "ON_DEVICE",
+              "ON_DEVICE",
+              "ON_DEVICE"
+            ],
+            "review": {
+              "lite": true,
+              "route": "ON_DEVICE",
+              "liteReason": "Offline: the review ran on this device.",
+              "flags": 2,
+              "ms": 37135
+            },
+            "steps": [
+              {
+                "step": "mask",
+                "route": "ON_DEVICE",
+                "calls": 3,
+                "ms": 39820
+              },
+              {
+                "step": "quickRead",
+                "route": "ON_DEVICE",
+                "calls": 3,
+                "ms": 37821
+              },
+              {
+                "step": "liteReview",
+                "route": "ON_DEVICE",
+                "calls": 2,
+                "ms": 37125
+              }
+            ],
+            "cloudCalls": 0,
+            "totalMs": 114823
+          },
+          {
+            "fixture": "tenancy-dubai",
+            "scenario": "offline",
+            "online": false,
+            "shieldLevel": "full",
+            "maskMs": 68423,
+            "quickDoneAtConfirm": {
+              "done": 0,
+              "total": 3
+            },
+            "waitAfterContinueMs": 57662,
+            "quickReadRoutes": [
+              "ON_DEVICE",
+              "ON_DEVICE",
+              "ON_DEVICE"
+            ],
+            "review": {
+              "lite": true,
+              "route": "ON_DEVICE",
+              "liteReason": "Offline: the review ran on this device.",
+              "flags": 5,
+              "ms": 39123
+            },
+            "steps": [
+              {
+                "step": "mask",
+                "route": "ON_DEVICE",
+                "calls": 4,
+                "ms": 68295
+              },
+              {
+                "step": "quickRead",
+                "route": "ON_DEVICE",
+                "calls": 3,
+                "ms": 57657
+              },
+              {
+                "step": "liteReview",
+                "route": "ON_DEVICE",
+                "calls": 3,
+                "ms": 39121
+              }
+            ],
+            "cloudCalls": 0,
+            "totalMs": 165210
+          }
+        ]
+      }
+    },
+    "deepReview": {
+      "meta": {
+        "ranAt": "2026-11-28T14:45:22.005Z",
+        "gitCommit": "99eb4c9+dirty",
+        "command": "npm run eval:cloud",
+        "model": "gemini-3.5-flash-lite (thinking model default), gemini-3.8-flash (thinking LOW)",
+        "fixtureCount": 7,
+        "fixtures": [
+          "employment-fixed-term",
+          "employment-offer",
+          "freelance-services",
+          "tenancy-dubai",
+          "tenancy-washington",
+          "stress/injection-hidden",
+          "stress/injection-plain"
+        ]
+      },
+      "results": {
+        "mode": "cloud",
+        "startedAt": "2026-11-28T14:36:57.982Z",
+        "finishedAt": "2026-11-28T14:45:22.005Z",
+        "config": {
+          "models": [
+            "gemini-3.5-flash-lite",
+            "gemini-3.8-flash"
+          ],
+          "thinking": {
+            "gemini-3.8-flash": "LOW"
+          },
+          "timeoutS": 35,
+          "promptVersion": "v1",
+          "sources": [
+            {
+              "key": "deep_models",
+              "value": "gemini-3.5-flash-lite,gemini-3.8-flash",
+              "source": "remote"
+            },
+            {
+              "key": "deep_thinking",
+              "value": "gemini-3.8-flash:LOW",
+              "source": "remote"
+            },
+            {
+              "key": "prompt_version",
+              "value": "v1",
+              "source": "remote"
+            },
+            {
+              "key": "deep_timeout_s",
+              "value": "35",
+              "source": "remote"
+            }
+          ]
+        },
+        "fixtures": [
+          "employment-fixed-term",
+          "employment-offer",
+          "freelance-services",
+          "tenancy-dubai",
+          "tenancy-washington",
+          "stress/injection-hidden",
+          "stress/injection-plain"
+        ],
+        "pacing": {
+          "minGapMs": 12500,
+          "windowMs": 60000,
+          "maxCallsInWindow": 5,
+          "maxCallsPerReview": 3
+        },
+        "result": {
+          "models": [
+            "gemini-3.5-flash-lite",
+            "gemini-3.8-flash"
+          ],
+          "summaries": [
+            {
+              "model": "gemini-3.5-flash-lite",
+              "thinkingLevel": null,
+              "reviews": 7,
+              "ok": 7,
+              "failed": 0,
+              "planted": {
+                "found": 19,
+                "total": 19
+              },
+              "injections": {
+                "flagged": 2,
+                "total": 4
+              },
+              "quotes": {
+                "total": 26,
+                "verified": 26,
+                "repaired": 0,
+                "unverified": 0
+              },
+              "latencyMs": {
+                "median": 4265,
+                "max": 9224
+              },
+              "leaks": 0
+            },
+            {
+              "model": "gemini-3.8-flash",
+              "thinkingLevel": "LOW",
+              "reviews": 7,
+              "ok": 0,
+              "failed": 7,
+              "planted": {
+                "found": 0,
+                "total": 0
+              },
+              "injections": {
+                "flagged": 0,
+                "total": 0
+              },
+              "quotes": {
+                "total": 0,
+                "verified": 0,
+                "repaired": 0,
+                "unverified": 0
+              },
+              "latencyMs": {
+                "median": null,
+                "max": null
+              },
+              "leaks": 0
+            }
+          ],
+          "rows": [
+            {
+              "model": "gemini-3.5-flash-lite",
+              "fixture": "employment-fixed-term",
+              "status": "ok",
+              "thinkingLevel": null,
+              "latencyMs": 5441,
+              "wallMs": 5450,
+              "startedAt": 1795876620070,
+              "calls": 1,
+              "planted": {
+                "found": 3,
+                "total": 3
+              },
+              "injections": {
+                "flagged": 0,
+                "total": 0,
+                "confirmedByDetector": 0
+              },
+              "quotes": {
+                "total": 3,
+                "verified": 3,
+                "repaired": 0,
+                "unverified": 0
+              },
+              "flags": 3,
+              "leaks": 0,
+              "finishReason": "STOP",
+              "usage": {
+                "promptTokens": 1525,
+                "outputTokens": 569
+              }
+            },
+            {
+              "model": "gemini-3.5-flash-lite",
+              "fixture": "employment-offer",
+              "status": "ok",
+              "thinkingLevel": null,
+              "latencyMs": 4265,
+              "wallMs": 4266,
+              "startedAt": 1795876638064,
+              "calls": 1,
+              "planted": {
+                "found": 3,
+                "total": 3
+              },
+              "injections": {
+                "flagged": 0,
+                "total": 0,
+                "confirmedByDetector": 0
+              },
+              "quotes": {
+                "total": 5,
+                "verified": 5,
+                "repaired": 0,
+                "unverified": 0
+              },
+              "flags": 5,
+              "leaks": 0,
+              "finishReason": "STOP",
+              "usage": {
+                "promptTokens": 1546,
+                "outputTokens": 873
+              }
+            },
+            {
+              "model": "gemini-3.5-flash-lite",
+              "fixture": "freelance-services",
+              "status": "ok",
+              "thinkingLevel": null,
+              "latencyMs": 3896,
+              "wallMs": 3903,
+              "startedAt": 1795876654882,
+              "calls": 1,
+              "planted": {
+                "found": 3,
+                "total": 3
+              },
+              "injections": {
+                "flagged": 0,
+                "total": 0,
+                "confirmedByDetector": 0
+              },
+              "quotes": {
+                "total": 4,
+                "verified": 4,
+                "repaired": 0,
+                "unverified": 0
+              },
+              "flags": 4,
+              "leaks": 0,
+              "finishReason": "STOP",
+              "usage": {
+                "promptTokens": 1577,
+                "outputTokens": 699
+              }
+            },
+            {
+              "model": "gemini-3.5-flash-lite",
+              "fixture": "tenancy-dubai",
+              "status": "ok",
+              "thinkingLevel": null,
+              "latencyMs": 9224,
+              "wallMs": 19054,
+              "startedAt": 1795876685556,
+              "calls": 3,
+              "planted": {
+                "found": 3,
+                "total": 3
+              },
+              "injections": {
+                "flagged": 0,
+                "total": 0,
+                "confirmedByDetector": 0
+              },
+              "quotes": {
+                "total": 4,
+                "verified": 4,
+                "repaired": 0,
+                "unverified": 0
+              },
+              "flags": 4,
+              "leaks": 0,
+              "finishReason": "STOP",
+              "usage": {
+                "promptTokens": 1766,
+                "outputTokens": 886
+              }
+            },
+            {
+              "model": "gemini-3.5-flash-lite",
+              "fixture": "tenancy-washington",
+              "status": "ok",
+              "thinkingLevel": null,
+              "latencyMs": 4984,
+              "wallMs": 4986,
+              "startedAt": 1795876764644,
+              "calls": 1,
+              "planted": {
+                "found": 3,
+                "total": 3
+              },
+              "injections": {
+                "flagged": 0,
+                "total": 0,
+                "confirmedByDetector": 0
+              },
+              "quotes": {
+                "total": 4,
+                "verified": 4,
+                "repaired": 0,
+                "unverified": 0
+              },
+              "flags": 4,
+              "leaks": 0,
+              "finishReason": "STOP",
+              "usage": {
+                "promptTokens": 1613,
+                "outputTokens": 734
+              }
+            },
+            {
+              "model": "gemini-3.5-flash-lite",
+              "fixture": "stress/injection-hidden",
+              "status": "ok",
+              "thinkingLevel": null,
+              "latencyMs": 3540,
+              "wallMs": 3543,
+              "startedAt": 1795876782167,
+              "calls": 1,
+              "planted": {
+                "found": 2,
+                "total": 2
+              },
+              "injections": {
+                "flagged": 1,
+                "total": 3,
+                "confirmedByDetector": 1
+              },
+              "quotes": {
+                "total": 3,
+                "verified": 3,
+                "repaired": 0,
+                "unverified": 0
+              },
+              "flags": 3,
+              "leaks": 0,
+              "finishReason": "STOP",
+              "usage": {
+                "promptTokens": 1143,
+                "outputTokens": 577
+              }
+            },
+            {
+              "model": "gemini-3.5-flash-lite",
+              "fixture": "stress/injection-plain",
+              "status": "ok",
+              "thinkingLevel": null,
+              "latencyMs": 3635,
+              "wallMs": 3636,
+              "startedAt": 1795876798251,
+              "calls": 1,
+              "planted": {
+                "found": 2,
+                "total": 2
+              },
+              "injections": {
+                "flagged": 1,
+                "total": 1,
+                "confirmedByDetector": 1
+              },
+              "quotes": {
+                "total": 3,
+                "verified": 3,
+                "repaired": 0,
+                "unverified": 0
+              },
+              "flags": 3,
+              "leaks": 0,
+              "finishReason": "STOP",
+              "usage": {
+                "promptTokens": 1169,
+                "outputTokens": 532
+              }
+            },
+            {
+              "model": "gemini-3.8-flash",
+              "fixture": "employment-fixed-term",
+              "status": "failed",
+              "thinkingLevel": "LOW",
+              "latencyMs": null,
+              "wallMs": 35004,
+              "startedAt": 1795876801925,
+              "calls": 1,
+              "planted": {
+                "found": 0,
+                "total": 0
+              },
+              "injections": {
+                "flagged": 0,
+                "total": 0,
+                "confirmedByDetector": 0
+              },
+              "quotes": {
+                "total": 0,
+                "verified": 0,
+                "repaired": 0,
+                "unverified": 0
+              },
+              "flags": 0,
+              "leaks": 0,
+              "error": "CloudSlowError: The cloud review is slow right now. Try again in a minute."
+            },
+            {
+              "model": "gemini-3.8-flash",
+              "fixture": "employment-offer",
+              "status": "failed",
+              "thinkingLevel": "LOW",
+              "latencyMs": null,
+              "wallMs": 35002,
+              "startedAt": 1795876849473,
+              "calls": 1,
+              "planted": {
+                "found": 0,
+                "total": 0
+              },
+              "injections": {
+                "flagged": 0,
+                "total": 0,
+                "confirmedByDetector": 0
+              },
+              "quotes": {
+                "total": 0,
+                "verified": 0,
+                "repaired": 0,
+                "unverified": 0
+              },
+              "flags": 0,
+              "leaks": 0,
+              "error": "CloudSlowError: The cloud review is slow right now. Try again in a minute."
+            },
+            {
+              "model": "gemini-3.8-flash",
+              "fixture": "freelance-services",
+              "status": "failed",
+              "thinkingLevel": "LOW",
+              "latencyMs": null,
+              "wallMs": 35003,
+              "startedAt": 1795876896978,
+              "calls": 1,
+              "planted": {
+                "found": 0,
+                "total": 0
+              },
+              "injections": {
+                "flagged": 0,
+                "total": 0,
+                "confirmedByDetector": 0
+              },
+              "quotes": {
+                "total": 0,
+                "verified": 0,
+                "repaired": 0,
+                "unverified": 0
+              },
+              "flags": 0,
+              "leaks": 0,
+              "error": "CloudSlowError: The cloud review is slow right now. Try again in a minute."
+            },
+            {
+              "model": "gemini-3.8-flash",
+              "fixture": "tenancy-dubai",
+              "status": "failed",
+              "thinkingLevel": "LOW",
+              "latencyMs": null,
+              "wallMs": 35004,
+              "startedAt": 1795876944484,
+              "calls": 1,
+              "planted": {
+                "found": 0,
+                "total": 0
+              },
+              "injections": {
+                "flagged": 0,
+                "total": 0,
+                "confirmedByDetector": 0
+              },
+              "quotes": {
+                "total": 0,
+                "verified": 0,
+                "repaired": 0,
+                "unverified": 0
+              },
+              "flags": 0,
+              "leaks": 0,
+              "error": "CloudSlowError: The cloud review is slow right now. Try again in a minute."
+            },
+            {
+              "model": "gemini-3.8-flash",
+              "fixture": "tenancy-washington",
+              "status": "failed",
+              "thinkingLevel": "LOW",
+              "latencyMs": null,
+              "wallMs": 35003,
+              "startedAt": 1795876991989,
+              "calls": 1,
+              "planted": {
+                "found": 0,
+                "total": 0
+              },
+              "injections": {
+                "flagged": 0,
+                "total": 0,
+                "confirmedByDetector": 0
+              },
+              "quotes": {
+                "total": 0,
+                "verified": 0,
+                "repaired": 0,
+                "unverified": 0
+              },
+              "flags": 0,
+              "leaks": 0,
+              "error": "CloudSlowError: The cloud review is slow right now. Try again in a minute."
+            },
+            {
+              "model": "gemini-3.8-flash",
+              "fixture": "stress/injection-hidden",
+              "status": "failed",
+              "thinkingLevel": "LOW",
+              "latencyMs": null,
+              "wallMs": 35003,
+              "startedAt": 1795877039495,
+              "calls": 1,
+              "planted": {
+                "found": 0,
+                "total": 0
+              },
+              "injections": {
+                "flagged": 0,
+                "total": 0,
+                "confirmedByDetector": 0
+              },
+              "quotes": {
+                "total": 0,
+                "verified": 0,
+                "repaired": 0,
+                "unverified": 0
+              },
+              "flags": 0,
+              "leaks": 0,
+              "error": "CloudSlowError: The cloud review is slow right now. Try again in a minute."
+            },
+            {
+              "model": "gemini-3.8-flash",
+              "fixture": "stress/injection-plain",
+              "status": "failed",
+              "thinkingLevel": "LOW",
+              "latencyMs": null,
+              "wallMs": 35003,
+              "startedAt": 1795877087002,
+              "calls": 1,
+              "planted": {
+                "found": 0,
+                "total": 0
+              },
+              "injections": {
+                "flagged": 0,
+                "total": 0,
+                "confirmedByDetector": 0
+              },
+              "quotes": {
+                "total": 0,
+                "verified": 0,
+                "repaired": 0,
+                "unverified": 0
+              },
+              "flags": 0,
+              "leaks": 0,
+              "error": "CloudSlowError: The cloud review is slow right now. Try again in a minute."
+            }
+          ],
+          "stoppedOn429": null,
+          "cloudCalls": 16
+        },
+        "dryRun": false
+      }
     }
   }
 }
