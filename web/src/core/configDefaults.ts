@@ -6,8 +6,9 @@ export const CONFIG_DEFAULTS = {
   /**
    * Deep review and chat models, in order, comma-separated. The free-tier ("billing not required")
    * general-use models that support structured output, per the Firebase AI Logic models page.
-   * Flash-Lite only: gemini-3.8-flash at LOW thinking did not complete within 35 s in 9 attempts
-   * on Nov 28 (free tier). The chain code stays: Remote Config can list more models.
+   * Flash-Lite only: gemini-3.8-flash at LOW thinking did not complete within 35 s: 0 of 7 in the
+   * evaluation (EVAL.md), plus 2 live timeouts on Nov 28 (free tier). The chain code stays: Remote
+   * Config can list more models.
    */
   deep_models: 'gemini-3.5-flash-lite',
   /**

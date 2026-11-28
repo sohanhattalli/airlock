@@ -37,7 +37,10 @@ import { mask } from './mask';
 import {
   createPipeline,
   IngestError,
+  LITE_AFTER_BUSY,
+  LITE_AFTER_SLOW,
   LITE_BY_CHOICE,
+  liteChoiceAfter,
   PipelineStateError,
   type PipelineState,
 } from './pipeline';
@@ -1923,5 +1926,83 @@ describe('deep model chain and per-day limits', () => {
     ).toMatch(/original value/);
     expect(recordingFileName('stress/injection-plain')).toBe('stress__injection-plain.json');
     expect(recordingFileName('../etc/passwd')).toBeNull();
+  });
+});
+
+describe('lite review offered after a busy or slow cloud review', () => {
+  const f = fixture('tenancy-dubai');
+  const chain = {
+    deepModels: () => ['gemini-3.5-flash-lite', 'gemini-3.8-flash'],
+    deepTimeoutMs: () => 40,
+  };
+  const never: Responder = () => new Promise(() => {});
+  const start = async (deep: Responder) => {
+    const fake = fakeGateway(responder(f, { deepReview: deep }), chain);
+    const p = createPipeline({
+      gateway: fake.gateway,
+      config: { chunkChars: () => 2500, maxDocChars: () => 60000, promptVersion: () => 'v1' },
+      online: () => true,
+      newDocId: () => 'doc-1',
+    });
+    await p.ingest(f.text);
+    const quick = p.confirmShield();
+    p.requestDeepReview();
+    await p.confirmDeepReview();
+    await quick;
+    return { fake, p };
+  };
+  const deepCalls = (fake: ReturnType<typeof fakeGateway>) =>
+    fake.ledger.entriesFor('doc-1').filter((e) => e.step === 'deepReview' && e.kind === 'call');
+
+  it.each([
+    [
+      'every deep model timed out',
+      never,
+      CloudSlowError,
+      LITE_AFTER_SLOW,
+      /did not answer in time/,
+    ],
+    [
+      'every deep model answered 429 per-minute',
+      () => busy(),
+      CloudBusyError,
+      LITE_AFTER_BUSY,
+      /was busy/,
+    ],
+  ] as const)(
+    '%s: stops with the error, then runs the lite review only when asked, with that reason',
+    async (_, deep, errorClass, reason, note) => {
+      const { fake, p } = await start(deep);
+      const failed = p.getState();
+      expect(failed.status).toBe('error');
+      expect(failed.status === 'error' && failed.error).toBeInstanceOf(errorClass);
+      // Both models were tried once each, and nothing ran on the device on its own.
+      expect(deepCalls(fake)).toHaveLength(2);
+      expect(fake.prompts.some((x) => x.kind === 'liteReview')).toBe(false);
+
+      await p.runLiteAfterDeepError();
+      const done = (await p.settled()) as Extract<PipelineState, { status: 'done' }>;
+      expect(done.status).toBe('done');
+      expect(done.review).toMatchObject({ lite: true, liteReason: reason });
+      expect(done.review.summary).toMatch(note);
+      // The lite review made no further cloud call.
+      expect(deepCalls(fake)).toHaveLength(2);
+      const lite = fake.ledger.entriesFor('doc-1').filter((e) => e.step === 'liteReview');
+      expect(lite.length).toBeGreaterThan(0);
+      expect(lite.every((e) => e.modeRequested === 'ONLY_ON_DEVICE')).toBe(true);
+    },
+  );
+
+  it('is refused after any other error, and outside the error state', async () => {
+    expect(liteChoiceAfter(new DailyLimitError('deepReview', 0))).toBeNull();
+    expect(liteChoiceAfter(new SchemaError('deepReview', 'x'))).toBeNull();
+    expect(liteChoiceAfter(new CloudDisabledError('deepReview'))).toBeNull();
+    const { p } = await start(() => {
+      throw new SchemaError('deepReview', 'bad shape');
+    });
+    expect(p.getState().status).toBe('error');
+    expect(() => p.runLiteAfterDeepError()).toThrow(PipelineStateError);
+    p.retryAfterDeepError();
+    expect(() => p.runLiteAfterDeepError()).toThrow(PipelineStateError);
   });
 });

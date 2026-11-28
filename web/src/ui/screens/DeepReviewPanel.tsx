@@ -42,6 +42,8 @@ export function DeepReviewPanel({
   });
   // When the last send started, so error messages describe only what that attempt did.
   const [since, setSince] = useState<string | null>(null);
+  // True while a lite review the person asked for runs, so the working card does not say "cloud".
+  const [liteAsked, setLiteAsked] = useState(false);
   const working =
     (state.status === 'reviewing' && !state.review) || state.status === 'deepReviewing';
   const activity = doc
@@ -58,6 +60,7 @@ export function DeepReviewPanel({
 
   /** Asks the pipeline for the confirm step and opens the dialog on exactly that prompt. */
   const ask = () => {
+    setLiteAsked(false);
     try {
       pipeline.requestDeepReview();
     } catch {
@@ -85,7 +88,15 @@ export function DeepReviewPanel({
   };
   const runLite = () => {
     setSince(new Date().toISOString());
+    setLiteAsked(true);
     pipeline.runLiteInstead().catch(() => undefined);
+  };
+  /** After every deep model was busy or too slow: the on-device lite review, at the person's request. */
+  const runLiteAfterError = () => {
+    if (pipeline.getState().status !== 'error') return;
+    setSince(new Date().toISOString());
+    setLiteAsked(true);
+    pipeline.runLiteAfterDeepError().catch(() => undefined);
   };
   const runFull = () => {
     pipeline.reopenForFullReview();
@@ -176,13 +187,15 @@ export function DeepReviewPanel({
   } else if (working) {
     body = (
       <Card
-        icon={online ? <Cloud /> : <Cpu />}
-        title={online ? 'Reviewing in the cloud' : 'Lite review on this device'}
+        icon={online && !liteAsked ? <Cloud /> : <Cpu />}
+        title={online && !liteAsked ? 'Reviewing in the cloud' : 'Lite review on this device'}
       >
         <p>
-          {online
-            ? 'Gemini is reading the masked contract. This usually takes 20 to 60 seconds.'
-            : 'You’re offline, so a shorter review is running here, one section at a time.'}
+          {liteAsked
+            ? 'A shorter review is running here, one section at a time. Nothing more is sent to the cloud.'
+            : online
+              ? 'Gemini is reading the masked contract. This usually takes 20 to 60 seconds.'
+              : 'You’re offline, so a shorter review is running here, one section at a time.'}
         </p>
         <p className="mt-3 font-mono text-caption text-fg-2 tabular-nums">
           <Clock className="mr-1.5 inline size-3.5 align-[-2px]" aria-hidden="true" />
@@ -224,15 +237,20 @@ export function DeepReviewPanel({
         title={explained?.title ?? 'The cloud model is busy'}
         text={explained?.body ?? ''}
         onRetry={retry}
+        onLite={runLiteAfterError}
       />
     );
   } else if (state.status === 'error' && named(state.error, 'CloudSlowError')) {
     body = (
       <Card icon={<CloudOff />} title="The cloud review is slow right now" tone="warn">
         <p>{explained?.body}</p>
-        <Button variant="secondary" className="mt-5" onClick={retry}>
-          Try again
-        </Button>
+        <p className="mt-3">{LITE_OFFER}</p>
+        <div className="mt-5 flex flex-wrap gap-3">
+          <Button variant="secondary" onClick={retry}>
+            Try again
+          </Button>
+          <LiteButton onClick={runLiteAfterError} />
+        </div>
       </Card>
     );
   } else if (state.status === 'error') {
@@ -297,17 +315,32 @@ function Card({
   );
 }
 
-/** Per-minute busy: a countdown, then the retry button. */
+/** Offered after the cloud review was busy or too slow; the lite review sends nothing to the cloud. */
+const LITE_OFFER =
+  'Or run a shorter lite review on this device now. Nothing more is sent to the cloud.';
+
+function LiteButton({ onClick }: { onClick: () => void }) {
+  return (
+    <Button variant="secondary" onClick={onClick}>
+      <Cpu className="size-4" aria-hidden="true" />
+      Run the lite review on this device
+    </Button>
+  );
+}
+
+/** Per-minute busy: a countdown, then the retry button; the lite review is offered at once. */
 function BusyCard({
   wait,
   title,
   text,
   onRetry,
+  onLite,
 }: {
   wait: number;
   title: string;
   text: string;
   onRetry: () => void;
+  onLite: () => void;
 }) {
   const [left, setLeft] = useState(wait);
   useEffect(() => {
@@ -318,9 +351,13 @@ function BusyCard({
   return (
     <Card icon={<Hourglass />} title={title} tone="warn">
       <p>{text}</p>
-      <Button variant="secondary" className="mt-5" disabled={left > 0} onClick={onRetry}>
-        {left > 0 ? `Try again in ${left} s` : 'Try again'}
-      </Button>
+      <p className="mt-3">{LITE_OFFER}</p>
+      <div className="mt-5 flex flex-wrap gap-3">
+        <Button variant="secondary" disabled={left > 0} onClick={onRetry}>
+          {left > 0 ? `Try again in ${left} s` : 'Try again'}
+        </Button>
+        <LiteButton onClick={onLite} />
+      </div>
     </Card>
   );
 }

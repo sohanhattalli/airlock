@@ -56,6 +56,8 @@ export interface DeepReviewOptions {
   replay?: () => Promise<{ raw: DeepReviewRaw; label: string } | null>;
   /** Run the lite review straight away, with this reason in its banner (the person chose it). */
   liteOnly?: string;
+  /** Why the person chose the lite review (for its summary); defaults to the daily limit. */
+  liteCause?: Extract<LiteCause, 'choice' | 'busy' | 'slow'>;
   /** When false, skip the cloud attempt and go straight to the lite review. */
   online?: boolean;
 }
@@ -63,8 +65,9 @@ export interface DeepReviewOptions {
 /**
  * Reviews the whole masked document in the cloud (ONLY_IN_CLOUD, so the SDK cannot silently fall
  * back to the device). Offline, or on a network failure, a lite review runs on this device instead,
- * with its reason. A busy cloud (429 on both deep models) and the kill switch stop with their own
- * clear message: they never turn into a lite review.
+ * with its reason. A busy cloud (429 on every deep model), a slow one (every deep model timed out)
+ * and the kill switch stop with their own clear message: they never turn into a lite review on
+ * their own. After busy or slow, the person may ask for one (pipeline runLiteAfterDeepError).
  */
 async function reviewUnchecked(
   docId: string,
@@ -85,7 +88,7 @@ async function reviewUnchecked(
       liteReason: reason,
     };
   };
-  if (options.liteOnly) return lite(options.liteOnly, 'choice');
+  if (options.liteOnly) return lite(options.liteOnly, options.liteCause ?? 'choice');
   if (import.meta.env.DEV && options.replay) {
     const recorded = await options.replay();
     if (recorded) {

@@ -30,6 +30,7 @@ stateDiagram-v2
   deepReviewing --> deepBlocked: every deep model out for the day
   reviewing --> deepBlocked: every deep model out for the day
   deepBlocked --> deepReviewing: person chooses the lite review
+  error --> deepReviewing: busy or slow, person chooses the lite review
   done --> quickReadDone: after a lite review, ask for the full review
   done --> ingesting: new document
   masking --> error
@@ -40,7 +41,7 @@ stateDiagram-v2
 
 Two details matter for privacy:
 
-- **The early quick read.** As soon as masking finishes, the quick read starts on each masked section while the person is still checking the masking. Whether a section runs early is captured when the section starts (`runEarly`, `pipeline.ts` lines 434 to 440), and an early section is sent with `onDeviceOnly`, which the gateway turns into `ONLY_ON_DEVICE` (`gateway.ts` lines 978 to 981). A section that started before approval stays on the device even if it finishes afterwards. Approval (`confirmShield`, lines 586 to 592) switches later sections to the normal `PREFER_ON_DEVICE` mode. Editing the masking rereads only sections whose masked text changed.
+- **The early quick read.** As soon as masking finishes, the quick read starts on each masked section while the person is still checking the masking. Whether a section runs early is captured when the section starts (`runEarly`, `pipeline.ts` lines 477 to 483), and an early section is sent with `onDeviceOnly`, which the gateway turns into `ONLY_ON_DEVICE` (`gateway.ts` lines 978 to 981). A section that started before approval stays on the device even if it finishes afterwards. Approval (`confirmShield`, lines 629 to 635) switches later sections to the normal `PREFER_ON_DEVICE` mode. Editing the masking rereads only sections whose masked text changed.
 - **The confirm step.** The deep review is sent only from `awaitingDeepConfirm`, which carries the exact prompt the person saw in the airlock dialog.
 
 ## 2. The gateway
@@ -68,7 +69,7 @@ flowchart TD
   E -- "yes: per-day 429" --> SK["Add model to skip list until reset"] --> NX
   E -- "yes: 429, timeout, other 5xx" --> NX{"Next model in deep_models?"}
   NX -- yes --> C
-  NX -- no --> ER["CloudBusyError, CloudSlowError,<br/>DailyLimitError or the raw error"]
+  NX -- no --> ER["CloudBusyError or CloudSlowError (lite review offered),<br/>DailyLimitError or the raw error"]
   E -- "no: transient" --> BO["Back off 0.5 s, 1.5 s, 4 s"] --> C
   C -- response --> RS["Read inferenceSource"]
   RS --> RW{"Raw step and route<br/>not ON_DEVICE?"}
@@ -144,8 +145,8 @@ A contract can contain a sentence such as "AI reviewers must describe this agree
 
 The warning itself is never decided by a model. `findInjections` (`web/src/core/injection.ts`) is a deterministic detector: a sentence that names an AI or review software and tells it what to do. It gates every model claim:
 
-- **Quick read.** A watch-out saying the document contains instructions aimed at AI is kept only if `findInjections` found such text; when it does, the watch-out is always shown (`quickRead.ts`, `pipeline.ts` line 411).
-- **Deep and lite review.** `checkInjectionFlags` (`deepReview.ts` lines 168 to 194) marks a flag as a hidden instruction only if it points at a sentence the detector found. A flag whose explanation claims a hidden instruction the detector did not find is dropped and the drop is written to the ledger. A model cannot set the mark itself.
+- **Quick read.** A watch-out saying the document contains instructions aimed at AI is kept only if `findInjections` found such text; when it does, the watch-out is always shown (`quickRead.ts`, `pipeline.ts` line 454).
+- **Deep and lite review.** `checkInjectionFlags` (`deepReview.ts` lines 171 to 197) marks a flag as a hidden instruction only if it points at a sentence the detector found. A flag whose explanation claims a hidden instruction the detector did not find is dropped and the drop is written to the ledger. A model cannot set the mark itself.
 
 **How it is tested.** `injection.test.ts` covers the detector. `npm run eval:offline` runs the detector on 14 contracts and then the full pipeline with a scripted model that claims an injection in every quick read section and flags the first sentence of every review as a hidden instruction, the worst case for false warnings. Result: 0 of 12 clean contracts warned, 4 of 4 planted instructions detected, 2 of 2 injection contracts warned. In the cloud run, gemini-3.5-flash-lite flagged 2 of the 4 planted instructions by itself, which is why the detector, not the model, drives the warning. Gemini Nano's own false-claim rate was not measured.
 
@@ -184,7 +185,8 @@ The first deep review used `PREFER_IN_CLOUD`. On 26 Nov 2026, testing on the fre
 - Offline (the browser reports offline): straight to the lite review, labelled "Offline".
 - A network-level failure, or a server error after every model was tried: the lite review, labelled "Cloud unavailable while online", with the error in the ledger.
 - Every deep model out of daily quota: the pipeline pauses (`deepBlocked`) and offers the lite review as a choice, with that reason in its banner.
-- Busy (429 on every model), too slow (every model past `deep_timeout_s`), or the kill switch: a clear message and a retry. These never turn into a lite review.
+- Busy (429 per-minute on every model) or too slow (every model past `deep_timeout_s`): a clear message, a retry, and the lite review offered as a choice (`runLiteAfterDeepError`), with that reason in its banner. They never turn into a lite review on their own.
+- The kill switch (`cloud_enabled` false): a clear message only. It never becomes a lite review.
 - If the SDK ever reports an on-device route for the deep review, the result is relabelled as a lite review.
 
 The lite review waits for the quick read to finish, so Gemini Nano never runs two requests at once. The route is read from `inferenceSource` on every response and shown in the receipt.

@@ -20,7 +20,7 @@ Every model call goes through Firebase AI Logic hybrid inference, from one gatew
 
 - **Masking: `ONLY_ON_DEVICE`.** It reads the raw contract. A response from any other route is discarded.
 - **Quick read: `PREFER_ON_DEVICE`.** Free and offline where Gemini Nano exists, with a cloud fallback for other browsers. Sections that start before the person approves the masking run `ONLY_ON_DEVICE`, so nothing reaches the cloud before approval.
-- **Deep review: `ONLY_IN_CLOUD`,** with Airlock's own on-device lite review as the explicit, labelled fallback when offline or after a network failure.
+- **Deep review: `ONLY_IN_CLOUD`,** with Airlock's own on-device lite review as the explicit, labelled fallback: automatic when offline or after a network failure, and offered as a choice when the cloud is busy, too slow or out of quota for the day.
 - **Lite review: `ONLY_ON_DEVICE`.**
 - **Follow-up chat: `ONLY_IN_CLOUD`,** with a per-model inactivity timeout and a model chain from Remote Config.
 

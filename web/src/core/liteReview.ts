@@ -53,7 +53,11 @@ export function verifyFlag(
  * but the cloud review failed), or "choice" (the daily cloud limit was reached and the person
  * asked for it).
  */
-export type LiteCause = 'offline' | 'cloud' | 'choice';
+/**
+ * Why a lite review ran. choice: the daily cloud limit, then the person asked for it. busy and
+ * slow: every deep model answered 429 per-minute or timed out, then the person asked for it.
+ */
+export type LiteCause = 'offline' | 'cloud' | 'choice' | 'busy' | 'slow';
 
 const LITE_NOTE: Record<LiteCause, string> = {
   offline:
@@ -62,6 +66,8 @@ const LITE_NOTE: Record<LiteCause, string> = {
     'The cloud review could not be completed, so this lite review was made on this device instead. It is shorter than a full review.',
   choice:
     'Today’s cloud review limit was reached, so this lite review was made on this device at your request. It is shorter than a full review.',
+  busy: 'The cloud review was busy, so this lite review was made on this device at your request. It is shorter than a full review.',
+  slow: 'The cloud review did not answer in time, so this lite review was made on this device at your request. It is shorter than a full review.',
 };
 
 /** A plain summary built only from the quick read; its last sentence states the lite review's actual cause. */

@@ -5,7 +5,7 @@ import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router';
 import { afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { App } from '../../App';
-import type { PipelineState } from '../../core/pipeline';
+import { LITE_AFTER_BUSY, LITE_AFTER_SLOW, type PipelineState } from '../../core/pipeline';
 import { buildReceipt } from '../../core/receipt';
 import { fakeGateway, IN_CLOUD, ON_DEVICE, type Responder } from '../../core/testing/fakeGateway';
 import { loadFixtures } from '../../core/testing/fixtures';
@@ -83,6 +83,8 @@ interface Stores {
   cloud?: CloudStore;
   identity?: Identity;
   cloudEnabled?: boolean;
+  /** Deep review deadline per model, in milliseconds (the gateway's default otherwise). */
+  deepTimeoutMs?: number;
 }
 
 const newLocal = () =>
@@ -93,6 +95,9 @@ function services(r: Responder, stores: Stores = {}): AppServices {
   const fake = fakeGateway(r, {
     deepModels: () => ['model-a', 'model-b'],
     cloudEnabled: () => cloudEnabled,
+    ...(stores.deepTimeoutMs !== undefined
+      ? { deepTimeoutMs: () => stores.deepTimeoutMs ?? 0 }
+      : {}),
   });
   return {
     gateway: fake.gateway,
@@ -301,6 +306,45 @@ describe('Results screen', () => {
     await user.click(await screen.findByRole('button', { name: 'Send masked text' }));
     expect(await screen.findByText('The cloud model is busy')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /Try again in \d+ s/ })).toBeDisabled();
+  });
+
+  it('offers the lite review when every cloud model is busy, and runs it only when asked', async () => {
+    const { id, session } = await confirmed(responder(() => quota(false)));
+    const user = userEvent.setup();
+    renderAt(`/review/${id}`);
+    await user.click(await screen.findByRole('button', { name: 'Run deep review' }));
+    await user.click(await screen.findByRole('button', { name: 'Send masked text' }));
+    expect(await screen.findByText('The cloud model is busy')).toBeInTheDocument();
+    expect(session.pipeline.getState().status).toBe('error');
+    await user.click(screen.getByRole('button', { name: 'Run the lite review on this device' }));
+    await until(id, (s) => s.status === 'done');
+    const s = session.pipeline.getState();
+    expect(s.status === 'done' && s.review).toMatchObject({
+      lite: true,
+      liteReason: LITE_AFTER_BUSY,
+    });
+    expect(
+      await screen.findByText((t) => t.startsWith(LITE_AFTER_BUSY), { selector: 'p' }),
+    ).toBeInTheDocument();
+  });
+
+  it('offers the lite review when every cloud model is too slow', async () => {
+    const base = responder();
+    const slow: Responder = (prompt, kind) =>
+      kind === 'deepReview' ? new Promise(() => {}) : base(prompt, kind);
+    const { id, session } = await confirmed(slow, { deepTimeoutMs: 20 });
+    const user = userEvent.setup();
+    renderAt(`/review/${id}`);
+    await user.click(await screen.findByRole('button', { name: 'Run deep review' }));
+    await user.click(await screen.findByRole('button', { name: 'Send masked text' }));
+    expect(await screen.findByText('The cloud review is slow right now')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Run the lite review on this device' }));
+    await until(id, (s) => s.status === 'done');
+    const s = session.pipeline.getState();
+    expect(s.status === 'done' && s.review).toMatchObject({
+      lite: true,
+      liteReason: LITE_AFTER_SLOW,
+    });
   });
 
   it('offers the lite review when today’s cloud limit is reached', async () => {

@@ -9,7 +9,8 @@ import { chunk } from './chunker';
 import { findInjections } from './injection';
 import { buildDeepReviewPrompt, deepReview } from './deepReview';
 import { DEFAULT_MASK_PROMPT_VERSION, type ChunkReport, type MaskPromptVersion } from './entities';
-import { DailyLimitError, type Gateway } from './gateway';
+import { CloudBusyError, CloudSlowError, DailyLimitError, type Gateway } from './gateway';
+import type { LiteCause } from './liteReview';
 import { mask } from './mask';
 import {
   DEFAULT_QUICK_READ_VERSION,
@@ -319,6 +320,46 @@ export function recoverFromDeepError(state: PipelineState, quick: QuickState): P
     : { status: 'quickReading', doc: state.doc, quick };
 }
 
+/** Why a lite review the person asked for ran instead of the cloud review: banner text and cause. */
+export interface LiteChoice {
+  reason: string;
+  cause: Extract<LiteCause, 'choice' | 'busy' | 'slow'>;
+}
+
+/** The lite review banner reason when the person chose it after every deep model timed out. */
+export const LITE_AFTER_SLOW =
+  'The cloud review did not answer in time, so this review ran on this device at your request.';
+/** The lite review banner reason when the person chose it after a per-minute limit on every deep model. */
+export const LITE_AFTER_BUSY =
+  'The cloud review was busy, so this review ran on this device at your request.';
+
+/**
+ * The lite review that may be offered after a deep review error: after every deep model timed
+ * out (CloudSlowError) or answered 429 per-minute (CloudBusyError). Null for any other error.
+ */
+export function liteChoiceAfter(error: unknown): LiteChoice | null {
+  if (error instanceof CloudSlowError) return { reason: LITE_AFTER_SLOW, cause: 'slow' };
+  if (error instanceof CloudBusyError) return { reason: LITE_AFTER_BUSY, cause: 'busy' };
+  return null;
+}
+
+/**
+ * error after a deep review step that timed out or was busy → deepReviewing (quick read done) or
+ * reviewing, for the lite review the person asked for. Any other state or error is refused.
+ */
+export function liteAfterDeepError(state: PipelineState, quick: QuickState): PipelineState {
+  if (
+    state.status !== 'error' ||
+    !state.doc ||
+    !DEEP_STEPS.includes(state.during) ||
+    liteChoiceAfter(state.error) === null
+  )
+    throw new PipelineStateError('run the lite review after this error', state.status);
+  return quick.result
+    ? { status: 'deepReviewing', doc: state.doc, quickRead: quick.result }
+    : { status: 'reviewing', doc: state.doc, quick, review: null };
+}
+
 // ---------- controller ----------
 
 /** The lite review banner reason when the person chose it after the daily limit. */
@@ -359,6 +400,8 @@ export interface Pipeline {
   confirmDeepReview(): Promise<void>;
   /** After deepBlocked: runs the on-device lite review instead, with the daily-limit reason. */
   runLiteInstead(): Promise<void>;
+  /** After a slow or busy deep review error: runs the on-device lite review instead, with that reason. */
+  runLiteAfterDeepError(): Promise<void>;
   /** After a deep review error (busy, slow, refused): back to before the review, to try again. */
   retryAfterDeepError(): void;
   /** Closes the confirm step without sending anything. */
@@ -486,7 +529,7 @@ export function createPipeline(deps: PipelineDeps): Pipeline {
     'quickRead' in state || ('quick' in state && state.quick.result !== null);
 
   /** Runs the deep review (or, with liteOnly, the lite review) and applies the result. */
-  const runReview = async (doc: DocState, quickDone: QuickRead | null, liteOnly?: string) => {
+  const runReview = async (doc: DocState, quickDone: QuickRead | null, liteOnly?: LiteChoice) => {
     const t0 = now();
     try {
       const review = await deepReview(doc.docId, doc.maskedText, doc.map, deps.gateway, {
@@ -494,7 +537,7 @@ export function createPipeline(deps: PipelineDeps): Pipeline {
         chunkChars: deps.config.chunkChars(),
         quickRead: quickDone ?? quickResult(),
         online: deps.online(),
-        ...(liteOnly ? { liteOnly } : {}),
+        ...(liteOnly ? { liteOnly: liteOnly.reason, liteCause: liteOnly.cause } : {}),
         ...(deps.replay ? { replay: deps.replay } : {}),
       });
       if (state.status === 'error') return;
@@ -619,7 +662,19 @@ export function createPipeline(deps: PipelineDeps): Pipeline {
     runLiteInstead() {
       const s = expect(state, 'deepBlocked', 'run the lite review');
       set(resumeWithLite(state));
-      return runReview(s.doc, s.quick.result, LITE_BY_CHOICE);
+      return runReview(s.doc, s.quick.result, { reason: LITE_BY_CHOICE, cause: 'choice' });
+    },
+
+    runLiteAfterDeepError() {
+      // Checked synchronously, so an out-of-order call throws instead of returning a rejection.
+      const doc = state.status === 'error' ? state.doc : undefined;
+      const choice = state.status === 'error' ? liteChoiceAfter(state.error) : null;
+      if (!doc || !choice)
+        throw new PipelineStateError('run the lite review after this error', state.status);
+      set(liteAfterDeepError(state, quickState(doc)));
+      // The quick read may still be missing sections; the lite review waits for it.
+      if (!quickComplete()) void runQuick();
+      return runReview(doc, 'quickRead' in state ? state.quickRead : null, choice);
     },
 
     cancelDeepReview() {
@@ -667,6 +722,7 @@ export function frozenPipeline(state: PipelineState): Pipeline {
     requestDeepReview: refuse('ask for the deep review'),
     confirmDeepReview: refuse('confirm the deep review'),
     runLiteInstead: refuse('run the lite review'),
+    runLiteAfterDeepError: refuse('run the lite review'),
     retryAfterDeepError: refuse('retry the deep review'),
     cancelDeepReview: refuse('cancel the deep review'),
     reopenForFullReview: refuse('run the full review'),
