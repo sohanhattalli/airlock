@@ -48,10 +48,25 @@ export function verifyFlag(
   };
 }
 
-/** A plain summary built only from the quick read, for when no cloud summary exists. */
-export function summaryFromQuickRead(qr: QuickRead | undefined): string {
-  const note =
-    'This is a lite review made on this device without a connection, so it is shorter than a full review.';
+/**
+ * Why a lite review ran instead of the cloud review: "offline" (no connection), "cloud" (online,
+ * but the cloud review failed), or "choice" (the daily cloud limit was reached and the person
+ * asked for it).
+ */
+export type LiteCause = 'offline' | 'cloud' | 'choice';
+
+const LITE_NOTE: Record<LiteCause, string> = {
+  offline:
+    'This is a lite review made on this device without a connection, so it is shorter than a full review.',
+  cloud:
+    'The cloud review could not be completed, so this lite review was made on this device instead. It is shorter than a full review.',
+  choice:
+    'Today’s cloud review limit was reached, so this lite review was made on this device at your request. It is shorter than a full review.',
+};
+
+/** A plain summary built only from the quick read; its last sentence states the lite review's actual cause. */
+export function summaryFromQuickRead(qr: QuickRead | undefined, cause: LiteCause): string {
+  const note = LITE_NOTE[cause];
   if (!qr) return note;
   const parts = [
     qr.docType !== 'unknown'
@@ -108,6 +123,8 @@ export async function liteReview(
     quickRead?: QuickRead | Promise<QuickRead>;
     /** Defaults to DEFAULT_LITE_REVIEW_VERSION. */
     liteVersion?: string;
+    /** Why the lite review is running; sets the summary's last sentence. */
+    cause: LiteCause;
   },
 ): Promise<DeepReview> {
   // Never use the on-device model while the quick read is still using it: wait for it first. If
@@ -158,7 +175,7 @@ export async function liteReview(
     }
   }
   return {
-    summary: summaryFromQuickRead(quickRead),
+    summary: summaryFromQuickRead(quickRead, options.cause),
     flags: orderFlags(flags, MAX_LITE_FLAGS),
     missingClauses: [],
     negotiationPoints: [],

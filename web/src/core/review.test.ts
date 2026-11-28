@@ -1293,7 +1293,7 @@ describe('429 from the cloud', () => {
     expect(off.liteReason).toBe('Offline: the review ran on this device.');
   });
 
-  it('chat: switches to the other deep model on 429, then says the chat is busy', async () => {
+  it('chat: moves from the fast model to the deep models on 429, then says the chat is busy', async () => {
     const review: DeepReview = {
       summary: 'S',
       flags: [],
@@ -1314,8 +1314,8 @@ describe('429 from the cloud', () => {
     });
     expect((await chat.ask('Q?')).reply).toBe('Fine.');
     expect(fake.created.map((c) => c.inCloudParams?.model)).toEqual([
+      'gemini-3.5-flash-lite',
       'gemini-3.8-flash',
-      'gemini-4-hydrogen',
     ]);
     const both = fakeGateway(responder(f, { chat: () => busy() }), models);
     const c2 = createReviewChat('d', masked, review, map, both.gateway, {
@@ -1458,32 +1458,123 @@ describe('deep review timeout and server errors', () => {
     expect(fake.prompts.some((p) => p.kind === 'liteReview')).toBe(false);
   });
 
-  it('switches model immediately on a 500, with no backoff retry on the same model', async () => {
-    const server = () =>
-      Object.assign(new Error('[500 Internal Server Error] oops'), {
-        code: 'AI/fetch-error',
-        customErrorData: { status: 500 },
-      });
+  const serverError = (status: number) => () =>
+    Object.assign(new Error(`[${status}] server error`), {
+      code: 'AI/fetch-error',
+      customErrorData: { status },
+    });
+
+  it.each([500, 503])(
+    'retries the same model once after about 2 s on a %i, and records the retry',
+    async (status) => {
+      let n = 0;
+      const fake = fakeGateway(
+        responder(f, {
+          deepReview: (p) =>
+            ++n === 1
+              ? serverError(status)()
+              : { text: honestReview(f, block(p)), source: IN_CLOUD },
+        }),
+        cfg,
+      );
+      const r = await deepReview('d', masked, map, fake.gateway, opts);
+      expect(r.lite).toBe(false);
+      // One instance: the same model answered the retry.
+      expect(fake.created.map((c) => c.inCloudParams?.model)).toEqual(['gemini-3.8-flash']);
+      const rows = fake.ledger.entriesFor('d').filter((e) => e.step === 'deepReview');
+      expect(rows.map((e) => [e.settings.cloudModel, e.ok])).toEqual([
+        ['gemini-3.8-flash', false],
+        ['gemini-3.8-flash', true],
+      ]);
+      const wait = Number(/after (\d+) ms/.exec(rows[1]!.note ?? '')?.[1]);
+      expect(rows[1]!.note).toMatch(
+        new RegExp(`^HTTP ${status} from gemini-3\\.8-flash; retried the same model once`),
+      );
+      expect(wait).toBeGreaterThanOrEqual(2000);
+      expect(wait).toBeLessThanOrEqual(2400);
+    },
+  );
+
+  it('moves to the next model when the same-model retry also fails', async () => {
     let n = 0;
     const fake = fakeGateway(
       responder(f, {
         deepReview: (p) =>
-          ++n === 1 ? server() : { text: honestReview(f, block(p)), source: IN_CLOUD },
+          ++n <= 2 ? serverError(500)() : { text: honestReview(f, block(p)), source: IN_CLOUD },
       }),
       cfg,
     );
     const r = await deepReview('d', masked, map, fake.gateway, opts);
     expect(r.lite).toBe(false);
-    expect(fake.created.map((c) => c.inCloudParams?.model)).toEqual([
+    const rows = fake.ledger.entriesFor('d').filter((e) => e.step === 'deepReview');
+    expect(rows.map((e) => e.settings.cloudModel)).toEqual([
+      'gemini-3.8-flash',
       'gemini-3.8-flash',
       'gemini-4-hydrogen',
     ]);
-    expect(fake.prompts.filter((p) => p.kind === 'deepReview')).toHaveLength(2);
-    // Two 500s: the lite review runs, labelled.
-    const both = fakeGateway(responder(f, { deepReview: () => server() }), cfg);
+    expect(rows[2]!.note).toMatch(
+      /^server error from gemini-3\.8-flash; tried the next deep model/,
+    );
+  });
+
+  it.each([502, 504, 429, 400])('does not retry the same model on a %i', async (status) => {
+    let n = 0;
+    const fail =
+      status === 429
+        ? () =>
+            Object.assign(new Error('[429] Resource exhausted'), {
+              customErrorData: { status: 429, errorDetails: [] },
+            })
+        : serverError(status);
+    const fake = fakeGateway(
+      responder(f, {
+        deepReview: (p) =>
+          ++n === 1 ? fail() : { text: honestReview(f, block(p)), source: IN_CLOUD },
+      }),
+      cfg,
+    );
+    await deepReview('d', masked, map, fake.gateway, opts).catch(() => undefined);
+    const rows = fake.ledger.entriesFor('d').filter((e) => e.step === 'deepReview');
+    expect(rows.some((e) => /retried the same model/.test(e.note ?? ''))).toBe(false);
+    if (status !== 400) expect(rows[1]?.settings.cloudModel).toBe('gemini-4-hydrogen');
+  });
+
+  it('runs the labelled lite review when every model keeps failing, saying the cloud failed', async () => {
+    const both = fakeGateway(responder(f, { deepReview: serverError(500) }), cfg);
     const lite = await deepReview('d', masked, map, both.gateway, opts);
     expect(lite.liteReason).toMatch(/^Cloud unavailable while online/);
-    expect(both.prompts.filter((p) => p.kind === 'deepReview')).toHaveLength(2);
+    // Each model: one try and one same-model retry.
+    expect(both.prompts.filter((p) => p.kind === 'deepReview')).toHaveLength(4);
+    expect(lite.summary).toMatch(/The cloud review could not be completed/);
+    expect(lite.summary).not.toMatch(/without a connection/);
+  });
+
+  it('says "without a connection" only when the lite review ran offline', async () => {
+    const fake = fakeGateway(responder(f), cfg);
+    const r = await deepReview('d', masked, map, fake.gateway, { ...opts, online: false });
+    expect(r.summary).toMatch(/without a connection/);
+    const chosen = await deepReview('d', masked, map, fake.gateway, {
+      ...opts,
+      liteOnly: 'Limit reached.',
+    });
+    expect(chosen.summary).toMatch(/at your request/);
+    expect(chosen.summary).not.toMatch(/without a connection/);
+  });
+
+  it('checks the kill switch again before a retry', async () => {
+    let enabled = true;
+    const fake = fakeGateway(
+      responder(f, {
+        deepReview: () => {
+          enabled = false; // switched off while the first call was out
+          return serverError(503)();
+        },
+      }),
+      { ...cfg, cloudEnabled: () => enabled },
+    );
+    await expect(deepReview('d', masked, map, fake.gateway, opts)).rejects.toThrow(/switched off/);
+    const rows = fake.ledger.entriesFor('d').filter((e) => e.step === 'deepReview');
+    expect(rows.map((e) => e.kind)).toEqual(['call', 'blocked']);
   });
 });
 

@@ -49,6 +49,8 @@ export function fakeGateway(responder: Responder, config: Partial<GatewayConfig>
   const prompts: { kind: PromptKind; prompt: string }[] = [];
   const created: HybridParams[] = [];
   const chatHistories: Content[][] = [];
+  /** The abort signal passed with each chat message, in order. */
+  const chatSignals: (AbortSignal | undefined)[] = [];
   const answer = async (prompt: string) => {
     const kind = promptKind(prompt);
     prompts.push({ kind, prompt });
@@ -73,8 +75,16 @@ export function fakeGateway(responder: Responder, config: Partial<GatewayConfig>
       startChat: ({ history }) => {
         chatHistories.push(history);
         return {
-          sendMessageStream: async (message: string) => {
-            const r = await answer(message);
+          sendMessageStream: async (message: string, options?: { signal?: AbortSignal }) => {
+            chatSignals.push(options?.signal);
+            const aborted = new Promise<never>((_, reject) => {
+              options?.signal?.addEventListener('abort', () =>
+                reject(
+                  Object.assign(new Error('The operation was aborted.'), { name: 'AbortError' }),
+                ),
+              );
+            });
+            const r = await Promise.race([answer(message), aborted]);
             const half = Math.ceil(r.text.length / 2);
             async function* stream() {
               yield { text: () => r.text.slice(0, half) };
@@ -101,5 +111,5 @@ export function fakeGateway(responder: Responder, config: Partial<GatewayConfig>
     createModel,
     sleep: async () => {},
   });
-  return { gateway, ledger, prompts, created, chatHistories };
+  return { gateway, ledger, prompts, created, chatHistories, chatSignals };
 }

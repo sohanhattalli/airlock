@@ -17,11 +17,17 @@ export function ScrambleText({
   duration = SCRAMBLE_MAX_MS,
   glyphs = LABEL_GLYPHS,
   className,
+  announce = true,
 }: {
   text: string;
   duration?: number;
   glyphs?: string;
   className?: string;
+  /**
+   * Default true: a visually hidden copy of the final text for screen readers. False when the
+   * parent already names it (a chip's aria-label), so the text is not in the DOM twice.
+   */
+  announce?: boolean;
 }) {
   const calm = useCalm();
   const [shown, setShown] = useState<string[] | null>(null);
@@ -56,7 +62,7 @@ export function ScrambleText({
   const chars = Array.from(text);
   return (
     <span className={cn('inline-block whitespace-pre', className)}>
-      <span className="sr-only">{text}</span>
+      {announce && <span className="sr-only">{text}</span>}
       <span aria-hidden="true">
         {chars.map((c, i) =>
           isSpace(c) || shown[i] === c ? (

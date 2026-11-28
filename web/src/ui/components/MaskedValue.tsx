@@ -3,8 +3,8 @@ import { cn } from '../lib/cn';
 import { useCalm } from '../motion/hooks';
 import { spring } from '../motion/presets';
 import { CHIPS, type ChipKind } from '../theme/palette';
-import { chipText } from './chips';
-import { EntityChip } from './EntityChip';
+import { chipA11y, chipText } from './chips';
+import { Bracketed, EntityChip } from './EntityChip';
 import { ScrambleText } from './ScrambleText';
 
 export type MaskState = 'raw' | 'detected' | 'masked';
@@ -60,13 +60,11 @@ export function MaskedValue({
                 boxShadow: `inset 0 0 0 1px var(--chip-${kind}-line)`,
                 color: `var(--chip-${kind}-ink)`,
               }}
+              {...chipA11y(CHIPS[kind].label, label)}
             >
-              <span className="sr-only">
-                {CHIPS[kind].label} hidden as {label}
-              </span>
-              <span aria-hidden="true">
-                <ScrambleText text={label} />
-              </span>
+              <Bracketed>
+                <ScrambleText text={label} announce={false} />
+              </Bracketed>
             </span>
           )}
         </motion.span>

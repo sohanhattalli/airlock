@@ -46,16 +46,16 @@ Split on paragraph boundaries into chunks of at most `chunk_chars` characters. N
 
 **3c. Merge** into an entity map with stable placeholders:
 
-| Placeholder | Entity |
-| --- | --- |
-| `[PERSON_1]` | person |
-| `[ORG_1]` | organisation |
-| `[ADDRESS_1]` | street address |
-| `[ID_1]` | ID or registration number |
-| `[EMAIL_1]` | email address |
-| `[PHONE_1]` | phone number |
+| Placeholder   | Entity                     |
+| ------------- | -------------------------- |
+| `[PERSON_1]`  | person                     |
+| `[ORG_1]`     | organisation               |
+| `[ADDRESS_1]` | street address             |
+| `[ID_1]`      | ID or registration number  |
+| `[EMAIL_1]`   | email address              |
+| `[PHONE_1]`   | phone number               |
 | `[ACCOUNT_1]` | bank account, IBAN or card |
-| `[URL_1]` | URL |
+| `[URL_1]`     | URL                        |
 
 The same value always gets the same placeholder across the whole document. Dates and money are detected but not masked by default, because the review needs them. The user can switch masking on for either type.
 
@@ -82,7 +82,7 @@ To shorten the wait, the quick read starts on each masked section as soon as mas
 
 Runs only after the user confirms a screen that shows what will be sent. Cloud first on the whole masked document, structured output. The request is sent `ONLY_IN_CLOUD`: with `PREFER_IN_CLOUD` the SDK silently re-ran the whole review on the device after a cloud error such as 429 (it falls back on any fetch error). The on-device fallback is instead the explicit lite review below, which runs only when offline or after a network failure, records why, and waits for the quick read to finish so the on-device model is never used twice at once.
 
-On 429 (rate limit or quota) the deep review and chat never back off and retry the same model, and never fall back to the device: they move to the next model in `deep_models` (each at most once). A per-day quota (quota ID containing "PerDay") also marks that model as skipped until the reset (the response's retry delay, otherwise midnight Pacific), remembered in this browser, so it is not called again that day. If every model is out for the day: "Today's free cloud review limit has been reached. Masking and the quick read still work on this device." The pipeline pauses (`deepBlocked`) and offers the on-device lite review as an explicit choice, with that reason in its banner. For per-minute limits only: "The cloud review is busy. Try again in a minute." The ledger records the status, the model, the retry-after value and the quota named in the response, when given. The same one-time switch applies when a deep model has not answered within `deep_timeout_s` (the call is abandoned; if both are too slow: "The cloud review is slow right now. Try again in a minute.") and on HTTP 500, 502, 503 or 504 (switch immediately, no backoff; if both fail, the labelled lite review runs). The confirm screen may appear while the quick read is still running; the deep review then runs in the cloud while the quick read finishes on-device (pipeline state `reviewing`).
+On 429 (rate limit or quota) the deep review and chat never back off and retry the same model, and never fall back to the device: they move to the next model in `deep_models` (each at most once). A per-day quota (quota ID containing "PerDay") also marks that model as skipped until the reset (the response's retry delay, otherwise midnight Pacific), remembered in this browser, so it is not called again that day. If every model is out for the day: "Today's free cloud review limit has been reached. Masking and the quick read still work on this device." The pipeline pauses (`deepBlocked`) and offers the on-device lite review as an explicit choice, with that reason in its banner. For per-minute limits only: "The cloud review is busy. Try again in a minute." The ledger records the status, the model, the retry-after value and the quota named in the response, when given. The same one-time switch applies when a deep model has not answered within `deep_timeout_s` (the call is abandoned; if both are too slow: "The cloud review is slow right now. Try again in a minute.") and on HTTP 500, 502, 503 or 504. A 500 or 503 is first retried once on the same model after about 2 seconds (2.0 to 2.4 s, recorded in the ledger); a 502, a 504 or a second failure switches at once. If every model fails, the labelled lite review runs. A 429 and other 4xx are never retried on the same model. The confirm screen may appear while the quick read is still running; the deep review then runs in the cloud while the quick read finishes on-device (pipeline state `reviewing`).
 
 If the review cannot reach the cloud, rerun per chunk with a lighter prompt on the device and label it **"Lite review"** with its reason: "Offline" or "Cloud unavailable while online". The lite prompt (`liteReview.v3`) is given the contract's own defined roles, found in code (quoted terms such as (the "Client"), "X means" definitions, and party labels such as "Landlord:"), as a data block, and must use only those roles or "you"; a flag whose "why" names any other role is dropped in code and logged. It also skips governing law, jurisdiction, schedules, inventories and meeting logistics as boilerplate. Like v2, it refers to people only by contract role (enforced: a placeholder or name in "why" is retried once, then that section's flags are dropped and logged), allows zero flags per section, skips standard boilerplate, and the lite review shows at most six flags, highest severity first. When the browser already reports being offline, or the cloud call fails with a network error, go straight to the lite review. A prompt too large for the on-device budget runs as `ONLY_IN_CLOUD`, because it could not fall back anyway. `cloud_enabled = false` never becomes a lite review: the deep review stops with its clear message.
 
@@ -94,7 +94,7 @@ An output guard rejects a response that contains a placeholder not in the entity
 
 ### Step 6: Follow-up chat
 
-Multi-turn, mode `ONLY_IN_CLOUD`. Context: the masked document plus the deep review. User messages are masked with the existing entity map before sending. Unavailable offline, with a clear reason. The system instruction is fixed per prompt version; the document and each question are sent inside data blocks. The leak check runs on the whole payload before every turn, and replies stream. At most `max_chat_turns` questions.
+Multi-turn, mode `ONLY_IN_CLOUD`. Models, in order: `cloud_model_fast`, then each model in `deep_models` (skipping repeats and models out of quota for the day). Each attempt has a deadline of `deep_timeout_s` for the first text and for every gap between streamed pieces; when it passes, the request is aborted (AbortController), the stream stops being read, and the next model is tried. A 500 or 503 is retried once on the same model after about 2 seconds; any other failure moves to the next model. Text already streamed from a failed attempt is withdrawn. Every attempt is written to the ledger with the model tried and its outcome. If every model fails, the person sees a clear error with Retry; a failed question does not use up a turn. Context: the masked document plus the deep review. User messages are masked with the existing entity map before sending. Unavailable offline, with a clear reason. The system instruction is fixed per prompt version; the document and each question are sent inside data blocks. The leak check runs on the whole payload before every turn, and replies stream. At most `max_chat_turns` questions.
 
 ### Step 7: Unmask
 
@@ -108,13 +108,13 @@ Built from the ledger and the entity map.
 
 This table goes in the README later.
 
-| Step | Mode | Why |
-| --- | --- | --- |
-| mask | `ONLY_ON_DEVICE` | Raw text must never reach the cloud. |
-| transcribe (photo) | `ONLY_ON_DEVICE` | The image must never reach the cloud. |
-| quickRead | `PREFER_ON_DEVICE` (`ONLY_ON_DEVICE` when `cloud_enabled` is false) | Instant, free and offline where possible; cloud fallback reaches every device. |
-| deepReview | `ONLY_IN_CLOUD`, with an explicit on-device lite review as fallback | Needs whole-document reasoning; degrades to a lite on-device review offline. The SDK's own fallback is not used, so a cloud error can never silently become an on-device review. |
-| chat | `ONLY_IN_CLOUD` | Multi-turn is not supported on-device. |
+| Step               | Mode                                                                | Why                                                                                                                                                                              |
+| ------------------ | ------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| mask               | `ONLY_ON_DEVICE`                                                    | Raw text must never reach the cloud.                                                                                                                                             |
+| transcribe (photo) | `ONLY_ON_DEVICE`                                                    | The image must never reach the cloud.                                                                                                                                            |
+| quickRead          | `PREFER_ON_DEVICE` (`ONLY_ON_DEVICE` when `cloud_enabled` is false) | Instant, free and offline where possible; cloud fallback reaches every device.                                                                                                   |
+| deepReview         | `ONLY_IN_CLOUD`, with an explicit on-device lite review as fallback | Needs whole-document reasoning; degrades to a lite on-device review offline. The SDK's own fallback is not used, so a cloud error can never silently become an on-device review. |
+| chat               | `ONLY_IN_CLOUD`                                                     | Multi-turn is not supported on-device.                                                                                                                                           |
 
 ## 4. Data types
 
@@ -202,28 +202,30 @@ Everything stored in Firestore contains placeholders, never original values.
 
 ## 6. Remote Config keys and in-code defaults
 
-| Key | Default | Purpose |
-| --- | --- | --- |
-| `cloud_model_fast` | `"gemini-3.5-flash-lite"` | Quick read cloud fallback |
-| `deep_models` | `"gemini-3.8-flash,gemini-3.5-flash-lite"` | Deep review and chat models, in order. 3.8 Flash first (thinking LOW), Flash-Lite as the fast fallback. `gemini-4-hydrogen` is no longer in the default (it timed out at 60 s on employment-fixed-term) but can still be listed here through Remote Config. |
-| `deep_thinking` | `"gemini-3.8-flash:LOW"` | Thinking level per deep model, `model:LEVEL` pairs (MINIMAL, LOW, MEDIUM, HIGH). Models not listed use their family default: Gemini 4.x HIGH, 3.8/3.7 Flash MEDIUM, others the model default. |
-| `chunk_chars` | `2500` | Maximum chunk size in characters |
-| `max_doc_chars` | `60000` | Maximum document size in characters |
-| `prompt_version` | `"v1"` | Prompt set in use |
-| `deep_timeout_s` | `35` | Seconds a deep model may take before the deep review abandons it and moves to the next model in `deep_models`. |
-| `cloud_enabled` | `true` | Kill switch for every cloud route. When false: mask and transcribe are unaffected (on-device only), quick read runs `ONLY_ON_DEVICE`, and deep review and chat are refused with a clear message before anything is sent. |
-| `max_chat_turns` | `10` | Follow-up chat limit |
-| `ondevice_max_input_tokens` | `6000` | Safety budget below the documented on-device input limit |
+Fetched and activated when Firebase starts (the first app screen), then re-fetched in the background at most every 5 minutes in production (`minimumFetchIntervalMillis`), so `cloud_enabled = false` reaches open tabs within minutes. The gateway reads `cloud_enabled` before every cloud attempt, retries and model switches included.
+
+| Key                         | Default                                    | Purpose                                                                                                                                                                                                                                                     |
+| --------------------------- | ------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `cloud_model_fast`          | `"gemini-3.5-flash-lite"`                  | Quick read cloud fallback, and the first chat model                                                                                                                                                                                                         |
+| `deep_models`               | `"gemini-3.8-flash,gemini-3.5-flash-lite"` | Deep review and chat models, in order. 3.8 Flash first (thinking LOW), Flash-Lite as the fast fallback. `gemini-4-hydrogen` is no longer in the default (it timed out at 60 s on employment-fixed-term) but can still be listed here through Remote Config. |
+| `deep_thinking`             | `"gemini-3.8-flash:LOW"`                   | Thinking level per deep model, `model:LEVEL` pairs (MINIMAL, LOW, MEDIUM, HIGH). Models not listed use their family default: Gemini 4.x HIGH, 3.8/3.7 Flash MEDIUM, others the model default.                                                               |
+| `chunk_chars`               | `2500`                                     | Maximum chunk size in characters                                                                                                                                                                                                                            |
+| `max_doc_chars`             | `60000`                                    | Maximum document size in characters                                                                                                                                                                                                                         |
+| `prompt_version`            | `"v1"`                                     | Prompt set in use                                                                                                                                                                                                                                           |
+| `deep_timeout_s`            | `35`                                       | Seconds a deep model may take before the deep review abandons it and moves to the next model in `deep_models`. Chat uses the same deadline per model, for the first text and between streamed pieces.                                                       |
+| `cloud_enabled`             | `true`                                     | Kill switch for every cloud route. When false: mask and transcribe are unaffected (on-device only), quick read runs `ONLY_ON_DEVICE`, and deep review and chat are refused with a clear message before anything is sent.                                    |
+| `max_chat_turns`            | `10`                                       | Follow-up chat limit                                                                                                                                                                                                                                        |
+| `ondevice_max_input_tokens` | `6000`                                     | Safety budget below the documented on-device input limit                                                                                                                                                                                                    |
 
 ## 7. Screens and routes
 
-| Route | Screen |
-| --- | --- |
-| `/` | Home (landing page) |
-| `/start` | Home input: paste, drop a .txt or .pdf, or open a sample (`?samples=open` opens the sample menu). Every "Try" and "Paste" action leads here. |
-| `/shield/:id` | Shield |
-| `/review/:id` | Results: quick read, deep review and chat. The receipt is a drawer on this screen. |
-| `/history` | History |
+| Route               | Screen                                                                                                                                                                                                                                                                                                            |
+| ------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `/`                 | Home (landing page)                                                                                                                                                                                                                                                                                               |
+| `/start`            | Home input: paste, drop a .txt or .pdf, or open a sample (`?samples=open` opens the sample menu). Every "Try" and "Paste" action leads here.                                                                                                                                                                      |
+| `/shield/:id`       | Shield                                                                                                                                                                                                                                                                                                            |
+| `/review/:id`       | Results: quick read, deep review and chat. The receipt is a drawer on this screen.                                                                                                                                                                                                                                |
+| `/history`          | History                                                                                                                                                                                                                                                                                                           |
 | `/lab`, `/lab/eval` | Diagnostics, not linked from the UI, and absent from production builds. In development builds only, panel 6 records each successful cloud deep review (masked text only, checked against the truth file) to `web/src/lab/recordings/` and can replay recordings instead of calling the cloud, labelled as replay. |
 
 ## 8. Non-goals

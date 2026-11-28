@@ -8,6 +8,9 @@ import {
 import { app } from './app';
 import {
   CONFIG_DEFAULTS,
+  CONFIG_FETCH_INTERVAL_MS,
+  createConfigRefresher,
+  DEV_CONFIG_REFRESH_MS,
   coerceBoolean,
   coerceNumber,
   coerceString,
@@ -17,12 +20,18 @@ import {
 } from '../core/configDefaults';
 
 const remoteConfig = getRemoteConfig(app);
-remoteConfig.settings.minimumFetchIntervalMillis = import.meta.env.DEV ? 0 : 3_600_000;
+// Production: 5 minutes, so the cloud_enabled kill switch reaches open tabs within minutes.
+remoteConfig.settings.minimumFetchIntervalMillis = import.meta.env.DEV
+  ? 0
+  : CONFIG_FETCH_INTERVAL_MS;
 remoteConfig.defaultConfig = { ...CONFIG_DEFAULTS };
 
 export type ConfigFetchStatus = { ok: true; activated: boolean } | { ok: false; error: unknown };
 
-/** Settles once the startup fetch finishes; never rejects, so the app keeps running on defaults. */
+/**
+ * The start-up fetch: runs as soon as Firebase starts (the first app screen; the landing page
+ * never starts Firebase). Settles when done; never rejects, so the app keeps running on defaults.
+ */
 export const configReady: Promise<ConfigFetchStatus> = fetchAndActivate(remoteConfig).then(
   (activated) => ({ ok: true, activated }),
   (error: unknown) => {
@@ -30,6 +39,22 @@ export const configReady: Promise<ConfigFetchStatus> = fetchAndActivate(remoteCo
     return { ok: false, error };
   },
 );
+
+// Later fetches run in the background: whenever a value is read and the last fetch is older than
+// the interval, every 5 minutes while the tab is visible, and when the tab becomes visible again.
+const refresher = createConfigRefresher(
+  () => fetchAndActivate(remoteConfig),
+  import.meta.env.DEV ? DEV_CONFIG_REFRESH_MS : CONFIG_FETCH_INTERVAL_MS,
+  () => Date.now(),
+);
+if (typeof window !== 'undefined') {
+  window.setInterval(() => {
+    if (document.visibilityState === 'visible') refresher.maybeRefresh();
+  }, CONFIG_FETCH_INTERVAL_MS);
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'visible') refresher.maybeRefresh();
+  });
+}
 
 type StringKey = {
   [K in ConfigKey]: (typeof CONFIG_DEFAULTS)[K] extends string ? K : never;
@@ -70,8 +95,12 @@ export function getMaxDocChars(): number {
 export function getPromptVersion(): string {
   return str('prompt_version');
 }
-/** False means no cloud call may be made (kill switch). */
+/**
+ * False means no cloud call may be made (kill switch). The gateway reads this before every cloud
+ * attempt; each read also starts a background fetch when the last one is older than the interval.
+ */
 export function isCloudEnabled(): boolean {
+  refresher.maybeRefresh();
   return coerceBoolean(
     getValue(remoteConfig, 'cloud_enabled').asString(),
     CONFIG_DEFAULTS.cloud_enabled,

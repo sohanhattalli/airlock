@@ -448,3 +448,42 @@ describe('Storage notice', () => {
     }
   });
 });
+
+describe('Chat errors', () => {
+  it('shows a Retry button after a failed question, and the failure uses no turn', async () => {
+    let fail = true;
+    const r = responder();
+    const custom: Responder = (p, kind) =>
+      kind === 'chat'
+        ? fail
+          ? new Error('[400] bad request')
+          : { text: 'You can leave with two months notice.', source: IN_CLOUD }
+        : r(p, kind);
+    const { id, session } = await confirmed(custom);
+    session.pipeline.requestDeepReview();
+    await session.pipeline.confirmDeepReview();
+    const user = userEvent.setup();
+    renderAt(`/review/${id}`);
+    await user.type(await screen.findByLabelText('Your question'), 'Can I leave early?');
+    await user.click(screen.getByRole('button', { name: 'Send question' }));
+    const retry = await screen.findByRole('button', { name: 'Retry' });
+    expect(screen.getByText(/10 of 10 questions left/)).toBeInTheDocument();
+    fail = false;
+    await user.click(retry);
+    expect(await screen.findByText('You can leave with two months notice.')).toBeInTheDocument();
+    expect(screen.getByText(/9 of 10 questions left/)).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Retry' })).toBeNull();
+  });
+});
+
+describe('Copying masked text', () => {
+  it('gives placeholders such as [PERSON_1], never the screen reader text', async () => {
+    const { id } = await masked();
+    renderAt(`/shield/${id}`);
+    await screen.findAllByRole('button', { name: /hidden as PERSON_1\. Options/ });
+    await waitFor(() => expect(document.body.textContent).toContain('[PERSON_1]'), {
+      timeout: 3000,
+    });
+    expect(document.body.textContent).not.toMatch(/hidden as/);
+  });
+});

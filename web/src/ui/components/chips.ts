@@ -19,6 +19,15 @@ export function chipKind(type: EntityType): ChipKind | null {
   return KIND_OF[type];
 }
 
+/**
+ * Accessibility props for a placeholder chip. The chip is an image named "Person hidden as
+ * PERSON_1", so a screen reader hears that label and not the chip's text, and the label is not
+ * in the DOM text, so copying a passage gives "[PERSON_1]", never "Person hidden as".
+ */
+export function chipA11y(typeLabel: string, text: string): { role: 'img'; 'aria-label': string } {
+  return { role: 'img', 'aria-label': `${typeLabel} hidden as ${text}` };
+}
+
 /** "[PERSON_1]" → "PERSON_1": the placeholder as it is sent, without the brackets. */
 export function chipText(placeholder: string): string {
   return placeholder.replace(/^\[|\]$/g, '');

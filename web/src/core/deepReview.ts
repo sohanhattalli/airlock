@@ -2,7 +2,7 @@
 import { DEEP_REVIEW_SCHEMAS, type DeepReviewRaw } from '@shared/schemas/review';
 import { detectEmails, detectUrls } from './detectors';
 import { CloudDisabledError, DeviceUnavailableError, isTransient, type Gateway } from './gateway';
-import { liteReview, MAX_FLAGS, orderFlags, verifyFlag } from './liteReview';
+import { liteReview, MAX_FLAGS, orderFlags, verifyFlag, type LiteCause } from './liteReview';
 import { findLeaks } from './mask';
 import { fillTemplate, getPrompt } from './prompts';
 import type { DeepReview, EntityMap, QuickRead } from './types';
@@ -72,7 +72,7 @@ export async function deepReview(
   gateway: Gateway,
   options: DeepReviewOptions,
 ): Promise<DeepReview> {
-  const lite = async (reason: string, detail?: string) => {
+  const lite = async (reason: string, cause: LiteCause, detail?: string) => {
     gateway.recordEvent({
       docId,
       step: 'deepReview',
@@ -80,11 +80,11 @@ export async function deepReview(
       note: detail ? `${reason} ${detail}` : reason,
     });
     return {
-      ...(await liteReview(docId, maskedText, entityMap, gateway, options)),
+      ...(await liteReview(docId, maskedText, entityMap, gateway, { ...options, cause })),
       liteReason: reason,
     };
   };
-  if (options.liteOnly) return lite(options.liteOnly);
+  if (options.liteOnly) return lite(options.liteOnly, 'choice');
   if (import.meta.env.DEV && options.replay) {
     const recorded = await options.replay();
     if (recorded) {
@@ -105,7 +105,7 @@ export async function deepReview(
       };
     }
   }
-  if (options.online === false) return lite('Offline: the review ran on this device.');
+  if (options.online === false) return lite('Offline: the review ran on this device.', 'offline');
 
   const schema = DEEP_REVIEW_SCHEMAS[options.promptVersion];
   if (!schema)
@@ -131,6 +131,7 @@ export async function deepReview(
       try {
         return await lite(
           'Cloud unavailable while online: the review ran on this device.',
+          'cloud',
           `(${what})`,
         );
       } catch (liteError) {
@@ -146,6 +147,7 @@ export async function deepReview(
   if (res.route === 'ON_DEVICE') {
     return lite(
       'Cloud unavailable while online: the SDK answered on this device, so a lite review ran instead.',
+      'cloud',
     );
   }
   if (res.route === null)

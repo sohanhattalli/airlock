@@ -71,3 +71,47 @@ export function parseThinkingLevels(raw: string): Record<string, string> {
   }
   return out;
 }
+
+/**
+ * Production Remote Config fetch interval: 5 minutes, so the cloud_enabled kill switch reaches
+ * open tabs within minutes. Development fetches every time the app starts (0).
+ */
+export const CONFIG_FETCH_INTERVAL_MS = 5 * 60_000;
+/** How often a development build re-fetches while it runs. */
+export const DEV_CONFIG_REFRESH_MS = 60_000;
+
+export interface ConfigRefresher {
+  /** Starts a background fetch if the last one began at least intervalMs ago and none is running. */
+  maybeRefresh(): void;
+  /** Resolves when the running fetch (if any) has settled. */
+  settled(): Promise<void>;
+}
+
+/**
+ * Throttles background Remote Config fetches: at most one at a time, and none within intervalMs
+ * of the previous one (the start-up fetch counts). fetch must never reject the app: its errors
+ * are swallowed here, so the app keeps the values it has.
+ */
+export function createConfigRefresher(
+  fetch: () => Promise<unknown>,
+  intervalMs: number,
+  now: () => number,
+): ConfigRefresher {
+  let last = now();
+  let running: Promise<void> | null = null;
+  return {
+    maybeRefresh() {
+      if (running || now() - last < intervalMs) return;
+      last = now();
+      running = fetch()
+        .then(
+          () => undefined,
+          () => undefined,
+        )
+        .finally(() => {
+          running = null;
+        });
+    },
+    settled: () => running ?? Promise.resolve(),
+  };
+}

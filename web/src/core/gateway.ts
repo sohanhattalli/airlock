@@ -306,7 +306,8 @@ const STEP_SPECS: Record<Exclude<Step, 'diagnostic'>, StepSpec> = {
   chat: {
     mode: InferenceMode.ONLY_IN_CLOUD,
     raw: false,
-    cloudModel: 'deep',
+    // The fast model first, then the deep models (startChat builds the chain).
+    cloudModel: 'fast',
     maxOutputTokens: 8192,
     retryMaxOutputTokens: 16384,
     thinkingLevel: BY_MODEL,
@@ -340,6 +341,18 @@ function thinkingFor(
 export const DEFAULT_DEEP_TIMEOUT_MS = 60_000;
 
 const DIAGNOSTIC_MAX_OUTPUT_TOKENS = 2048;
+
+/** Wait before the one same-model retry after HTTP 500 or 503, plus up to SERVER_RETRY_JITTER_MS. */
+export const SERVER_RETRY_MS = 2000;
+export const SERVER_RETRY_JITTER_MS = 400;
+
+/** True for the server errors worth one retry on the same model: 500 and 503. */
+export function retriesSameModel(error: unknown): boolean {
+  // serverStatus reads 500 when it cannot find a status, so check that it is a server error first.
+  if (!isServerError(error)) return false;
+  const status = serverStatus(error);
+  return status === 500 || status === 503;
+}
 
 /** Exponential backoff before retries 1, 2 and 3 of a busy, quota or network failure. */
 export const BACKOFF_MS = [500, 1500, 4000] as const;
@@ -510,7 +523,11 @@ export interface ModelLike {
 
 /** The parts of the SDK's ChatSession the gateway uses. */
 export interface ChatLike {
-  sendMessageStream(message: string): Promise<{
+  /** SingleRequestOptions.signal (Firebase AI Logic): aborting cancels the HTTP request. */
+  sendMessageStream(
+    message: string,
+    options?: { signal?: AbortSignal },
+  ): Promise<{
     stream: AsyncIterable<{ text(): string }>;
     response: Promise<ResponseLike>;
   }>;
@@ -542,6 +559,8 @@ export interface GatewayDeps {
   createModel?: (params: HybridParams) => ModelLike;
   sleep?: (ms: number) => Promise<void>;
   now?: () => number;
+  /** Random number in [0, 1), for retry jitter (Math.random by default). */
+  random?: () => number;
   readStatus?: () => Promise<DeviceStatus>;
   /**
    * Whether the browser exposes the on-device API (deviceStatus.hasOnDeviceApi by default; always
@@ -633,6 +652,9 @@ export function createGateway(deps: GatewayDeps): Gateway {
   const { config, ledger } = deps;
   const sleep = deps.sleep ?? ((ms: number) => new Promise<void>((r) => setTimeout(r, ms)));
   const now = deps.now ?? (() => performance.now());
+  const random = deps.random ?? Math.random;
+  /** The wait before the one same-model retry after HTTP 500 or 503: about 2 s, with jitter. */
+  const serverRetryWait = () => SERVER_RETRY_MS + Math.round(random() * SERVER_RETRY_JITTER_MS);
   const schemas: Partial<Record<Step, NamedSchema>> = { mask: maskSchema, ...deps.schemas };
   const deviceApi = deps.hasDeviceApi ?? (deps.createModel ? () => true : () => hasOnDeviceApi());
   const factory =
@@ -750,6 +772,8 @@ export function createGateway(deps: GatewayDeps): Gateway {
     let base = ctx.base;
     let raised = false;
     let attempt = 0;
+    // One same-model retry after HTTP 500 or 503, per model.
+    let retriedSame = false;
     for (let schemaTry = 0; ; schemaTry++) {
       // One logical call, retried on transient failures.
       let answer: {
@@ -759,6 +783,9 @@ export function createGateway(deps: GatewayDeps): Gateway {
         meta: ReturnType<typeof responseMeta>;
       };
       for (let transient = 0; ; transient++) {
+        // The kill switch is read again before every attempt, retries and model switches included.
+        if (attempt > 0 && canReachCloud(ctx.mode) && !config.cloudEnabled())
+          refuse({ ...ctx, base }, new CloudDisabledError(ctx.step));
         attempt++;
         const t0 = now();
         const controller = ctx.timeoutMs ? new AbortController() : null;
@@ -809,6 +836,18 @@ export function createGateway(deps: GatewayDeps): Gateway {
           // other deep model once, then stop with a clear message (5xx: let the caller fall back).
           if (ctx.busyStops && (limited || slow || isServerError(error))) {
             const failedModel = base.settings.cloudModel;
+            // HTTP 500 or 503 is often momentary: retry the same model once after about 2 s
+            // before moving on. Never on 429 (the skip list handles quotas) or other 4xx.
+            if (!limited && !slow && !retriedSame && retriesSameModel(error)) {
+              retriedSame = true;
+              const wait = serverRetryWait();
+              base = {
+                ...base,
+                note: `HTTP ${serverStatus(error)} from ${failedModel ?? 'the deep model'}; retried the same model once after ${wait} ms.`,
+              };
+              await sleep(wait);
+              continue;
+            }
             // A per-day quota will not come back today: do not call this model again until reset.
             if (limited && isPerDay(limited) && failedModel)
               skips.skip(failedModel, dailyResetAt(limited, clock()));
@@ -823,6 +862,7 @@ export function createGateway(deps: GatewayDeps): Gateway {
                   : 'server error';
               instance = next.model();
               longer = next.longer;
+              retriedSame = false;
               base = {
                 ...base,
                 settings: {
@@ -1101,10 +1141,16 @@ export function createGateway(deps: GatewayDeps): Gateway {
     startChat(req) {
       const spec = STEP_SPECS.chat;
       const mode = spec.mode;
-      // The usable deep models, in order; the chat moves along them on 429 (each at most once per turn).
-      const chainAtStart = usableDeep();
-      let cloudModel = chainAtStart[0] ?? deepChain()[0] ?? '';
-      const maxOutputTokens = spec.maxOutputTokens;
+      /**
+       * The models chat tries, in order: cloud_model_fast first (quick to answer), then every
+       * deep model, without repeats and without models skipped for today.
+       */
+      const chain = () =>
+        [
+          ...new Set([config.cloudModelFast(), ...deepChain()].filter((m) => m.trim() !== '')),
+        ].filter((m) => skips.skippedUntil(m, clock()) === null);
+      const timeoutMs = () => config.deepTimeoutMs?.() ?? DEFAULT_DEEP_TIMEOUT_MS;
+      const first = chain()[0] ?? config.cloudModelFast();
       const ctx: CallContext = {
         base: {
           docId: req.docId,
@@ -1112,10 +1158,10 @@ export function createGateway(deps: GatewayDeps): Gateway {
           modeRequested: modeName(mode),
           promptVersion: req.promptVersion,
           settings: settings(
-            cloudModel,
-            maxOutputTokens,
+            first,
+            spec.maxOutputTokens,
             undefined,
-            thinkingFor(spec, cloudModel, config.deepThinking?.()),
+            thinkingFor(spec, first, config.deepThinking?.()),
           ),
         },
         mode,
@@ -1125,17 +1171,13 @@ export function createGateway(deps: GatewayDeps): Gateway {
         schema: undefined,
         step: 'chat',
       };
-      let base = ctx.base;
-      let limit = maxOutputTokens;
-      let raised = false;
-      // Our own copy of what has been sent, for the leak check and the exact ledger payload.
+      // Our own copy of what has been sent, for the leak check and the exact ledger payload. Each
+      // attempt starts a fresh SDK session from it, so a failed or cut-off turn never enters it.
       const history: Content[] = [
         { role: 'user', parts: [{ type: 'text', text: req.context }] },
         { role: 'model', parts: [{ type: 'text', text: req.contextReply }] },
       ];
-      let session: ChatLike | null = null;
-      // A new session starts from our own history, which never contains a cut-off reply.
-      const newSession = (lim: number | null): ChatLike => {
+      const newSession = (cloudModel: string, lim: number | null): ChatLike => {
         const m = model(`chat|${mode}|${cloudModel}|${req.promptVersion}|${lim ?? ''}`, () =>
           hybridParams(
             mode,
@@ -1152,24 +1194,78 @@ export function createGateway(deps: GatewayDeps): Gateway {
       };
       const textOf = (c: Content) => c.parts.map((p) => ('text' in p ? p.text : '')).join('');
 
+      /**
+       * One streamed attempt on one model. The deadline covers the wait for the first text and
+       * every gap between pieces: when it passes, the controller aborts the HTTP request and the
+       * stream stops being read, so a reply can never stay pending.
+       */
+      const attemptOn = async (
+        cloudModel: string,
+        limit: number,
+        prompt: string,
+        onDelta: ((soFar: string) => void) | undefined,
+      ) => {
+        const controller = new AbortController();
+        const ms = timeoutMs();
+        let timedOut = false;
+        let timer: ReturnType<typeof setTimeout> | undefined;
+        let stop: (e: unknown) => void = () => undefined;
+        const stopped = new Promise<never>((_, reject) => {
+          stop = reject;
+        });
+        stopped.catch(() => undefined);
+        const arm = () => {
+          if (timer) clearTimeout(timer);
+          timer = setTimeout(() => {
+            timedOut = true;
+            controller.abort();
+            stop(new CloudSlowError(ms));
+          }, ms);
+        };
+        const race = <T>(p: Promise<T>) => Promise.race([p, stopped]);
+        let iterator: AsyncIterator<{ text(): string }> | null = null;
+        let streamed = false;
+        arm();
+        try {
+          const result = await race(
+            newSession(cloudModel, limit).sendMessageStream(prompt, { signal: controller.signal }),
+          );
+          result.response.catch(() => undefined);
+          iterator = result.stream[Symbol.asyncIterator]();
+          let soFar = '';
+          for (;;) {
+            const next = await race(iterator.next());
+            if (next.done) break;
+            arm();
+            streamed = true;
+            soFar += next.value.text();
+            onDelta?.(soFar);
+          }
+          const response = await race(result.response);
+          return { response, streamed };
+        } catch (error) {
+          if (timedOut) void Promise.resolve(iterator?.return?.()).catch(() => undefined);
+          throw Object.assign(
+            timedOut
+              ? new CloudSlowError(ms)
+              : error instanceof Error
+                ? error
+                : new Error(String(error)),
+            {
+              chatStreamed: streamed,
+              ...(timedOut ? {} : { chatCause: error }),
+            },
+          );
+        } finally {
+          if (timer) clearTimeout(timer);
+        }
+      };
+
       return {
         async send(prompt, onDelta) {
           if (!config.cloudEnabled()) refuse(ctx, new CloudDisabledError('chat'));
-          if (usableDeep().length === 0) refuse(ctx, new DailyLimitError('chat', nextReset()));
-          // A model skipped for the day since the chat started (for example by the deep review): move on.
-          if (skips.skippedUntil(cloudModel, clock()) !== null) {
-            cloudModel = usableDeep()[0] ?? cloudModel;
-            base = {
-              ...base,
-              settings: {
-                ...base.settings,
-                cloudModel,
-                thinkingLevel: thinkingFor(spec, cloudModel, config.deepThinking?.()),
-              },
-            };
-            session = null;
-          }
-          const tried = new Set([cloudModel]);
+          const models = chain();
+          if (models.length === 0) refuse(ctx, new DailyLimitError('chat', nextReset()));
           // Everything the cloud receives on this turn: system instruction, history and the new message.
           const payload = [
             `[system]\n${req.systemInstruction}`,
@@ -1179,135 +1275,127 @@ export function createGateway(deps: GatewayDeps): Gateway {
           const leaks = findLeaks(payload, req.entityMap);
           if (leaks.length > 0) refuse(ctx, new LeakError(leaks.map((e) => e.placeholder)));
 
-          session ??= newSession(limit);
           let attempt = 0;
-          for (let transient = 0; ; transient++) {
-            attempt++;
-            const t0 = now();
-            let streamed = false;
-            try {
-              const result = await session.sendMessageStream(prompt);
-              let soFar = '';
-              for await (const piece of result.stream) {
-                streamed = true;
-                soFar += piece.text();
-                onDelta?.(soFar);
-              }
-              const response = await result.response;
-              const text = response.text();
-              const route = toRoute(response.inferenceSource);
-              const ms = Math.round(now() - t0);
-              const meta = responseMeta(response);
-              const entry = {
+          let note: string | undefined;
+          let lastError: unknown = null;
+          for (const [i, cloudModel] of models.entries()) {
+            const base = {
+              ...ctx.base,
+              settings: {
+                ...ctx.base.settings,
+                cloudModel,
+                thinkingLevel: thinkingFor(spec, cloudModel, config.deepThinking?.()),
+              },
+            };
+            let limit = spec.maxOutputTokens ?? 8192;
+            let raised = false;
+            let retriedSame = false;
+            for (;;) {
+              // The kill switch is read again before every attempt.
+              if (!config.cloudEnabled()) refuse({ ...ctx, base }, new CloudDisabledError('chat'));
+              attempt++;
+              const t0 = now();
+              const row = {
                 ...base,
+                settings: { ...base.settings, maxOutputTokens: limit },
+                ...(note !== undefined ? { note } : {}),
                 kind: 'call' as const,
-                routeUsed: route,
                 charsIn: payload.length,
-                charsOut: text.length,
                 payload,
-                ms,
                 attempt,
-                ...meta,
               };
-              if (meta.finishReason === FinishReason.MAX_TOKENS) {
-                if (!raised && spec.retryMaxOutputTokens !== null) {
-                  ledger.append({
-                    ...entry,
-                    ok: false,
-                    error: `MAX_TOKENS: stopped at ${limit} output tokens; retrying once with ${spec.retryMaxOutputTokens}.`,
-                  });
-                  raised = true;
-                  limit = spec.retryMaxOutputTokens;
-                  base = {
-                    ...base,
-                    settings: { ...base.settings, maxOutputTokens: limit },
-                    note: 'Retry with a higher output limit after MAX_TOKENS.',
-                  };
-                  session = newSession(limit);
-                  onDelta?.('');
-                  continue;
+              try {
+                const { response } = await attemptOn(cloudModel, limit, prompt, onDelta);
+                const text = response.text();
+                const meta = responseMeta(response);
+                const done = {
+                  ...row,
+                  routeUsed: toRoute(response.inferenceSource),
+                  charsOut: text.length,
+                  ms: Math.round(now() - t0),
+                  ...meta,
+                };
+                if (meta.finishReason === FinishReason.MAX_TOKENS) {
+                  const higher = spec.retryMaxOutputTokens;
+                  if (!raised && higher !== null) {
+                    ledger.append({
+                      ...done,
+                      ok: false,
+                      error: `MAX_TOKENS: stopped at ${limit} output tokens; retrying once with ${higher}.`,
+                    });
+                    raised = true;
+                    limit = higher;
+                    note = `Retry on ${cloudModel} with a higher output limit after MAX_TOKENS.`;
+                    onDelta?.('');
+                    continue;
+                  }
+                  const error = new ResponseTooLongError('chat', limit);
+                  ledger.append({ ...done, ok: false, error: describe(error) });
+                  throw error;
                 }
-                const error = new ResponseTooLongError('chat', limit);
-                ledger.append({ ...entry, ok: false, error: describe(error) });
-                throw error;
-              }
-              ledger.append({ ...entry, ok: true });
-              history.push(
-                { role: 'user', parts: [{ type: 'text', text: prompt }] },
-                { role: 'model', parts: [{ type: 'text', text }] },
-              );
-              return { text, route, ms };
-            } catch (error) {
-              if (error instanceof ResponseTooLongError) throw error;
-              const limited = rateLimitInfo(error);
-              ledger.append({
-                ...base,
-                kind: 'call',
-                routeUsed: null,
-                charsIn: payload.length,
-                charsOut: 0,
-                payload,
-                ms: Math.round(now() - t0),
-                attempt,
-                ok: false,
-                error: describe(error),
-                ...(limited ? { rateLimit: { ...limited, model: cloudModel } } : {}),
-              });
-              // 429: try the other deep model once in a fresh session with the same history, then stop.
-              if (limited) {
-                if (isPerDay(limited) && cloudModel)
+                ledger.append({ ...done, ok: true });
+                history.push(
+                  { role: 'user', parts: [{ type: 'text', text: prompt }] },
+                  { role: 'model', parts: [{ type: 'text', text }] },
+                );
+                return { text, route: done.routeUsed, ms: done.ms };
+              } catch (thrown) {
+                if (thrown instanceof ResponseTooLongError) throw thrown;
+                const error = (thrown as { chatCause?: unknown }).chatCause ?? thrown;
+                const streamed = (thrown as { chatStreamed?: boolean }).chatStreamed === true;
+                const slow = error instanceof CloudSlowError;
+                const limited = rateLimitInfo(error);
+                ledger.append({
+                  ...row,
+                  routeUsed: null,
+                  charsOut: 0,
+                  ms: Math.round(now() - t0),
+                  ok: false,
+                  error: slow
+                    ? `TimeoutError: no answer from ${cloudModel} within ${Math.round(timeoutMs() / 1000)} s; abandoned.`
+                    : describe(error),
+                  ...(limited ? { rateLimit: { ...limited, model: cloudModel } } : {}),
+                  ...(slow ? { timeout: { afterMs: timeoutMs(), model: cloudModel } } : {}),
+                });
+                lastError = error;
+                // Anything shown so far is withdrawn before another try, so a reply never restarts mid-way.
+                if (streamed) onDelta?.('');
+                // A per-day quota will not come back today: do not call this model again until reset.
+                if (limited && isPerDay(limited))
                   skips.skip(cloudModel, dailyResetAt(limited, clock()));
-                const next = usableDeep().find((m) => m !== cloudModel && !tried.has(m));
-                if (!streamed && next) {
-                  tried.add(next);
-                  const from = cloudModel;
-                  cloudModel = next;
-                  base = {
-                    ...base,
-                    settings: {
-                      ...base.settings,
-                      cloudModel,
-                      thinkingLevel: thinkingFor(spec, cloudModel, config.deepThinking?.()),
-                    },
-                    note: `429 from ${from}; tried the next deep model, ${cloudModel}.`,
-                  };
-                  session = newSession(limit);
+                // HTTP 500 or 503: retry the same model once after about 2 s.
+                if (!limited && !slow && !retriedSame && retriesSameModel(error)) {
+                  retriedSame = true;
+                  const wait = serverRetryWait();
+                  note = `HTTP ${serverStatus(error)} from ${cloudModel}; retried the same model once after ${wait} ms.`;
+                  await sleep(wait);
                   continue;
                 }
-                if (usableDeep().length === 0) throw new DailyLimitError('chat', nextReset());
-                throw new CloudBusyError('chat', limited);
+                const reason = limited
+                  ? isPerDay(limited)
+                    ? 'per-day 429'
+                    : '429'
+                  : slow
+                    ? 'timeout'
+                    : isServerError(error)
+                      ? 'server error'
+                      : 'error';
+                const next = models[i + 1];
+                note = next
+                  ? `${reason} from ${cloudModel}; tried the next chat model, ${next}.`
+                  : undefined;
+                break;
               }
-              // 500, 502, 503 or 504 (for example "high demand"): like the deep review, switch to the
-              // next deep model straight away, without backoff; when none is left, say it is busy.
-              if (isServerError(error)) {
-                const next = usableDeep().find((m) => m !== cloudModel && !tried.has(m));
-                if (!streamed && next) {
-                  tried.add(next);
-                  const from = cloudModel;
-                  cloudModel = next;
-                  base = {
-                    ...base,
-                    settings: {
-                      ...base.settings,
-                      cloudModel,
-                      thinkingLevel: thinkingFor(spec, cloudModel, config.deepThinking?.()),
-                    },
-                    note: `Server error from ${from}; tried the next deep model, ${cloudModel}.`,
-                  };
-                  session = newSession(limit);
-                  continue;
-                }
-                throw new CloudBusyError('chat', { status: serverStatus(error) });
-              }
-              const delay = BACKOFF_MS[transient];
-              // Retry only if nothing has streamed yet, so the user never sees a reply restart.
-              if (!streamed && delay !== undefined && isTransient(error)) {
-                await sleep(delay);
-                continue;
-              }
-              throw error;
             }
           }
+          // Every model failed: say why, from the last failure.
+          if (chain().length === 0) throw new DailyLimitError('chat', nextReset());
+          const limited = rateLimitInfo(lastError);
+          if (limited) throw new CloudBusyError('chat', limited);
+          if (lastError instanceof CloudSlowError) throw lastError;
+          if (isServerError(lastError))
+            throw new CloudBusyError('chat', { status: serverStatus(lastError) });
+          throw lastError;
         },
       };
     },

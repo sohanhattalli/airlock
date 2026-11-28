@@ -2,7 +2,8 @@
 // possible names. Original values appear only on this device (tooltips and popovers).
 import { Check, EyeOff, Shuffle, UserRound, X } from 'lucide-react';
 import { useEffect, useState } from 'react';
-import { chipText } from '../components/chips';
+import { chipA11y, chipText } from '../components/chips';
+import { Bracketed } from '../components/EntityChip';
 import { MaskedValue, type MaskState } from '../components/MaskedValue';
 import type { NameCandidate } from '../../core/nameCandidates';
 import type { Entity, EntityType } from '../../core/types';
@@ -106,9 +107,9 @@ export function EntityToken({
     <span
       className="inline-flex items-center rounded-[7px] px-1.5 py-px align-baseline font-mono text-[length:max(0.8em,0.8125rem)] leading-[1.45] font-medium tracking-[0.01em] whitespace-nowrap"
       style={chipStyle(kind)}
+      {...chipA11y(CHIPS[kind].label, label)}
     >
-      <span className="sr-only">{CHIPS[kind].label} hidden as </span>
-      {label}
+      <Bracketed>{label}</Bracketed>
     </span>
   );
   if (readOnly) return chip;

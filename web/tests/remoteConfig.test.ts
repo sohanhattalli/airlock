@@ -44,3 +44,15 @@ describe('Remote Config keys', () => {
     expect(Object.keys(CONFIG_DEFAULTS)).not.toContain('cloud_model_deep_fallback');
   });
 });
+
+describe('Remote Config fetching', () => {
+  it('fetches every 5 minutes in production and refreshes before the kill switch is read', () => {
+    expect(config).toMatch(
+      /minimumFetchIntervalMillis = import\.meta\.env\.DEV \? 0 : CONFIG_FETCH_INTERVAL_MS/,
+    );
+    expect(config).toMatch(/export const configReady[^;]*fetchAndActivate\(remoteConfig\)/s);
+    expect(config).toMatch(
+      /export function isCloudEnabled\(\): boolean \{\s*refresher\.maybeRefresh\(\);/,
+    );
+  });
+});

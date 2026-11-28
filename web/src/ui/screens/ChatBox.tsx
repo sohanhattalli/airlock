@@ -1,4 +1,4 @@
-import { ArrowUp, MessageSquare } from 'lucide-react';
+import { ArrowUp, MessageSquare, RotateCcw } from 'lucide-react';
 import { useId, useState } from 'react';
 import { cn } from '../lib/cn';
 import { Button } from '../primitives/Button';
@@ -19,7 +19,8 @@ export function ChatBox({ session, online }: { session: Session; online: boolean
   const [question, setQuestion] = useState('');
   const [log, setLog] = useState<{ q: string; a: string }[]>([]);
   const [streaming, setStreaming] = useState<{ q: string; a: string } | null>(null);
-  const [error, setError] = useState<{ error: unknown; since: string } | null>(null);
+  // The failed question is kept so Retry can send it again; a failed question uses no turn.
+  const [error, setError] = useState<{ error: unknown; since: string; q: string } | null>(null);
   const fieldId = useId();
   const max = session.services.config.maxChatTurns();
   const used = log.length;
@@ -44,7 +45,7 @@ export function ChatBox({ session, online }: { session: Session; online: boolean
       setLog((l) => [...l, { q: text, a: answer.reply }]);
       setQuestion('');
     } catch (e) {
-      setError({ error: e, since });
+      setError({ error: e, since, q: text });
     } finally {
       setStreaming(null);
     }
@@ -135,19 +136,34 @@ export function ChatBox({ session, online }: { session: Session; online: boolean
             ['chat'],
             error.since,
           )}
+          onRetry={reason === null && streaming === null ? () => void ask(error.q) : undefined}
         />
       )}
     </section>
   );
 }
 
-function ChatError({ error, activity }: { error: unknown; activity: CloudActivity }) {
+function ChatError({
+  error,
+  activity,
+  onRetry,
+}: {
+  error: unknown;
+  activity: CloudActivity;
+  onRetry: (() => void) | undefined;
+}) {
   const e = explainError(error, activity);
   return (
     <div role="alert" className="mt-3 rounded-control border border-line-strong px-3 py-2.5">
       <p className="text-caption font-medium text-fg">{e.title}</p>
       <p className="mt-0.5 text-caption text-fg-2">{e.body}</p>
       {e.detail && <p className="mt-0.5 font-mono text-caption text-fg-3">{e.detail}</p>}
+      {onRetry && e.retry && (
+        <Button size="sm" variant="secondary" className="mt-2.5" onClick={onRetry}>
+          <RotateCcw className="size-3.5" aria-hidden="true" />
+          Retry
+        </Button>
+      )}
     </div>
   );
 }

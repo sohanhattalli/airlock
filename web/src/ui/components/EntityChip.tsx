@@ -1,6 +1,7 @@
 import { cn } from '../lib/cn';
 import { CHIPS, type ChipKind } from '../theme/palette';
-import { chipText } from './chips';
+import type { ReactNode } from 'react';
+import { chipA11y, chipText } from './chips';
 
 /**
  * A placeholder chip. Its text names the type, so colour is never the only signal; the
@@ -33,9 +34,23 @@ export function EntityChip({
         className,
       )}
       style={style}
+      {...chipA11y(CHIPS[kind].label, chipText(placeholder))}
     >
-      <span className="sr-only">{CHIPS[kind].label} hidden as </span>
-      {chipText(placeholder)}
+      <Bracketed>{chipText(placeholder)}</Bracketed>
     </span>
+  );
+}
+
+/**
+ * The chip's text with the placeholder's brackets around it, visually hidden. They are not seen
+ * but are copied, so a copied passage reads "[PERSON_1]", exactly as it is sent.
+ */
+export function Bracketed({ children }: { children: ReactNode }) {
+  return (
+    <>
+      <span className="sr-only">[</span>
+      {children}
+      <span className="sr-only">]</span>
+    </>
   );
 }
