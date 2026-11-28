@@ -6,8 +6,10 @@ export const CONFIG_DEFAULTS = {
   /**
    * Deep review and chat models, in order, comma-separated. The free-tier ("billing not required")
    * general-use models that support structured output, per the Firebase AI Logic models page.
+   * Flash-Lite first: gemini-3.8-flash timed out at 35 s in live tests on Nov 28; Flash-Lite
+   * answered in about 5 s.
    */
-  deep_models: 'gemini-3.8-flash,gemini-3.5-flash-lite',
+  deep_models: 'gemini-3.5-flash-lite,gemini-3.8-flash',
   /**
    * Thinking level per deep model, "model:LEVEL" pairs, comma-separated. Models not listed use
    * the built-in level for their family (gateway.deepThinkingLevel).

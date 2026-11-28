@@ -12,7 +12,7 @@ describe('CONFIG_DEFAULTS', () => {
   it('matches docs/SPEC.md section 6', () => {
     expect(CONFIG_DEFAULTS).toEqual({
       cloud_model_fast: 'gemini-3.5-flash-lite',
-      deep_models: 'gemini-3.8-flash,gemini-3.5-flash-lite',
+      deep_models: 'gemini-3.5-flash-lite,gemini-3.8-flash',
       deep_thinking: 'gemini-3.8-flash:LOW',
       chunk_chars: 2500,
       max_doc_chars: 60000,
