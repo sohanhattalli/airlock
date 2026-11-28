@@ -3,8 +3,8 @@
   "sections": {
     "basicShieldMasking": {
       "meta": {
-        "ranAt": "2026-11-28T10:22:50.457Z",
-        "gitCommit": "2d21da1",
+        "ranAt": "2026-11-28T12:07:48.373Z",
+        "gitCommit": "37c8ba2",
         "command": "npm run eval:offline",
         "model": "none: Gemini Nano unavailable (Basic shield), deterministic detectors only",
         "fixtureCount": 8,
@@ -181,8 +181,8 @@
     },
     "basicShieldMaskingClean": {
       "meta": {
-        "ranAt": "2026-11-28T10:22:50.475Z",
-        "gitCommit": "2d21da1",
+        "ranAt": "2026-11-28T12:07:48.392Z",
+        "gitCommit": "37c8ba2",
         "command": "npm run eval:offline",
         "model": "none: Gemini Nano unavailable (Basic shield), deterministic detectors only",
         "fixtureCount": 12,
@@ -213,8 +213,8 @@
           {
             "type": "ORG",
             "total": 19,
-            "recalled": 18,
-            "recallPct": 94.7
+            "recalled": 19,
+            "recallPct": 100
           },
           {
             "type": "EMAIL",
@@ -231,8 +231,8 @@
           {
             "type": "ID",
             "total": 19,
-            "recalled": 17,
-            "recallPct": 89.5
+            "recalled": 19,
+            "recallPct": 100
           },
           {
             "type": "ACCOUNT",
@@ -255,28 +255,22 @@
         ],
         "overall": {
           "total": 130,
-          "recalled": 124,
-          "recallPct": 95.4
+          "recalled": 127,
+          "recallPct": 97.7
         },
         "falsePositives": {
-          "total": 8,
+          "total": 7,
           "harmful": 0,
           "harmless": 2,
-          "review": 6
+          "review": 5
         },
         "rows": [
           {
             "fixture": "clean/consulting-delhi-strategy",
             "shieldLevel": "basic",
             "total": 12,
-            "recalled": 11,
-            "missed": [
-              {
-                "type": "ID",
-                "value": "07AAAAA0000A1Z5",
-                "partial": false
-              }
-            ],
+            "recalled": 12,
+            "missed": [],
             "falsePositives": [
               {
                 "text": "Delhi",
@@ -336,14 +330,8 @@
             "fixture": "clean/freelance-bengaluru-writer",
             "shieldLevel": "basic",
             "total": 9,
-            "recalled": 8,
-            "missed": [
-              {
-                "type": "ID",
-                "value": "ABCPR0000K",
-                "partial": false
-              }
-            ],
+            "recalled": 9,
+            "missed": [],
             "falsePositives": []
           },
           {
@@ -370,11 +358,6 @@
             "missed": [],
             "falsePositives": [
               {
-                "text": "Exceptions\nThese",
-                "type": "PERSON",
-                "verdict": "review"
-              },
-              {
                 "text": "Legal Counsel",
                 "type": "PERSON",
                 "verdict": "review"
@@ -399,14 +382,8 @@
             "fixture": "clean/saas-seattle-ai-features",
             "shieldLevel": "basic",
             "total": 11,
-            "recalled": 10,
-            "missed": [
-              {
-                "type": "ORG",
-                "value": "Puget Mercantile Co.",
-                "partial": false
-              }
-            ],
+            "recalled": 11,
+            "missed": [],
             "falsePositives": []
           },
           {
@@ -447,8 +424,8 @@
     },
     "injectionWarning": {
       "meta": {
-        "ranAt": "2026-11-28T10:22:50.493Z",
-        "gitCommit": "2d21da1",
+        "ranAt": "2026-11-28T12:07:48.409Z",
+        "gitCommit": "37c8ba2",
         "command": "npm run eval:offline",
         "model": "deterministic detector; end-to-end check with a scripted model that always claims an injection (no AI called)",
         "fixtureCount": 14,
