@@ -9,7 +9,12 @@ import {
 } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
-import { addUserEntity, maskAsNames, toggleEntity } from '../../core/entityMap';
+import {
+  addUserEntity,
+  maskAsNames,
+  notUnmaskedEntities,
+  toggleEntity,
+} from '../../core/entityMap';
 import { namesLeftVisible, type NameCandidate } from '../../core/nameCandidates';
 import type { DocState, PipelineState } from '../../core/pipeline';
 import {
@@ -109,6 +114,8 @@ export default function ShieldScreen() {
         step: 'mask',
         promptVersion: 'basic-shield-check',
         note: `Basic shield: the person chose "Send anyway" for ${gate.length} name-like ${gate.length === 1 ? 'value' : 'values'} left visible.`,
+        // Values already unmasked in the map are counted by the receipt itself.
+        unmaskedByChoice: notUnmaskedEntities(gate, doc.map).length,
       });
     go();
   };

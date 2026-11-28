@@ -76,3 +76,62 @@ describe('model on failed rows', () => {
     expect(failed.map(modelName)).toEqual(['gemini-3.8-flash', 'gemini-3.5-flash-lite']);
   });
 });
+
+describe('"masked" only when nothing was sent unmasked by choice', () => {
+  const entity = (id: string, type: 'PERSON' | 'DATE', value: string, enabled: boolean) => ({
+    id,
+    type,
+    placeholder: `[${id}]`,
+    value,
+    variants: [],
+    source: 'model' as const,
+    enabled,
+  });
+  const choiceMap: EntityMap = {
+    docId: 'd',
+    shieldLevel: 'basic',
+    entities: [
+      entity('PERSON_1', 'PERSON', 'Ada Example', false), // unmasked by the person, and sent
+      entity('PERSON_2', 'PERSON', 'Bo Other', false), // unmasked, but never sent
+      entity('DATE_1', 'DATE', '3 May 2027', false), // visible by default, not a choice
+      entity('PERSON_3', 'PERSON', 'Cy Masked', true),
+    ],
+  };
+  const sent = row({
+    routeUsed: 'IN_CLOUD',
+    ok: true,
+    payload: 'Review:\n<<<\nAda Example signs on 3 May 2027 with [PERSON_3].\n>>>',
+  });
+
+  it('counts unmasked values that were sent, plus "Send anyway" items', () => {
+    const event = row({ id: '2', kind: 'event', ok: true, unmaskedByChoice: 2 });
+    const r = buildReceipt('d', 'text', choiceMap, [sent, event]);
+    expect(r.unmaskedByChoice).toBe(3);
+    expect(receiptText(r, choiceMap, 'T')).toContain(
+      'Contract characters sent to the cloud (masked, except 3 items you chose to send):',
+    );
+  });
+
+  it('says "masked" when nothing was sent unmasked by choice', () => {
+    const allMasked: EntityMap = {
+      ...choiceMap,
+      entities: [entity('PERSON_1', 'PERSON', 'Ada Example', true)],
+    };
+    const r = buildReceipt('d', 'text', allMasked, [sent]);
+    expect(r.unmaskedByChoice).toBe(0);
+    expect(receiptText(r, allMasked, 'T')).toContain(
+      'Contract characters sent to the cloud (masked):',
+    );
+  });
+
+  it('counts nothing when nothing reached the cloud', () => {
+    const event = row({ id: '2', kind: 'event', ok: true, unmaskedByChoice: 2 });
+    expect(buildReceipt('d', 'text', choiceMap, [event]).unmaskedByChoice).toBe(0);
+  });
+
+  it('uses the singular for one item', () => {
+    const r = buildReceipt('d', 'text', choiceMap, [sent]);
+    expect(r.unmaskedByChoice).toBe(1);
+    expect(receiptText(r, choiceMap, 'T')).toContain('(masked, except 1 item you chose to send)');
+  });
+});

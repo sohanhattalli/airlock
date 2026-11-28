@@ -18,7 +18,10 @@ export interface NameNet {
   candidates: NameCandidate[];
   /** Confirmed by the on-device model and masked as PERSON. */
   confirmed: NameCandidate[];
-  /** Not confirmed: masked by default as PERSON (suspected), listed on the Shield screen to check. */
+  /**
+   * Not confirmed. Basic shield: masked by default as PERSON (suspected) and listed to check. Full
+   * shield: the on-device model said no, so they are listed as possible names, not masked.
+   */
   possible: NameCandidate[];
   errors: unknown[];
 }
@@ -75,14 +78,15 @@ export async function runShield(
   if (nameNet.candidates.length === 0) return { map: firstMap, extraction, nameNet };
   const outcome = await confirmNames(nameNet.candidates, docId, gateway, options.onNameCheck);
   Object.assign(nameNet, outcome);
-  // Confirmed names and possible names are both masked as PERSON: a possible name is masked by
-  // default (marked suspected) and the person can unmask a false positive. Without the on-device
-  // model (Basic shield) every candidate is a possible name.
-  const nameHits = [...outcome.confirmed, ...outcome.possible].map((c) => ({
+  // Confirmed names are masked as PERSON. In a Basic shield no model checked the possible names,
+  // so they are masked too by default (marked suspected) and the person can unmask a false
+  // positive. In a Full shield the on-device model's yes or no decides, as measured.
+  const maskPossible = shieldLevel === 'basic';
+  const nameHits = [...outcome.confirmed, ...(maskPossible ? outcome.possible : [])].map((c) => ({
     text: c.text,
     type: 'PERSON' as const,
   }));
-  const suspected = new Set(outcome.possible.map((c) => c.text));
+  const suspected = new Set(maskPossible ? outcome.possible.map((c) => c.text) : []);
   // Names the safety net adds are numbered after the existing ones, so chips shown while masking
   // keep their numbers.
   const built = keepPlaceholders(

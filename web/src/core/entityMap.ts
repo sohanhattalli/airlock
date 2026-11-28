@@ -257,3 +257,11 @@ export function keepPlaceholders(prev: EntityMap, next: EntityMap): EntityMap {
 export function maskAsNames(map: EntityMap, names: readonly string[]): EntityMap {
   return names.reduce((m, n) => addUserEntity(m, n, 'PERSON'), map);
 }
+
+/** The names that are not an entity the person unmasked (those are already counted from the map). */
+export function notUnmaskedEntities(names: readonly string[], map: EntityMap): string[] {
+  const unmasked = new Set(
+    map.entities.filter((e) => !e.enabled).flatMap((e) => [e.value, ...e.variants].map(normKey)),
+  );
+  return names.filter((n) => !unmasked.has(normKey(n)));
+}

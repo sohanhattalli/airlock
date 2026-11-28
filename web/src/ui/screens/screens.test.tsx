@@ -184,24 +184,30 @@ describe('Shield screen', () => {
     expect(doc(id).maskedText).not.toMatch(/\bPremises\b/);
   });
 
-  it('masks a possible name by default and unmasks it in one click', async () => {
+  it('masks or ignores a possible name in one click (Full shield)', async () => {
     const { id } = await masked();
     const user = userEvent.setup();
     renderAt(`/shield/${id}`);
+    expect(doc(id).map.shieldLevel).toBe('full');
     expect(doc(id).possibleNames.map((c) => c.text)).toContain(MISSED);
-    expect(doc(id).maskedText).not.toContain(MISSED);
-    const panel = await screen.findByRole('complementary', { name: 'Masking details' });
-    const list = within(panel).getByRole('region', { name: /Possible names/ });
-    await user.click(within(list).getByRole('button', { name: `Unmask ${MISSED}` }));
-    expect(doc(id).map.entities.find((e) => e.value === MISSED)).toMatchObject({ enabled: false });
+    // The on-device model said no, so it is shown, not masked.
     expect(doc(id).maskedText).toContain(MISSED);
-    // Still listed, so it can be masked again.
-    await user.click(within(list).getByRole('button', { name: `Mask ${MISSED}` }));
-    expect(doc(id).map.entities.find((e) => e.value === MISSED)).toMatchObject({
-      type: 'PERSON',
-      enabled: true,
-    });
-    expect(doc(id).maskedText).not.toContain(MISSED);
+    const list = await screen.findByRole('complementary', { name: 'Masking details' });
+    const row = within(list).getByText(MISSED).closest('li')!;
+    await user.click(within(row).getByRole('button', { name: 'Ignore' }));
+    expect(within(list).queryByText(MISSED)).toBeNull();
+    expect(doc(id).map.entities.some((e) => e.value === MISSED)).toBe(false);
+  });
+
+  it('masks a possible name from the panel (Full shield)', async () => {
+    const { id } = await masked();
+    const user = userEvent.setup();
+    renderAt(`/shield/${id}`);
+    const list = await screen.findByRole('complementary', { name: 'Masking details' });
+    const row = within(list).getByText(MISSED).closest('li')!;
+    await user.click(within(row).getByRole('button', { name: 'Mask' }));
+    expect(doc(id).map.entities.find((e) => e.value === MISSED)).toMatchObject({ type: 'PERSON' });
+    expect(doc(id).possibleNames.some((c) => c.text === MISSED)).toBe(false);
   });
 
   it('shows the same details-kept count as the receipt function', async () => {
@@ -520,6 +526,24 @@ describe('Basic shield name check', () => {
     return { id, user, dialog };
   }
 
+  it('masks possible names by default and unmasks one in one click (Basic shield)', async () => {
+    const { id } = await masked(noNano());
+    const user = userEvent.setup();
+    renderAt(`/shield/${id}`);
+    expect(doc(id).maskedText).not.toContain(MISSED);
+    expect(doc(id).map.entities.find((e) => e.value === MISSED)).toMatchObject({
+      enabled: true,
+      suspected: true,
+    });
+    const panel = await screen.findByRole('complementary', { name: 'Masking details' });
+    const list = within(panel).getByRole('region', { name: /Possible names/ });
+    await user.click(within(list).getByRole('button', { name: `Unmask ${MISSED}` }));
+    expect(doc(id).maskedText).toContain(MISSED);
+    // Still listed, so it can be masked again.
+    await user.click(within(list).getByRole('button', { name: `Mask ${MISSED}` }));
+    expect(doc(id).maskedText).not.toContain(MISSED);
+  });
+
   it('asks before continuing, with "Mask these" as the default', async () => {
     const { id, user, dialog } = await basicWithVisibleName();
     const mask = within(dialog).getByRole('button', { name: 'Mask these' });
@@ -540,6 +564,13 @@ describe('Basic shield name check', () => {
     expect(notes.some((n) => /chose "Send anyway" for 1 name-like value/.test(n))).toBe(true);
     // The ledger note holds a count, never the name.
     expect(notes.join(' ')).not.toContain(MISSED);
+    // The receipt no longer calls the sent contract text simply "masked".
+    await until(id, (st) => st.status === 'quickReadDone');
+    await user.click(screen.getByRole('button', { name: 'Privacy receipt' }));
+    const drawer = await screen.findByRole('dialog', { name: 'Privacy receipt' });
+    expect(
+      within(drawer).getByText('Contract characters sent, masked, except 1 item you chose to send'),
+    ).toBeInTheDocument();
   });
 
   it('does not ask in a Full shield', async () => {

@@ -3,6 +3,7 @@ import { useId, useState } from 'react';
 import { cn } from '../lib/cn';
 import { Button } from '../primitives/Button';
 import { CLOUD_OFF, cloudActivity, explainError, type CloudActivity } from '../session/errors';
+import { notUnmaskedEntities } from '../../core/entityMap';
 import { namesLeftVisible } from '../../core/nameCandidates';
 import { chatFor, type Session } from '../session/store';
 
@@ -161,7 +162,22 @@ export function ChatBox({ session, online }: { session: Session; online: boolean
             >
               Edit question
             </Button>
-            <Button size="sm" variant="ghost" onClick={() => void ask(nameCheck.q, true)}>
+            <Button
+              size="sm"
+              variant="ghost"
+              onClick={() => {
+                const s = session.pipeline.getState();
+                if (s.status === 'done')
+                  session.services.gateway.recordEvent({
+                    docId: s.doc.docId,
+                    step: 'chat',
+                    promptVersion: 'basic-shield-check',
+                    note: `Basic shield: the person chose "Send anyway" for ${nameCheck.names.length} name-like ${nameCheck.names.length === 1 ? 'value' : 'values'} in a chat question.`,
+                    unmaskedByChoice: notUnmaskedEntities(nameCheck.names, s.doc.map).length,
+                  });
+                void ask(nameCheck.q, true);
+              }}
+            >
               Send anyway
             </Button>
           </div>

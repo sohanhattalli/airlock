@@ -130,7 +130,11 @@ export default function ReviewScreen() {
 
   const receipt =
     doc && namesElsewhere && saved
-      ? { ...saved.receiptSummary, entries: [] }
+      ? {
+          ...saved.receiptSummary,
+          unmaskedByChoice: saved.receiptSummary.unmaskedByChoice ?? 0,
+          entries: [],
+        }
       : doc
         ? buildReceipt(
             doc.docId,

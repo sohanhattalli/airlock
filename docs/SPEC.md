@@ -65,7 +65,7 @@ The same value always gets the same placeholder across the whole document. Dates
 - `full`: 3b ran on-device for every chunk;
 - `basic`: the on-device model was unavailable and only 3a ran.
 
-**3f. Missed-name safety net.** After 3b and 3c, code lists capitalised sequences of 2 to 4 words that are still visible (hyphens, apostrophes, initials and particles such as "bin" or "van der" allowed), excluding position-capitalised leading words, role words, defined terms, months and days, places, job titles, common words, and organisation, legal and address keywords. For each, the on-device model answers "is this exact text the name of a person?" (yes or no, `ONLY_ON_DEVICE`, part of the mask step). Confirmed names are masked as PERSON. The rest (and, without the on-device model, every candidate) are masked too by default, as PERSON marked suspected, and listed on the Shield screen as "Possible names: masked, check these", where one click unmasks a false positive. Single-word names cannot be caught this way.
+**3f. Missed-name safety net.** After 3b and 3c, code lists capitalised sequences of 2 to 4 words that are still visible (hyphens, apostrophes, initials and particles such as "bin" or "van der" allowed), excluding position-capitalised leading words, role words, defined terms, months and days, places, job titles, common words, and organisation, legal and address keywords. For each, the on-device model answers "is this exact text the name of a person?" (yes or no, `ONLY_ON_DEVICE`, part of the mask step). Confirmed names are masked as PERSON. In a Full shield the rest are shown on the Shield screen as "possible name", not masked (the on-device model's yes or no decides; the measured recall and false-positive numbers are for this behaviour). In a Basic shield no model checks them, so every candidate is masked by default as PERSON marked suspected, and listed as "Possible names: masked, check these", where one click unmasks a false positive. Single-word names cannot be caught this way.
 
 **3e. Review.** The user reviews the masked document and can unmask an item, or mask a new selection, before continuing.
 
@@ -107,7 +107,7 @@ Replace placeholders with the original values in the browser before display.
 
 ### Step 8: Receipt
 
-Built from the ledger and the entity map. A failed or timed-out call names the model that was tried (and, in the copied text, "tried gemini-3.8-flash" and how it ended: timed out, rate limited, HTTP status).
+Built from the ledger and the entity map. The masked contract text is called "masked" only when nothing was sent unmasked by the person's choice; otherwise "masked, except N items you chose to send", where N counts values the person unmasked that appear in what was sent plus name-like values sent with "Send anyway" (the same in the copied text and in the saved receipt counts). A failed or timed-out call names the model that was tried (and, in the copied text, "tried gemini-3.8-flash" and how it ended: timed out, rate limited, HTTP status).
 
 ## 3. Inference modes and why
 

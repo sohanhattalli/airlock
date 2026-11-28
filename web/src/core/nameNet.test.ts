@@ -168,7 +168,7 @@ describe('the safety net end to end', () => {
     ).toBe(true);
   });
 
-  it('masks unconfirmed candidates by default, lists them, and lets the person unmask one', async () => {
+  it('Full shield: shows names the model rejected as possible names, unmasked, until the person masks them', async () => {
     const fake = fakeGateway(responder(f, ['Helen Achterberg'], () => 'no'));
     const p = createPipeline({
       gateway: fake.gateway,
@@ -177,16 +177,46 @@ describe('the safety net end to end', () => {
     });
     await p.ingest(f.text);
     const s = p.getState() as Extract<PipelineState, { status: 'awaitingShieldReview' }>;
+    expect(s.doc.map.shieldLevel).toBe('full');
     expect(s.doc.possibleNames.map((c) => c.text)).toEqual(['Helen Achterberg']);
     expect(s.doc.possibleNames[0]!.sentence).toMatch(/coordinated by Helen Achterberg/);
+    expect(s.doc.maskedText).toContain('Helen Achterberg');
+    expect(s.doc.map.entities.some((e) => e.suspected)).toBe(false);
+    const { addUserEntity } = await import('./entityMap');
+    p.updateMap(addUserEntity(s.doc.map, 'Helen Achterberg', 'PERSON'));
+    const after = p.getState() as typeof s;
+    expect(after.doc.possibleNames).toEqual([]);
+    expect(after.doc.maskedText).not.toContain('Helen Achterberg');
+  });
+
+  it('Basic shield: masks every possible name by default, keeps it listed, and lets the person unmask it', async () => {
+    const unsupported = () =>
+      Object.assign(
+        new Error('Inference mode is ONLY_ON_DEVICE, but an on-device model is not available.'),
+        {
+          code: 'AI/unsupported',
+        },
+      );
+    const base = responder(f, [], () => 'no');
+    const fake = fakeGateway((p, kind) =>
+      kind === 'mask' || kind === 'nameCheck' ? unsupported() : base(p, kind),
+    );
+    const p = createPipeline({
+      gateway: fake.gateway,
+      config: { chunkChars: () => 2500, maxDocChars: () => 60000, promptVersion: () => 'v1' },
+      online: () => true,
+    });
+    await p.ingest(f.text);
+    const s = p.getState() as Extract<PipelineState, { status: 'awaitingShieldReview' }>;
+    expect(s.doc.map.shieldLevel).toBe('basic');
+    expect(s.doc.possibleNames.map((c) => c.text)).toContain('Helen Achterberg');
     const helen = s.doc.map.entities.find((e) => e.value === 'Helen Achterberg')!;
     expect(helen).toMatchObject({ type: 'PERSON', enabled: true, suspected: true });
     expect(s.doc.maskedText).not.toContain('Helen Achterberg');
     const { toggleEntity } = await import('./entityMap');
     p.updateMap(toggleEntity(s.doc.map, helen.id));
     const after = p.getState() as typeof s;
-    // Still listed, so it can be masked again; now sent as written.
-    expect(after.doc.possibleNames.map((c) => c.text)).toEqual(['Helen Achterberg']);
+    expect(after.doc.possibleNames.map((c) => c.text)).toContain('Helen Achterberg');
     expect(after.doc.maskedText).toContain('Helen Achterberg');
   });
 

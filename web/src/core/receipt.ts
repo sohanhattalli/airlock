@@ -1,4 +1,5 @@
 // The receipt (docs/SPEC.md step 8): what left the device, built from the ledger and entity map.
+import { normKey } from './text';
 import type { EntityMap, EntityType, LedgerEntry, Receipt, Route, Step } from './types';
 
 export type PayloadPartKind = 'instructions' | 'contract' | 'review' | 'question';
@@ -80,14 +81,51 @@ export function buildReceipt(
     g.count++;
     groups.set(key, g);
   }
+  const cloud = mine.filter((e) => e.routeUsed === 'IN_CLOUD');
   return {
     shieldLevel: entityMap.shieldLevel,
     withheldByType,
     charsDocument: originalText.length,
-    ...sentByKind(mine.filter((e) => e.routeUsed === 'IN_CLOUD')),
+    ...sentByKind(cloud),
+    unmaskedByChoice: unmaskedByChoice(entityMap, mine, cloud),
     routes: [...groups.values()],
     entries: [...mine],
   };
+}
+
+/** Types left visible by default (not by the person's choice), so never counted as unmasked by choice. */
+const VISIBLE_BY_DEFAULT: readonly EntityType[] = ['DATE', 'MONEY'];
+
+/**
+ * Items the person chose to send unmasked that really reached the cloud: entities they unmasked
+ * whose value appears in a cloud payload, plus the "Send anyway" counts in the ledger's events
+ * (counted only if anything reached the cloud).
+ */
+function unmaskedByChoice(
+  map: EntityMap,
+  entries: readonly LedgerEntry[],
+  cloud: readonly LedgerEntry[],
+): number {
+  if (cloud.length === 0) return 0;
+  const sent = normKey(cloud.map((e) => e.payload).join('\n'));
+  const unmasked = map.entities.filter(
+    (e) =>
+      !e.enabled &&
+      !VISIBLE_BY_DEFAULT.includes(e.type) &&
+      [e.value, ...e.variants].some((v) => normKey(v) !== '' && sent.includes(normKey(v))),
+  ).length;
+  const chosen = entries.reduce(
+    (n, e) => n + (e.kind === 'event' ? (e.unmaskedByChoice ?? 0) : 0),
+    0,
+  );
+  return unmasked + chosen;
+}
+
+/** The receipt's label for the masked contract text: "masked", or "masked, except N items you chose to send". */
+export function maskedLabel(unmasked: number): string {
+  return unmasked === 0
+    ? 'masked'
+    : `masked, except ${unmasked} ${unmasked === 1 ? 'item' : 'items'} you chose to send`;
 }
 
 export interface ReceiptSummary {
@@ -98,6 +136,8 @@ export interface ReceiptSummary {
   instructionCharsSent: number;
   otherCharsSent: number;
   charsSentToCloud: number;
+  /** Absent in reviews saved before this count existed; read as 0. */
+  unmaskedByChoice?: number;
   routes: Receipt['routes'];
   calls: number;
   blocked: number;
@@ -113,6 +153,7 @@ export function receiptSummary(r: Receipt): ReceiptSummary {
     instructionCharsSent: r.instructionCharsSent,
     otherCharsSent: r.otherCharsSent,
     charsSentToCloud: r.charsSentToCloud,
+    unmaskedByChoice: r.unmaskedByChoice,
     routes: r.routes.map((g) => ({ ...g })),
     calls: r.entries.filter((e) => e.kind === 'call').length,
     blocked: r.entries.filter((e) => e.kind === 'blocked').length,

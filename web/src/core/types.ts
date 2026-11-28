@@ -115,6 +115,11 @@ export interface LedgerEntry {
   rateLimit?: { status: number; model: string | null; retryAfter?: string; quota?: string };
   /** Set when the call was abandoned because the model had not answered in time. */
   timeout?: { afterMs: number; model: string | null };
+  /**
+   * Events only: how many name-like values the person chose to send as written ("Send anyway")
+   * that are not already unmasked entities in the map. A count, never the values.
+   */
+  unmaskedByChoice?: number;
 }
 
 /** Result of the quick read step, merged across chunks. */
@@ -177,6 +182,12 @@ export interface Receipt {
   otherCharsSent: number;
   /** All of the above: every character sent to the cloud. */
   charsSentToCloud: number;
+  /**
+   * Items sent to the cloud unmasked because the person chose to: values they unmasked that
+   * appear in what was sent, plus name-like text they sent with "Send anyway". 0 means everything
+   * identifying that Airlock found was masked.
+   */
+  unmaskedByChoice: number;
   routes: { step: Step; route: Route; count: number }[];
   entries: LedgerEntry[];
 }

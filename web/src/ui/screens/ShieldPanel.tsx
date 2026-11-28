@@ -48,6 +48,7 @@ export function ShieldPanel({
   onToggle,
   onMaskTypes,
   onMaskPossible,
+  onIgnorePossible,
 }: {
   map: EntityMap;
   possible: readonly NameCandidate[];
@@ -55,6 +56,7 @@ export function ShieldPanel({
   onToggle: (id: string) => void;
   onMaskTypes: (types: EntityType[], on: boolean) => void;
   onMaskPossible: (c: NameCandidate) => void;
+  /** Full shield only: hides a possible name without masking it. */
   onIgnorePossible?: (c: NameCandidate) => void;
 }) {
   /** The entity a possible name became (masked by default), if it is in the map. */
@@ -78,7 +80,40 @@ export function ShieldPanel({
       )}
       <WithheldCount count={detailsKeptOnDevice(map)} />
 
-      {possible.length > 0 && (
+      {/* Full shield: the on-device model said these are not names, so they are shown, not masked. */}
+      {possible.length > 0 && map.shieldLevel === 'full' && (
+        <section aria-labelledby="possible-title">
+          <h3 id="possible-title" className="text-caption font-medium text-fg">
+            Possible names: check these
+          </h3>
+          <ul className="mt-2 flex flex-col gap-2">
+            {possible.map((c) => (
+              <li
+                key={c.text}
+                className="flex items-center justify-between gap-2 rounded-control border border-dashed border-line-strong px-3 py-2"
+              >
+                <span className="min-w-0 truncate text-body text-fg">{c.text}</span>
+                {editable && (
+                  <span className="flex shrink-0 gap-1">
+                    <Button size="sm" variant="secondary" onClick={() => onMaskPossible(c)}>
+                      <Check className="size-3.5" aria-hidden="true" />
+                      Mask
+                    </Button>
+                    {onIgnorePossible && (
+                      <Button size="sm" variant="ghost" onClick={() => onIgnorePossible(c)}>
+                        Ignore
+                      </Button>
+                    )}
+                  </span>
+                )}
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+
+      {/* Basic shield: no model checked them, so they are masked by default; Unmask a false positive. */}
+      {possible.length > 0 && map.shieldLevel === 'basic' && (
         <section aria-labelledby="possible-title">
           <h3 id="possible-title" className="text-caption font-medium text-fg">
             Possible names: masked, check these

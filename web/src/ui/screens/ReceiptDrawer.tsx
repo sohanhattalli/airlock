@@ -6,7 +6,7 @@ import { useCalm } from '../motion/hooks';
 import { Button } from '../primitives/Button';
 import { Drawer } from '../primitives/Drawer';
 import { detailsKeptOnDevice } from '../../core/shieldView';
-import { promptVersionsUsed } from '../../core/receipt';
+import { maskedLabel, promptVersionsUsed } from '../../core/receipt';
 import { failureKind, modelName, modelsUsed, receiptText, stepName } from '../session/receiptText';
 import CountUp from '../vendor/reactbits/CountUp';
 import { PayloadView } from './AirlockDialog';
@@ -74,7 +74,10 @@ export function ReceiptDrawer({
           label={saved ? 'Details kept on the original device' : 'Details kept on this device'}
           value={saved?.detailsKept ?? detailsKeptOnDevice(map)}
         />
-        <Headline label="Contract characters sent, masked" value={receipt.contractCharsSent} />
+        <Headline
+          label={`Contract characters sent, ${maskedLabel(receipt.unmaskedByChoice)}`}
+          value={receipt.contractCharsSent}
+        />
         <Headline label="Instruction characters sent" value={receipt.instructionCharsSent} />
         <div className="rounded-card border border-line p-3">
           <dt className="text-caption text-fg-3">Shield level</dt>

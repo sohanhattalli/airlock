@@ -617,7 +617,14 @@ export interface Gateway {
   /** Runs a /lab diagnostic prompt in any mode; ledgered under docId "lab". */
   runDiagnostic(req: DiagnosticRequest): Promise<RunResult>;
   /** Writes a pipeline event (no model call) to the ledger, such as a re-chunk. */
-  recordEvent(event: { docId: string; step: Step; promptVersion: string; note: string }): void;
+  recordEvent(event: {
+    docId: string;
+    step: Step;
+    promptVersion: string;
+    note: string;
+    /** "Send anyway": how many name-like values the person chose to send as written. */
+    unmaskedByChoice?: number;
+  }): void;
   /** Downloads or warms the on-device model; call only after a user gesture. */
   prepareDeviceModel(onProgress?: (fraction: number) => void): Promise<void>;
   /** Reads on-device availability without creating a session. */
@@ -1101,7 +1108,7 @@ export function createGateway(deps: GatewayDeps): Gateway {
       );
     },
 
-    recordEvent({ docId, step, promptVersion, note }) {
+    recordEvent({ docId, step, promptVersion, note, unmaskedByChoice }) {
       const spec = step === 'diagnostic' ? null : STEP_SPECS[step];
       ledger.append({
         docId,
@@ -1118,6 +1125,7 @@ export function createGateway(deps: GatewayDeps): Gateway {
         attempt: 0,
         ok: true,
         note,
+        ...(unmaskedByChoice !== undefined ? { unmaskedByChoice } : {}),
       });
     },
 

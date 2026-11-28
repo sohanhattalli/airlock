@@ -31,7 +31,10 @@ export interface DocState {
   maskedText: string;
   /** Quick read sections as [start, end) offsets in the original text. */
   sections: { start: number; end: number }[];
-  /** Capitalised sequences no model confirmed as names: masked by default, listed for review. */
+  /**
+   * Capitalised sequences no model confirmed as names. Basic shield: masked by default and kept
+   * listed. Full shield: shown, not masked, and dropped from the list once the person masks one.
+   */
   possibleNames: NameCandidate[];
   /** Milliseconds. wait runs from confirming the masking to the full review appearing. */
   timings: Partial<Record<'mask' | 'quickRead' | 'deepReview' | 'wait', number>>;
@@ -157,7 +160,13 @@ export function shieldReady(state: PipelineState, doc: DocState, quick: QuickSta
 /** awaitingShieldReview → awaitingShieldReview with a new map; the masked text is recomputed. */
 export function editMap(state: PipelineState, map: EntityMap): PipelineState {
   const s = expect(state, 'awaitingShieldReview', 'edit the entity map');
-  return { ...s, doc: { ...s.doc, map, maskedText: mask(s.doc.originalText, map) } };
+  // Full shield: a possible name the person has now masked is no longer "possible". Basic shield:
+  // they stay listed, so a default-masked name can be unmasked and masked again.
+  const possibleNames =
+    map.shieldLevel === 'basic'
+      ? s.doc.possibleNames
+      : s.doc.possibleNames.filter((c) => mask(c.text, map) === c.text);
+  return { ...s, doc: { ...s.doc, map, maskedText: mask(s.doc.originalText, map), possibleNames } };
 }
 
 /** awaitingShieldReview → quickReading, or quickReadDone when every section is already read. */

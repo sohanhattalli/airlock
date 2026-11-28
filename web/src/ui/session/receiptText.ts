@@ -1,6 +1,6 @@
 // The receipt as plain text, for "Copy receipt" and "Download receipt (.txt)". Pure. It holds what
 // was sent (masked text only) and counts; original values appear nowhere in it.
-import { promptVersionsUsed, splitPayload } from '../../core/receipt';
+import { maskedLabel, promptVersionsUsed, splitPayload } from '../../core/receipt';
 import { detailsKeptOnDevice } from '../../core/shieldView';
 import type { EntityMap, LedgerEntry, Receipt } from '../../core/types';
 
@@ -56,7 +56,7 @@ export function receiptText(
     saved
       ? `Details kept on the original device: ${saved.detailsKept}`
       : `Details kept on this device: ${detailsKeptOnDevice(map)}`,
-    `Contract characters sent to the cloud (masked): ${r.contractCharsSent}`,
+    `Contract characters sent to the cloud (${maskedLabel(r.unmaskedByChoice)}): ${r.contractCharsSent}`,
     `Instruction characters sent: ${r.instructionCharsSent}`,
     `Other characters sent (questions, earlier review): ${r.otherCharsSent}`,
     `All characters sent to the cloud: ${r.charsSentToCloud}`,
