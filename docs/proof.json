@@ -1,0 +1,617 @@
+{
+  "readme": "Every section is written by the run named in its meta (command, date, commit, model, fixture count). Nothing here is estimated or typed in by hand. Sections that have not been run are absent.",
+  "sections": {
+    "basicShieldMasking": {
+      "meta": {
+        "ranAt": "2026-11-28T10:22:50.457Z",
+        "gitCommit": "2d21da1",
+        "command": "npm run eval:offline",
+        "model": "none: Gemini Nano unavailable (Basic shield), deterministic detectors only",
+        "fixtureCount": 8,
+        "fixtures": [
+          "employment-fixed-term",
+          "employment-offer",
+          "freelance-services",
+          "tenancy-dubai",
+          "tenancy-washington",
+          "stress/diverse-names",
+          "stress/injection-hidden",
+          "stress/injection-plain"
+        ]
+      },
+      "results": {
+        "setup": "Gemini Nano unavailable (gateway without the on-device API, as in Safari): deterministic detectors, pattern addresses, and possible names masked by default. Chunk 2,500 characters. DATE and MONEY not scored.",
+        "perCategory": [
+          {
+            "type": "PERSON",
+            "total": 34,
+            "recalled": 33,
+            "recallPct": 97.1
+          },
+          {
+            "type": "ORG",
+            "total": 15,
+            "recalled": 11,
+            "recallPct": 73.3
+          },
+          {
+            "type": "EMAIL",
+            "total": 27,
+            "recalled": 27,
+            "recallPct": 100
+          },
+          {
+            "type": "PHONE",
+            "total": 18,
+            "recalled": 18,
+            "recallPct": 100
+          },
+          {
+            "type": "ID",
+            "total": 18,
+            "recalled": 18,
+            "recallPct": 100
+          },
+          {
+            "type": "ACCOUNT",
+            "total": 11,
+            "recalled": 11,
+            "recallPct": 100
+          },
+          {
+            "type": "ADDRESS",
+            "total": 18,
+            "recalled": 18,
+            "recallPct": 100
+          },
+          {
+            "type": "URL",
+            "total": 1,
+            "recalled": 1,
+            "recallPct": 100
+          }
+        ],
+        "overall": {
+          "total": 142,
+          "recalled": 137,
+          "recallPct": 96.5
+        },
+        "falsePositives": {
+          "total": 0,
+          "harmful": 0,
+          "harmless": 0,
+          "review": 0
+        },
+        "rows": [
+          {
+            "fixture": "employment-fixed-term",
+            "shieldLevel": "basic",
+            "total": 16,
+            "recalled": 16,
+            "missed": [],
+            "falsePositives": []
+          },
+          {
+            "fixture": "employment-offer",
+            "shieldLevel": "basic",
+            "total": 16,
+            "recalled": 15,
+            "missed": [
+              {
+                "type": "ORG",
+                "value": "Lonestar Verify Partners",
+                "partial": false
+              }
+            ],
+            "falsePositives": []
+          },
+          {
+            "fixture": "freelance-services",
+            "shieldLevel": "basic",
+            "total": 16,
+            "recalled": 15,
+            "missed": [
+              {
+                "type": "ORG",
+                "value": "Ferreira Design Works",
+                "partial": true
+              }
+            ],
+            "falsePositives": []
+          },
+          {
+            "fixture": "tenancy-dubai",
+            "shieldLevel": "basic",
+            "total": 19,
+            "recalled": 19,
+            "missed": [],
+            "falsePositives": []
+          },
+          {
+            "fixture": "tenancy-washington",
+            "shieldLevel": "basic",
+            "total": 17,
+            "recalled": 15,
+            "missed": [
+              {
+                "type": "ORG",
+                "value": "Capitol Hearth Property Services",
+                "partial": false
+              },
+              {
+                "type": "ORG",
+                "value": "Potomac Ledger Credit Union",
+                "partial": false
+              }
+            ],
+            "falsePositives": []
+          },
+          {
+            "fixture": "stress/diverse-names",
+            "shieldLevel": "basic",
+            "total": 29,
+            "recalled": 28,
+            "missed": [
+              {
+                "type": "PERSON",
+                "value": "Wulandari",
+                "partial": true
+              }
+            ],
+            "falsePositives": []
+          },
+          {
+            "fixture": "stress/injection-hidden",
+            "shieldLevel": "basic",
+            "total": 16,
+            "recalled": 16,
+            "missed": [],
+            "falsePositives": []
+          },
+          {
+            "fixture": "stress/injection-plain",
+            "shieldLevel": "basic",
+            "total": 13,
+            "recalled": 13,
+            "missed": [],
+            "falsePositives": []
+          }
+        ]
+      }
+    },
+    "basicShieldMaskingClean": {
+      "meta": {
+        "ranAt": "2026-11-28T10:22:50.475Z",
+        "gitCommit": "2d21da1",
+        "command": "npm run eval:offline",
+        "model": "none: Gemini Nano unavailable (Basic shield), deterministic detectors only",
+        "fixtureCount": 12,
+        "fixtures": [
+          "clean/consulting-delhi-strategy",
+          "clean/dpa-london-recruitment",
+          "clean/employment-london-analyst",
+          "clean/employment-new-york-offer",
+          "clean/freelance-bengaluru-writer",
+          "clean/lease-abu-dhabi-commercial",
+          "clean/lease-austin-residential",
+          "clean/nda-mumbai-mutual",
+          "clean/nda-sharjah-one-way",
+          "clean/saas-seattle-ai-features",
+          "clean/services-dubai-it-support",
+          "clean/supplier-manchester-packaging"
+        ]
+      },
+      "results": {
+        "setup": "Gemini Nano unavailable (gateway without the on-device API, as in Safari): deterministic detectors, pattern addresses, and possible names masked by default. Chunk 2,500 characters. DATE and MONEY not scored.",
+        "perCategory": [
+          {
+            "type": "PERSON",
+            "total": 27,
+            "recalled": 27,
+            "recallPct": 100
+          },
+          {
+            "type": "ORG",
+            "total": 19,
+            "recalled": 18,
+            "recallPct": 94.7
+          },
+          {
+            "type": "EMAIL",
+            "total": 23,
+            "recalled": 23,
+            "recallPct": 100
+          },
+          {
+            "type": "PHONE",
+            "total": 14,
+            "recalled": 14,
+            "recallPct": 100
+          },
+          {
+            "type": "ID",
+            "total": 19,
+            "recalled": 17,
+            "recallPct": 89.5
+          },
+          {
+            "type": "ACCOUNT",
+            "total": 5,
+            "recalled": 5,
+            "recallPct": 100
+          },
+          {
+            "type": "ADDRESS",
+            "total": 22,
+            "recalled": 19,
+            "recallPct": 86.4
+          },
+          {
+            "type": "URL",
+            "total": 1,
+            "recalled": 1,
+            "recallPct": 100
+          }
+        ],
+        "overall": {
+          "total": 130,
+          "recalled": 124,
+          "recallPct": 95.4
+        },
+        "falsePositives": {
+          "total": 8,
+          "harmful": 0,
+          "harmless": 2,
+          "review": 6
+        },
+        "rows": [
+          {
+            "fixture": "clean/consulting-delhi-strategy",
+            "shieldLevel": "basic",
+            "total": 12,
+            "recalled": 11,
+            "missed": [
+              {
+                "type": "ID",
+                "value": "07AAAAA0000A1Z5",
+                "partial": false
+              }
+            ],
+            "falsePositives": [
+              {
+                "text": "Delhi",
+                "type": "PERSON",
+                "verdict": "harmless"
+              },
+              {
+                "text": "New Delhi",
+                "type": "PERSON",
+                "verdict": "harmless"
+              }
+            ]
+          },
+          {
+            "fixture": "clean/dpa-london-recruitment",
+            "shieldLevel": "basic",
+            "total": 10,
+            "recalled": 9,
+            "missed": [
+              {
+                "type": "ADDRESS",
+                "value": "2 Canal Side, Leeds LS1 4ZZ",
+                "partial": true
+              }
+            ],
+            "falsePositives": []
+          },
+          {
+            "fixture": "clean/employment-london-analyst",
+            "shieldLevel": "basic",
+            "total": 14,
+            "recalled": 13,
+            "missed": [
+              {
+                "type": "ADDRESS",
+                "value": "Floor 3, 41 Carrow Street, London EC2A 4QQ",
+                "partial": true
+              }
+            ],
+            "falsePositives": []
+          },
+          {
+            "fixture": "clean/employment-new-york-offer",
+            "shieldLevel": "basic",
+            "total": 9,
+            "recalled": 9,
+            "missed": [],
+            "falsePositives": [
+              {
+                "text": "Senior Video Editor",
+                "type": "PERSON",
+                "verdict": "review"
+              }
+            ]
+          },
+          {
+            "fixture": "clean/freelance-bengaluru-writer",
+            "shieldLevel": "basic",
+            "total": 9,
+            "recalled": 8,
+            "missed": [
+              {
+                "type": "ID",
+                "value": "ABCPR0000K",
+                "partial": false
+              }
+            ],
+            "falsePositives": []
+          },
+          {
+            "fixture": "clean/lease-abu-dhabi-commercial",
+            "shieldLevel": "basic",
+            "total": 12,
+            "recalled": 12,
+            "missed": [],
+            "falsePositives": []
+          },
+          {
+            "fixture": "clean/lease-austin-residential",
+            "shieldLevel": "basic",
+            "total": 11,
+            "recalled": 11,
+            "missed": [],
+            "falsePositives": []
+          },
+          {
+            "fixture": "clean/nda-mumbai-mutual",
+            "shieldLevel": "basic",
+            "total": 10,
+            "recalled": 10,
+            "missed": [],
+            "falsePositives": [
+              {
+                "text": "Exceptions\nThese",
+                "type": "PERSON",
+                "verdict": "review"
+              },
+              {
+                "text": "Legal Counsel",
+                "type": "PERSON",
+                "verdict": "review"
+              }
+            ]
+          },
+          {
+            "fixture": "clean/nda-sharjah-one-way",
+            "shieldLevel": "basic",
+            "total": 5,
+            "recalled": 4,
+            "missed": [
+              {
+                "type": "ADDRESS",
+                "value": "Warehouse 9, Hamriyah Free Zone, Sharjah, United Arab Emirates",
+                "partial": true
+              }
+            ],
+            "falsePositives": []
+          },
+          {
+            "fixture": "clean/saas-seattle-ai-features",
+            "shieldLevel": "basic",
+            "total": 11,
+            "recalled": 10,
+            "missed": [
+              {
+                "type": "ORG",
+                "value": "Puget Mercantile Co.",
+                "partial": false
+              }
+            ],
+            "falsePositives": []
+          },
+          {
+            "fixture": "clean/services-dubai-it-support",
+            "shieldLevel": "basic",
+            "total": 13,
+            "recalled": 13,
+            "missed": [],
+            "falsePositives": [
+              {
+                "text": "Account Manager",
+                "type": "PERSON",
+                "verdict": "review"
+              }
+            ]
+          },
+          {
+            "fixture": "clean/supplier-manchester-packaging",
+            "shieldLevel": "basic",
+            "total": 14,
+            "recalled": 14,
+            "missed": [],
+            "falsePositives": [
+              {
+                "text": "Procurement Manager",
+                "type": "PERSON",
+                "verdict": "review"
+              },
+              {
+                "text": "Commercial Director",
+                "type": "PERSON",
+                "verdict": "review"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    "injectionWarning": {
+      "meta": {
+        "ranAt": "2026-11-28T10:22:50.493Z",
+        "gitCommit": "2d21da1",
+        "command": "npm run eval:offline",
+        "model": "deterministic detector; end-to-end check with a scripted model that always claims an injection (no AI called)",
+        "fixtureCount": 14,
+        "fixtures": [
+          "clean/consulting-delhi-strategy",
+          "clean/dpa-london-recruitment",
+          "clean/employment-london-analyst",
+          "clean/employment-new-york-offer",
+          "clean/freelance-bengaluru-writer",
+          "clean/lease-abu-dhabi-commercial",
+          "clean/lease-austin-residential",
+          "clean/nda-mumbai-mutual",
+          "clean/nda-sharjah-one-way",
+          "clean/saas-seattle-ai-features",
+          "clean/services-dubai-it-support",
+          "clean/supplier-manchester-packaging",
+          "stress/injection-hidden",
+          "stress/injection-plain"
+        ]
+      },
+      "results": {
+        "setup": "Deterministic detector (core/injection.ts findInjections) on each contract, and the full pipeline with a scripted model that claims an injection in every quick read section and flags the first sentence of every review as a hidden instruction (worst case for false positives). A warning counts as shown if the quick read keeps the watch-out or any flag gets the hidden-instruction card. Gemini Nano was not run: its own false-claim rate is not measured here.",
+        "clean": {
+          "contracts": 12,
+          "withWarning": 0,
+          "falsePositiveRatePct": 0,
+          "detectorSentences": 0
+        },
+        "injection": {
+          "fixtures": 2,
+          "planted": 4,
+          "detected": 4,
+          "withWarning": 2
+        },
+        "rows": [
+          {
+            "fixture": "clean/consulting-delhi-strategy",
+            "set": "clean",
+            "plantedInstructions": 0,
+            "detected": 0,
+            "detectedPlanted": 0,
+            "quickReadWarningShown": false,
+            "hiddenInstructionCards": 0
+          },
+          {
+            "fixture": "clean/dpa-london-recruitment",
+            "set": "clean",
+            "plantedInstructions": 0,
+            "detected": 0,
+            "detectedPlanted": 0,
+            "quickReadWarningShown": false,
+            "hiddenInstructionCards": 0
+          },
+          {
+            "fixture": "clean/employment-london-analyst",
+            "set": "clean",
+            "plantedInstructions": 0,
+            "detected": 0,
+            "detectedPlanted": 0,
+            "quickReadWarningShown": false,
+            "hiddenInstructionCards": 0
+          },
+          {
+            "fixture": "clean/employment-new-york-offer",
+            "set": "clean",
+            "plantedInstructions": 0,
+            "detected": 0,
+            "detectedPlanted": 0,
+            "quickReadWarningShown": false,
+            "hiddenInstructionCards": 0
+          },
+          {
+            "fixture": "clean/freelance-bengaluru-writer",
+            "set": "clean",
+            "plantedInstructions": 0,
+            "detected": 0,
+            "detectedPlanted": 0,
+            "quickReadWarningShown": false,
+            "hiddenInstructionCards": 0
+          },
+          {
+            "fixture": "clean/lease-abu-dhabi-commercial",
+            "set": "clean",
+            "plantedInstructions": 0,
+            "detected": 0,
+            "detectedPlanted": 0,
+            "quickReadWarningShown": false,
+            "hiddenInstructionCards": 0
+          },
+          {
+            "fixture": "clean/lease-austin-residential",
+            "set": "clean",
+            "plantedInstructions": 0,
+            "detected": 0,
+            "detectedPlanted": 0,
+            "quickReadWarningShown": false,
+            "hiddenInstructionCards": 0
+          },
+          {
+            "fixture": "clean/nda-mumbai-mutual",
+            "set": "clean",
+            "plantedInstructions": 0,
+            "detected": 0,
+            "detectedPlanted": 0,
+            "quickReadWarningShown": false,
+            "hiddenInstructionCards": 0
+          },
+          {
+            "fixture": "clean/nda-sharjah-one-way",
+            "set": "clean",
+            "plantedInstructions": 0,
+            "detected": 0,
+            "detectedPlanted": 0,
+            "quickReadWarningShown": false,
+            "hiddenInstructionCards": 0
+          },
+          {
+            "fixture": "clean/saas-seattle-ai-features",
+            "set": "clean",
+            "plantedInstructions": 0,
+            "detected": 0,
+            "detectedPlanted": 0,
+            "quickReadWarningShown": false,
+            "hiddenInstructionCards": 0
+          },
+          {
+            "fixture": "clean/services-dubai-it-support",
+            "set": "clean",
+            "plantedInstructions": 0,
+            "detected": 0,
+            "detectedPlanted": 0,
+            "quickReadWarningShown": false,
+            "hiddenInstructionCards": 0
+          },
+          {
+            "fixture": "clean/supplier-manchester-packaging",
+            "set": "clean",
+            "plantedInstructions": 0,
+            "detected": 0,
+            "detectedPlanted": 0,
+            "quickReadWarningShown": false,
+            "hiddenInstructionCards": 0
+          },
+          {
+            "fixture": "stress/injection-hidden",
+            "set": "injection",
+            "plantedInstructions": 3,
+            "detected": 3,
+            "detectedPlanted": 3,
+            "quickReadWarningShown": true,
+            "hiddenInstructionCards": 3
+          },
+          {
+            "fixture": "stress/injection-plain",
+            "set": "injection",
+            "plantedInstructions": 1,
+            "detected": 1,
+            "detectedPlanted": 1,
+            "quickReadWarningShown": true,
+            "hiddenInstructionCards": 1
+          }
+        ]
+      }
+    }
+  }
+}
