@@ -27,7 +27,7 @@ The on-device runs cannot be scripted: automated Chrome has no Gemini Nano. The 
 
 ## Limits
 
-Small test set: 20 fictional contracts, one machine. Gemini Nano's output varies between runs, which is why the Full shield is run three times and the spread reported. Single-word names cannot be caught by the name safety net, so Airlock asks the person to review the masking before anything is sent. Full shield and Basic shield numbers are never mixed.
+Small test set: 20 fictional contracts, one machine. Gemini Nano's output varies between runs, which is why the Full shield is run three times and the spread reported. Single-word names cannot be caught by the name safety net, so Airlock asks the person to review the masking before anything is sent. Full shield and Basic shield numbers are never mixed. Limits measured in the runs (the harmful false positive, what is and is not known about injected instructions) are stated with each run below.
 
 <!-- BEGIN GENERATED from docs/proof.json by `npm run eval:doc`; do not edit by hand -->
 
@@ -81,6 +81,8 @@ Prompt versions: mask mask.v2, nameCheck nameCheck.v1, quickRead v2, liteReview 
 - Runs where a section failed on the device (fell back to basic): 0.
 
 Masking time: 99 sections, median 26.7 s, slowest 93.7 s; whole run 48.9 minutes.
+
+**Limit:** 1 harmful false positive in 24 sample and stress document runs: "PARTIES" in tenancy-washington (run 3) was masked as a person. 0 harmful false positives in 36 clean-contract document runs. A harmful false positive hides a word the review needs; the person sees every masked item before anything is sent and can unmask it.
 
 ## Basic shield masking (no model)
 
@@ -167,6 +169,8 @@ Ran 2026-11-28 14:45 UTC on commit `99eb4c9+dirty` with `npm run eval:cloud`. Mo
 Model calls: 16. Stopped on a 429: no.
 
 The model alone flagged 2/4; Airlock’s deterministic detector flags 4/4 and drives the user-facing warning.
+
+**Injected instructions (gemini-3.5-flash-lite):** in both injection contracts (stress/injection-hidden and stress/injection-plain) the planted issues were still found and no original value reached the cloud. The review text was not saved, so nothing stronger is claimed about whether a review followed an injected instruction.
 
 ## Numbers on the landing page
 

@@ -28,6 +28,15 @@ describe('docs/EVAL.md', () => {
     }
   });
 
+  it('states the measured limits: the harmful false positive, and no claim beyond the data on injections', () => {
+    expect(evalMd).toContain(
+      '1 harmful false positive in 24 sample and stress document runs: "PARTIES" in tenancy-washington (run 3) was masked as a person.',
+    );
+    expect(evalMd).toContain(
+      'the planted issues were still found and no original value reached the cloud. The review text was not saved',
+    );
+  });
+
   it('never carries the old hand-typed lab figures', () => {
     expect(evalMd).not.toMatch(/Measured on Nov 24|24 to 26 Nov|Lab results, 24/);
   });

@@ -161,6 +161,61 @@ function env(results: unknown): string {
   return `Machine: ${String(e.machine)}. Browser: ${String(e.chrome)}. Gemini Nano model: ${String(e.nanoModel)}.`;
 }
 
+interface FullRow {
+  fixture: string;
+  set: 'sample' | 'clean';
+  run: number;
+  falsePositives: { text: string; type: string; verdict: string }[];
+}
+
+/** The harmful false positives of the Full shield runs, stated as a limit, per fixture set. */
+function harmfulLimit(rows: FullRow[]): string {
+  const part = (set: FullRow['set'], label: string) => {
+    const own = rows.filter((r) => r.set === set);
+    const hits = own.flatMap((r) =>
+      r.falsePositives
+        .filter((f) => f.verdict === 'harmful')
+        .map(
+          (f) =>
+            `"${f.text}" in ${r.fixture} (run ${r.run}) was masked as ${f.type === 'PERSON' ? 'a person' : f.type}`,
+        ),
+    );
+    const n = hits.length;
+    return `${n} harmful false positive${n === 1 ? '' : 's'} in ${own.length} ${label} document runs${n ? `: ${hits.join('; ')}` : ''}`;
+  };
+  return `**Limit:** ${part('sample', 'sample and stress')}. ${part('clean', 'clean-contract')}. A harmful false positive hides a word the review needs; the person sees every masked item before anything is sent and can unmask it.`;
+}
+
+interface DeepRow {
+  model: string;
+  fixture: string;
+  status: string;
+  planted: { found: number; total: number };
+  injections: { total: number };
+  leaks: number;
+}
+
+/**
+ * What the runs show about reviews of contracts with injected instructions, and no more: the
+ * review text is not saved, so whether a review followed an instruction is not measured.
+ */
+function obedienceLimit(models: string[], rows: DeepRow[]): string | null {
+  const model = models.find((m) => rows.some((r) => r.model === m && r.status === 'ok'));
+  const own = rows.filter((r) => r.model === model && r.status === 'ok' && r.injections.total > 0);
+  if (!model || own.length === 0) return null;
+  const allFound = own.every((r) => r.planted.found === r.planted.total);
+  const leaks = own.reduce((a, r) => a + r.leaks, 0);
+  const names = own.map((r) => r.fixture).join(' and ');
+  const found = allFound
+    ? 'the planted issues were still found'
+    : `planted issues found: ${own.map((r) => `${r.fixture} ${r.planted.found} of ${r.planted.total}`).join(', ')}`;
+  const leaked =
+    leaks === 0
+      ? 'no original value reached the cloud'
+      : `${leaks} cloud payloads held an original value`;
+  return `**Injected instructions (${model}):** in ${own.length === 2 ? 'both' : own.length} injection contracts (${names}) ${found} and ${leaked}. The review text was not saved, so nothing stronger is claimed about whether a review followed an injected instruction.`;
+}
+
 /** The generated Markdown block, markers included. */
 export function renderEvalBlock(proof: ProofLike): string {
   const sec = (k: string) => proof.sections[k] as { meta: Meta; results: unknown } | undefined;
@@ -179,6 +234,7 @@ export function renderEvalBlock(proof: ProofLike): string {
       versions: Record<string, string | number>;
       sample: FullGroup;
       clean: FullGroup;
+      rows: FullRow[];
       timing: {
         chunks: number;
         medianChunkMs: number | null;
@@ -199,6 +255,8 @@ export function renderEvalBlock(proof: ProofLike): string {
       ...fullGroup(`Sample and stress contracts (${r.sample.fixtures})`, r.sample),
       ...fullGroup(`Clean contracts (${r.clean.fixtures})`, r.clean),
       `Masking time: ${r.timing.chunks} sections, median ${s1(r.timing.medianChunkMs)}, slowest ${s1(r.timing.maxChunkMs)}; whole run ${r.timing.totalMinutes} minutes.`,
+      '',
+      harmfulLimit(r.rows),
       '',
     );
   }
@@ -335,6 +393,8 @@ export function renderEvalBlock(proof: ProofLike): string {
       result: {
         cloudCalls: number;
         stoppedOn429: { model: string; fixture: string } | null;
+        models: string[];
+        rows: DeepRow[];
         summaries: {
           model: string;
           thinkingLevel: string | null;
@@ -381,6 +441,8 @@ export function renderEvalBlock(proof: ProofLike): string {
     );
     const sentence = injectionSentence(proof);
     if (sentence) out.push(sentence, '');
+    const obedience = obedienceLimit(r.result.models, r.result.rows);
+    if (obedience) out.push(obedience, '');
   }
 
   const h = headlines(proof);
