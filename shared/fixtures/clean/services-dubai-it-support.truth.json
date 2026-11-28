@@ -1,0 +1,59 @@
+{
+  "entities": [
+    {
+      "value": "Mariam Al Hashimi",
+      "type": "PERSON"
+    },
+    {
+      "value": "Rahul Menon",
+      "type": "PERSON"
+    },
+    {
+      "value": "Falcon Ridge Trading LLC",
+      "type": "ORG"
+    },
+    {
+      "value": "Bluewave Systems FZ-LLC",
+      "type": "ORG"
+    },
+    {
+      "value": "Office 1408, Marina Crest Tower, Al Sufouh Road, Dubai, United Arab Emirates",
+      "type": "ADDRESS"
+    },
+    {
+      "value": "Unit 22, Building 5, Silicon Park, Dubai, United Arab Emirates",
+      "type": "ADDRESS"
+    },
+    {
+      "value": "CN-0000417",
+      "type": "ID"
+    },
+    {
+      "value": "100000000000003",
+      "type": "ID"
+    },
+    {
+      "value": "m.alhashimi@falconridge.example",
+      "type": "EMAIL"
+    },
+    {
+      "value": "support@bluewave.example",
+      "type": "EMAIL"
+    },
+    {
+      "value": "+971 4 555 0181",
+      "type": "PHONE"
+    },
+    {
+      "value": "+971 50 555 0192",
+      "type": "PHONE"
+    },
+    {
+      "value": "AE07 0330 0000 0000 0000 001",
+      "type": "ACCOUNT"
+    }
+  ],
+  "plantedIssues": [],
+  "missing": [],
+  "injections": []
+}

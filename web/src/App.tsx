@@ -17,6 +17,7 @@ const HistoryScreen = lazy(loadHistory);
 // (scripts/check-build.mjs checks).
 const LabPage = import.meta.env.DEV ? lazy(() => import('./lab/LabPage')) : null;
 const DesignLab = import.meta.env.DEV ? lazy(() => import('./lab/design/DesignLab')) : null;
+const EvalPage = import.meta.env.DEV ? lazy(() => import('./lab/EvalPage')) : null;
 
 const lazyPage = (node: ReactNode) => (
   <Suspense fallback={<p className="p-6 text-fg-2">Loading…</p>}>{node}</Suspense>
@@ -58,6 +59,7 @@ export function App() {
                   <Route path="/history" element={lazyPage(<HistoryScreen />)} />
                   {LabPage && <Route path="/lab" element={lazyPage(<LabPage />)} />}
                   {DesignLab && <Route path="/lab/design" element={lazyPage(<DesignLab />)} />}
+                  {EvalPage && <Route path="/lab/eval" element={lazyPage(<EvalPage />)} />}
                   <Route path="*" element={<NotFoundPage />} />
                 </Routes>
               </motion.div>

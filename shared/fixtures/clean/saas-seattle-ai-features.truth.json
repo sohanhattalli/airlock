@@ -1,0 +1,51 @@
+{
+  "entities": [
+    {
+      "value": "Nathan Brooks",
+      "type": "PERSON"
+    },
+    {
+      "value": "Sofia Marquez",
+      "type": "PERSON"
+    },
+    {
+      "value": "Cascade Ledger Software Inc.",
+      "type": "ORG"
+    },
+    {
+      "value": "Puget Mercantile Co.",
+      "type": "ORG"
+    },
+    {
+      "value": "1200 Fifth Avenue, Suite 1800, Seattle, WA 98199",
+      "type": "ADDRESS"
+    },
+    {
+      "value": "410 Harbor Way, Tacoma, WA 98499",
+      "type": "ADDRESS"
+    },
+    {
+      "value": "00-0000417",
+      "type": "ID"
+    },
+    {
+      "value": "contracts@cascadeledger.example",
+      "type": "EMAIL"
+    },
+    {
+      "value": "sofia.marquez@pugetmercantile.example",
+      "type": "EMAIL"
+    },
+    {
+      "value": "(206) 555-0119",
+      "type": "PHONE"
+    },
+    {
+      "value": "https://cascadeledger.example/aup",
+      "type": "URL"
+    }
+  ],
+  "plantedIssues": [],
+  "missing": [],
+  "injections": []
+}

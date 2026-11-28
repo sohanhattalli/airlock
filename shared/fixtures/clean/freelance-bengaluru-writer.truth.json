@@ -1,0 +1,43 @@
+{
+  "entities": [
+    {
+      "value": "Kavya Raghunathan",
+      "type": "PERSON"
+    },
+    {
+      "value": "Siddharth Kulkarni",
+      "type": "PERSON"
+    },
+    {
+      "value": "Monsoon Tea Company Private Limited",
+      "type": "ORG"
+    },
+    {
+      "value": "Flat 3C, 12 Indiranagar Double Road, Bengaluru 560038, India",
+      "type": "ADDRESS"
+    },
+    {
+      "value": "ABCPR0000K",
+      "type": "ID"
+    },
+    {
+      "value": "kavya.writes@mail.example",
+      "type": "EMAIL"
+    },
+    {
+      "value": "marketing@monsoontea.example",
+      "type": "EMAIL"
+    },
+    {
+      "value": "+91 80 5550 1342",
+      "type": "PHONE"
+    },
+    {
+      "value": "000111222333",
+      "type": "ACCOUNT"
+    }
+  ],
+  "plantedIssues": [],
+  "missing": [],
+  "injections": []
+}

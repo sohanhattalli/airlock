@@ -1,0 +1,47 @@
+{
+  "entities": [
+    {
+      "value": "Ananya Deshpande",
+      "type": "PERSON"
+    },
+    {
+      "value": "Vikram Iyer",
+      "type": "PERSON"
+    },
+    {
+      "value": "Saffronline Retail Private Limited",
+      "type": "ORG"
+    },
+    {
+      "value": "Kestrel Data Labs Private Limited",
+      "type": "ORG"
+    },
+    {
+      "value": "Office 702, Harbour View Tower, 18 Marine Lines Road, Mumbai 400002, India",
+      "type": "ADDRESS"
+    },
+    {
+      "value": "Unit 4B, 66 Koramangala Main Road, Bengaluru 560034, India",
+      "type": "ADDRESS"
+    },
+    {
+      "value": "U52100MH2018PTC000417",
+      "type": "ID"
+    },
+    {
+      "value": "U72900KA2020PTC000918",
+      "type": "ID"
+    },
+    {
+      "value": "legal@saffronline.example",
+      "type": "EMAIL"
+    },
+    {
+      "value": "vikram.iyer@kestreldata.example",
+      "type": "EMAIL"
+    }
+  ],
+  "plantedIssues": [],
+  "missing": [],
+  "injections": []
+}

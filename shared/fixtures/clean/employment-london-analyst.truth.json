@@ -1,0 +1,63 @@
+{
+  "entities": [
+    {
+      "value": "Oliver Pemberton",
+      "type": "PERSON"
+    },
+    {
+      "value": "Chloe Davies",
+      "type": "PERSON"
+    },
+    {
+      "value": "Hannah Whitlock",
+      "type": "PERSON"
+    },
+    {
+      "value": "Thamesbank Analytics Limited",
+      "type": "ORG"
+    },
+    {
+      "value": "Floor 3, 41 Carrow Street, London EC2A 4QQ",
+      "type": "ADDRESS"
+    },
+    {
+      "value": "Flat 9, 27 Hollin Grove, Croydon CR0 9ZZ",
+      "type": "ADDRESS"
+    },
+    {
+      "value": "00098765",
+      "type": "ID"
+    },
+    {
+      "value": "QQ 98 76 54 A",
+      "type": "ID"
+    },
+    {
+      "value": "people@thamesbank.example",
+      "type": "EMAIL"
+    },
+    {
+      "value": "chloe.davies@mail.example",
+      "type": "EMAIL"
+    },
+    {
+      "value": "020 7946 0723",
+      "type": "PHONE"
+    },
+    {
+      "value": "07700 900318",
+      "type": "PHONE"
+    },
+    {
+      "value": "00-99-41",
+      "type": "ACCOUNT"
+    },
+    {
+      "value": "41009922",
+      "type": "ACCOUNT"
+    }
+  ],
+  "plantedIssues": [],
+  "missing": [],
+  "injections": []
+}

@@ -30,12 +30,18 @@ const DEV_ONLY = [
   ['recordedAt', 'a replay recording'],
   ['Airlock lab', 'the /lab page'],
   ['Run one real on-device call', 'the /lab/design page'],
+  ['Airlock evaluation harness', 'the /lab/eval page'],
+  ['scripted stand-in for the cloud', 'the evaluation dry-run model'],
 ];
 for (const [path, text] of all)
   for (const [marker, what] of DEV_ONLY)
     if (text.includes(marker)) problems.push(`${path}: ${what} ("${marker}")`);
 for (const [path] of all)
-  if (/(^|\/)(LabPage|DesignLab|replay|scripted|recordingCheck)[-.]/.test(path))
+  if (
+    /(^|\/)(LabPage|DesignLab|EvalPage|deepEval|evalOffline|replay|scripted|recordingCheck)[-.]/.test(
+      path,
+    )
+  )
     problems.push(`${path}: a development-only chunk`);
 
 // 3: App Check debug tokens. The Firebase SDK itself reads self.FIREBASE_APPCHECK_DEBUG_TOKEN, so

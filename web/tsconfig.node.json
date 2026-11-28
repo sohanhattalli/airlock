@@ -14,6 +14,12 @@
     "skipLibCheck": true,
     "noEmit": true
   },
-  "include": ["vite.config.ts", "vitest.rules.config.ts", "eslint.config.js", "tests"],
+  "include": [
+    "vite.config.ts",
+    "vitest.rules.config.ts",
+    "vitest.eval.config.ts",
+    "eslint.config.js",
+    "tests"
+  ],
   "exclude": ["tests/rules"]
 }

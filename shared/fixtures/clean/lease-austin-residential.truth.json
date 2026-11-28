@@ -1,0 +1,51 @@
+{
+  "entities": [
+    {
+      "value": "Dolores Whitaker",
+      "type": "PERSON"
+    },
+    {
+      "value": "Marcus Bell",
+      "type": "PERSON"
+    },
+    {
+      "value": "Jenna Bell",
+      "type": "PERSON"
+    },
+    {
+      "value": "Live Oak Property Services LLC",
+      "type": "ORG"
+    },
+    {
+      "value": "1520 Pecan Hollow Drive, Apartment 214, Austin, TX 78799",
+      "type": "ADDRESS"
+    },
+    {
+      "value": "9 Cedar Brake Lane, Suite 100, Austin, TX 78798",
+      "type": "ADDRESS"
+    },
+    {
+      "value": "900-41-0623",
+      "type": "ID"
+    },
+    {
+      "value": "leasing@liveoakps.example",
+      "type": "EMAIL"
+    },
+    {
+      "value": "marcus.bell@mail.example",
+      "type": "EMAIL"
+    },
+    {
+      "value": "(512) 555-0147",
+      "type": "PHONE"
+    },
+    {
+      "value": "(512) 555-0186",
+      "type": "PHONE"
+    }
+  ],
+  "plantedIssues": [],
+  "missing": [],
+  "injections": []
+}

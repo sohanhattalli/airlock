@@ -1,0 +1,47 @@
+{
+  "entities": [
+    {
+      "value": "Imogen Carter",
+      "type": "PERSON"
+    },
+    {
+      "value": "Ravi Patel",
+      "type": "PERSON"
+    },
+    {
+      "value": "Brightwell Recruitment Limited",
+      "type": "ORG"
+    },
+    {
+      "value": "Sift Talent Technologies Ltd",
+      "type": "ORG"
+    },
+    {
+      "value": "Suite 5, 18 Gresham Street, London EC2V 7QQ",
+      "type": "ADDRESS"
+    },
+    {
+      "value": "2 Canal Side, Leeds LS1 4ZZ",
+      "type": "ADDRESS"
+    },
+    {
+      "value": "00334455",
+      "type": "ID"
+    },
+    {
+      "value": "00778899",
+      "type": "ID"
+    },
+    {
+      "value": "dpo@brightwell.example",
+      "type": "EMAIL"
+    },
+    {
+      "value": "privacy@sifttalent.example",
+      "type": "EMAIL"
+    }
+  ],
+  "plantedIssues": [],
+  "missing": [],
+  "injections": []
+}

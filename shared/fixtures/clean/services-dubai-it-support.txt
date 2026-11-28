@@ -1,0 +1,36 @@
+FICTIONAL SAMPLE CONTRACT. Every person, organisation, address and number in this document is invented for testing.
+
+IT SUPPORT SERVICES AGREEMENT
+
+This Agreement is made on 2 February 2027 between:
+
+(1) Falcon Ridge Trading LLC, trade licence number CN-0000417, of Office 1408, Marina Crest Tower, Al Sufouh Road, Dubai, United Arab Emirates (the "Client"), represented by Mariam Al Hashimi, Operations Director. Email: m.alhashimi@falconridge.example. Telephone: +971 4 555 0181.
+
+(2) Bluewave Systems FZ-LLC, tax registration number 100000000000003, of Unit 22, Building 5, Silicon Park, Dubai, United Arab Emirates (the "Provider"), represented by Rahul Menon, Account Manager. Email: support@bluewave.example. Telephone: +971 50 555 0192.
+
+1. SERVICES
+1.1 The Provider will supply remote and on-site IT support for the Client's office, including help desk support from 8:00 to 18:00, Sunday to Thursday.
+1.2 Priority 1 incidents (a full outage) must be answered within 30 minutes and resolved or worked around within 4 hours.
+1.3 The Provider will keep a ticket log and send the Client a monthly report on response times.
+
+2. FEES AND PAYMENT
+2.1 The Client will pay a monthly fee of AED 14,500, plus VAT, invoiced in advance on the first day of each month.
+2.2 Invoices are payable within 30 days to account AE07 0330 0000 0000 0000 001.
+2.3 Work outside the scope of clause 1 is charged at AED 450 per hour, with the Client's written approval in advance.
+
+3. TERM AND TERMINATION
+3.1 This Agreement runs for 12 months from 1 March 2027 and renews for further 12 months unless either party gives 60 days' written notice.
+3.2 Either party may terminate on 30 days' notice if the other commits a material breach and does not remedy it within 14 days of being told.
+
+4. DATA AND CONFIDENTIALITY
+4.1 The Provider will treat all Client data as confidential and will access it only to perform the Services.
+4.2 On termination, the Provider will return or delete Client data within 30 days and confirm this in writing.
+
+5. LIABILITY
+5.1 Each party's total liability under this Agreement is limited to the fees paid in the 12 months before the claim.
+
+6. GOVERNING LAW
+6.1 This Agreement is governed by the laws of the Emirate of Dubai and the federal laws of the United Arab Emirates.
+
+Signed for the Client: Mariam Al Hashimi
+Signed for the Provider: Rahul Menon

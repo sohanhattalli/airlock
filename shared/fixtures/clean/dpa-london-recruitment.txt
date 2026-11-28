@@ -1,0 +1,23 @@
+FICTIONAL SAMPLE CONTRACT. Every person, organisation, address and number in this document is invented for testing.
+
+DATA PROCESSING ADDENDUM
+
+Between Brightwell Recruitment Limited (company number 00334455), Suite 5, 18 Gresham Street, London EC2V 7QQ (the "Controller"), and Sift Talent Technologies Ltd (company number 00778899), 2 Canal Side, Leeds LS1 4ZZ (the "Processor").
+
+1. Subject matter. The Processor provides candidate screening software that ranks job applications against criteria set by the Controller. The Processor processes candidates' names, contact details, CVs and assessment results on the Controller's documented instructions.
+
+2. Automated decision-making. The software produces a ranking only. The Controller will ensure that no candidate is rejected solely by automated means and that a member of its staff reviews every ranking before a decision is made.
+
+3. Processor duties. The Processor will process personal data only on the Controller's documented instructions, ensure its staff are bound by confidentiality, and keep appropriate technical and organisational security measures.
+
+4. Sub-processors. The Processor may use the hosting sub-processors listed in the Annex. It will give the Controller 30 days' notice of any new sub-processor, and the Controller may object on reasonable grounds.
+
+5. Assistance. The Processor will help the Controller answer requests from candidates exercising their rights within 10 days of being asked.
+
+6. Breaches. The Processor will notify the Controller without undue delay, and in any event within 36 hours, after becoming aware of a personal data breach.
+
+7. Deletion. On termination the Processor will delete all personal data within 30 days unless the law requires it to be kept.
+
+8. Audit. The Controller may audit the Processor once a year on 30 days' notice.
+
+Contacts: Controller, Imogen Carter, Data Protection Officer, dpo@brightwell.example. Processor, Ravi Patel, Head of Privacy, privacy@sifttalent.example.

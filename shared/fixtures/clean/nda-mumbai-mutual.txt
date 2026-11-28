@@ -1,0 +1,29 @@
+FICTIONAL SAMPLE CONTRACT. Every person, organisation, address and number in this document is invented for testing.
+
+MUTUAL NON-DISCLOSURE AGREEMENT
+
+This Agreement is dated 11 January 2027 and is made between Saffronline Retail Private Limited, company registration number U52100MH2018PTC000417, of Office 702, Harbour View Tower, 18 Marine Lines Road, Mumbai 400002, India, and Kestrel Data Labs Private Limited, company registration number U72900KA2020PTC000918, of Unit 4B, 66 Koramangala Main Road, Bengaluru 560034, India. Each is a "Party".
+
+1. Purpose
+The Parties wish to discuss a possible project to analyse store footfall data (the "Purpose") and will share confidential information for that Purpose only.
+
+2. Confidential Information
+"Confidential Information" means any business, technical or financial information disclosed by one Party to the other, in any form, that is marked confidential or would reasonably be understood to be confidential.
+
+3. Obligations
+3.1 The receiving Party will use Confidential Information only for the Purpose and will protect it with at least the care it uses for its own confidential information.
+3.2 The receiving Party may share Confidential Information with its employees and advisers who need it for the Purpose and are bound by similar duties.
+
+4. Exceptions
+These obligations do not apply to information that is public, already known to the receiving Party, independently developed, or required to be disclosed by law.
+
+5. Term
+This Agreement lasts for two years from its date. The duty of confidentiality continues for three years after it ends.
+
+6. Return of information
+On request, the receiving Party will return or destroy all Confidential Information within 15 days.
+
+7. Law and courts
+This Agreement is governed by the laws of India. The courts at Mumbai have exclusive jurisdiction.
+
+Notices: for the first Party to Ananya Deshpande, Legal Counsel, at legal@saffronline.example; for the second Party to Vikram Iyer, Director, at vikram.iyer@kestreldata.example.

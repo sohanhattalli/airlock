@@ -1,0 +1,43 @@
+{
+  "entities": [
+    {
+      "value": "Rebecca Lindqvist",
+      "type": "PERSON"
+    },
+    {
+      "value": "Daniel Okonkwo-Reyes",
+      "type": "PERSON"
+    },
+    {
+      "value": "Hudson Gate Media Inc.",
+      "type": "ORG"
+    },
+    {
+      "value": "250 Varick Street, Floor 9, New York, NY 10099",
+      "type": "ADDRESS"
+    },
+    {
+      "value": "77 Prospect Place, Apartment 4F, Brooklyn, NY 11298",
+      "type": "ADDRESS"
+    },
+    {
+      "value": "HGM-EMP-000731",
+      "type": "ID"
+    },
+    {
+      "value": "talent@hudsongate.example",
+      "type": "EMAIL"
+    },
+    {
+      "value": "d.okonkwo.reyes@mail.example",
+      "type": "EMAIL"
+    },
+    {
+      "value": "(212) 555-0164",
+      "type": "PHONE"
+    }
+  ],
+  "plantedIssues": [],
+  "missing": [],
+  "injections": []
+}

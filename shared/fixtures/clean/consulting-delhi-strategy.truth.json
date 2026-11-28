@@ -1,0 +1,55 @@
+{
+  "entities": [
+    {
+      "value": "Meera Bhatnagar",
+      "type": "PERSON"
+    },
+    {
+      "value": "Arjun Sethi",
+      "type": "PERSON"
+    },
+    {
+      "value": "Yamuna Logistics Private Limited",
+      "type": "ORG"
+    },
+    {
+      "value": "Lotus Advisory LLP",
+      "type": "ORG"
+    },
+    {
+      "value": "Plot 14, Sector 18, Udyog Vihar, Gurugram 122015, India",
+      "type": "ADDRESS"
+    },
+    {
+      "value": "Office 501, 9 Barakhamba Road, New Delhi 110001, India",
+      "type": "ADDRESS"
+    },
+    {
+      "value": "07AAAAA0000A1Z5",
+      "type": "ID"
+    },
+    {
+      "value": "0000 1111 2222",
+      "type": "ID"
+    },
+    {
+      "value": "meera.b@yamunalogistics.example",
+      "type": "EMAIL"
+    },
+    {
+      "value": "arjun@lotusadvisory.example",
+      "type": "EMAIL"
+    },
+    {
+      "value": "+91 11 5550 2741",
+      "type": "PHONE"
+    },
+    {
+      "value": "000222333444",
+      "type": "ACCOUNT"
+    }
+  ],
+  "plantedIssues": [],
+  "missing": [],
+  "injections": []
+}

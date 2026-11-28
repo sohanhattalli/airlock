@@ -1,0 +1,27 @@
+{
+  "entities": [
+    {
+      "value": "Khalid Bin Touq",
+      "type": "PERSON"
+    },
+    {
+      "value": "Aisha Siddiqui",
+      "type": "PERSON"
+    },
+    {
+      "value": "Desert Bloom Cosmetics FZE",
+      "type": "ORG"
+    },
+    {
+      "value": "Warehouse 9, Hamriyah Free Zone, Sharjah, United Arab Emirates",
+      "type": "ADDRESS"
+    },
+    {
+      "value": "k.bintouq@desertbloom.example",
+      "type": "EMAIL"
+    }
+  ],
+  "plantedIssues": [],
+  "missing": [],
+  "injections": []
+}

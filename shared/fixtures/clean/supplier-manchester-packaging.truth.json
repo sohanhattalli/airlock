@@ -1,0 +1,63 @@
+{
+  "entities": [
+    {
+      "value": "Gareth Holloway",
+      "type": "PERSON"
+    },
+    {
+      "value": "Priya Chandran",
+      "type": "PERSON"
+    },
+    {
+      "value": "Tom Ashcroft",
+      "type": "PERSON"
+    },
+    {
+      "value": "Northmill Foods Limited",
+      "type": "ORG"
+    },
+    {
+      "value": "Ardwick Packaging Solutions Ltd",
+      "type": "ORG"
+    },
+    {
+      "value": "Unit 12, Trafford Bridge Estate, 5 Wharf Road, Manchester M17 9ZZ",
+      "type": "ADDRESS"
+    },
+    {
+      "value": "44 Ancoats Lane, Manchester M4 7QQ",
+      "type": "ADDRESS"
+    },
+    {
+      "value": "00412345",
+      "type": "ID"
+    },
+    {
+      "value": "00567890",
+      "type": "ID"
+    },
+    {
+      "value": "GB000000417",
+      "type": "ID"
+    },
+    {
+      "value": "procurement@northmill.example",
+      "type": "EMAIL"
+    },
+    {
+      "value": "orders@ardwickpack.example",
+      "type": "EMAIL"
+    },
+    {
+      "value": "0161 496 0412",
+      "type": "PHONE"
+    },
+    {
+      "value": "0161 496 0938",
+      "type": "PHONE"
+    }
+  ],
+  "plantedIssues": [],
+  "missing": [],
+  "injections": []
+}

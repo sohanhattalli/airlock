@@ -1,0 +1,23 @@
+FICTIONAL SAMPLE CONTRACT. Every person, organisation, address and number in this document is invented for testing.
+
+SOFTWARE AS A SERVICE AGREEMENT
+
+This Agreement is between Cascade Ledger Software Inc., EIN 00-0000417, 1200 Fifth Avenue, Suite 1800, Seattle, WA 98199 ("Provider"), and Puget Mercantile Co., 410 Harbor Way, Tacoma, WA 98499 ("Customer"), effective July 1, 2027.
+
+1. Service. Provider will make its cloud accounting platform available to Customer's users for the subscription term, with 99.5% monthly availability excluding scheduled maintenance announced at least 48 hours in advance.
+
+2. AI features. The platform includes optional AI features that suggest expense categories and draft invoice reminders. Customer may switch the AI features off at any time in the admin settings. Suggestions are not reviewed by Provider staff; Customer is responsible for checking them before use. Provider will not use Customer data to train models made available to other customers.
+
+3. Acceptable use. Customer must comply with the acceptable use policy at https://cascadeledger.example/aup. Customer must not use automated scripts to overload the service or to access it other than through the published interfaces.
+
+4. Fees. The subscription fee is $2,400 per month for up to 40 users, billed annually in advance. Additional users cost $55 per user per month.
+
+5. Data. Customer owns its data. Provider will export Customer data in a standard format on request, and will delete it within 60 days after the end of the term.
+
+6. Security. Provider will maintain an information security program with administrative, technical and physical safeguards, and will notify Customer without undue delay after becoming aware of a breach affecting Customer data.
+
+7. Term. The initial term is 12 months and renews for 12-month periods unless either party gives 30 days' notice before renewal. Provider may change fees on renewal with 60 days' notice.
+
+8. Liability. Each party's liability is limited to the fees paid in the 12 months before the claim, except for breaches of confidentiality and Customer's payment obligations.
+
+Contacts: Provider, Nathan Brooks, General Counsel, contracts@cascadeledger.example, (206) 555-0119. Customer, Sofia Marquez, Controller, sofia.marquez@pugetmercantile.example.

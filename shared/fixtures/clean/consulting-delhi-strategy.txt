@@ -1,0 +1,23 @@
+FICTIONAL SAMPLE CONTRACT. Every person, organisation, address and number in this document is invented for testing.
+
+CONSULTING AGREEMENT
+
+This Consulting Agreement is entered into on 1 June 2027 between Yamuna Logistics Private Limited, of Plot 14, Sector 18, Udyog Vihar, Gurugram 122015, India (the "Client"), and Lotus Advisory LLP, GSTIN 07AAAAA0000A1Z5, of Office 501, 9 Barakhamba Road, New Delhi 110001, India (the "Consultant").
+
+The Consultant's lead partner is Arjun Sethi, Aadhaar 0000 1111 2222, email arjun@lotusadvisory.example, telephone +91 11 5550 2741. The Client's contact is Meera Bhatnagar, Chief Executive, email meera.b@yamunalogistics.example.
+
+1. Scope. The Consultant will review the Client's warehouse network in north India and recommend which of its six sites to expand, merge or close. Deliverables are an interim findings deck by 15 July 2027 and a final report by 31 August 2027.
+
+2. Fees. The fixed fee is INR 18,00,000 plus GST, payable 40% on signing, 30% on the interim deck and 30% on the final report, into account 000222333444. Travel outside Delhi NCR is reimbursed at cost with prior approval.
+
+3. Client cooperation. The Client will give the Consultant access to site data and to its regional managers within five working days of each request. Delays caused by late access extend the deadlines by the same period.
+
+4. Confidentiality. Each party will keep the other's confidential information secret during this engagement and for two years after it.
+
+5. Ownership. The Client owns the final report. The Consultant keeps its general methods and tools.
+
+6. Liability. The Consultant's total liability is limited to the fees paid.
+
+7. Termination. Either party may terminate on 21 days' notice. The Client will pay for work done up to the termination date.
+
+8. Governing law. Laws of India; courts at New Delhi.

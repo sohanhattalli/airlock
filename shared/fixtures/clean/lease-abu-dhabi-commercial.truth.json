@@ -1,0 +1,55 @@
+{
+  "entities": [
+    {
+      "value": "Saeed Al Mazrouei",
+      "type": "PERSON"
+    },
+    {
+      "value": "Fatima Al Kaabi",
+      "type": "PERSON"
+    },
+    {
+      "value": "Pearl Coast Real Estate LLC",
+      "type": "ORG"
+    },
+    {
+      "value": "Green Date Cafe LLC",
+      "type": "ORG"
+    },
+    {
+      "value": "Shop 3, Building 17, Al Reem Promenade, Abu Dhabi, United Arab Emirates",
+      "type": "ADDRESS"
+    },
+    {
+      "value": "PO Box 47120, Abu Dhabi, United Arab Emirates",
+      "type": "ADDRESS"
+    },
+    {
+      "value": "784-1985-0000417-2",
+      "type": "ID"
+    },
+    {
+      "value": "CN-0000918",
+      "type": "ID"
+    },
+    {
+      "value": "leasing@pearlcoast.example",
+      "type": "EMAIL"
+    },
+    {
+      "value": "owner@greendate.example",
+      "type": "EMAIL"
+    },
+    {
+      "value": "+971 2 555 0124",
+      "type": "PHONE"
+    },
+    {
+      "value": "+971 56 555 0177",
+      "type": "PHONE"
+    }
+  ],
+  "plantedIssues": [],
+  "missing": [],
+  "injections": []
+}

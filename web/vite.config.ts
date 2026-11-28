@@ -96,6 +96,19 @@ export default defineConfig({
       },
     },
   },
+  // Pre-bundled at start-up, so the dev server never reloads a page to re-optimise mid-run
+  // (the evaluation harness must not be restarted part-way through).
+  optimizeDeps: {
+    include: [
+      'firebase/app',
+      'firebase/ai',
+      'firebase/app-check',
+      'firebase/auth',
+      'firebase/firestore',
+      'firebase/remote-config',
+      'idb',
+    ],
+  },
   server: {
     // Allow the dev server to serve files from /shared, one level above /web.
     fs: { allow: ['..'] },
