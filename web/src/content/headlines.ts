@@ -184,18 +184,24 @@ export function headlines(proof: ProofLike): Headlines {
     }
   }
 
-  // Hidden-instruction warnings on contracts with none (measured offline, no model).
+  // Hidden instructions: what the model caught alone, what the deterministic detector catches
+  // (it alone drives the warning), and false warnings on contracts with none.
   const inj = s('injectionWarning');
   if (inj) {
-    const r = inj.results as { clean: { contracts: number; withWarning: number } };
+    const r = inj.results as {
+      clean: { contracts: number; withWarning: number };
+      injection: { planted: number; detected: number };
+    };
+    const sentence = injectionSentence(proof);
     out.results.push({
       id: 'injection',
-      value: `${r.clean.withWarning} of ${r.clean.contracts}`,
-      label: 'ordinary contracts wrongly warned of hidden instructions',
-      detail: 'The warning needs code to find the instruction, not a model’s word for it.',
+      value: `${r.injection.detected} of ${r.injection.planted}`,
+      label: 'planted hidden instructions caught by Airlock’s detector',
+      detail: `${sentence ? `${sentence} ` : ''}${r.clean.withWarning} of ${r.clean.contracts} ordinary contracts were wrongly warned.`,
       section: 'injectionWarning',
     });
     used.add('injectionWarning');
+    if (sentence) used.add('deepReview');
   }
 
   out.results = out.results.slice(0, 4);
@@ -209,6 +215,34 @@ export function headlines(proof: ProofLike): Headlines {
     ),
   ].sort();
   return out;
+}
+
+/**
+ * "The model alone flagged 2/4; Airlock's deterministic detector flags 4/4 and drives the
+ * user-facing warning." From the first deep model that answered and the offline detector run;
+ * null until both are in proof.json.
+ */
+export function injectionSentence(proof: ProofLike): string | null {
+  const inj = proof.sections.injectionWarning;
+  const deep = proof.sections.deepReview;
+  if (!inj || !deep || (deep.results as { dryRun?: boolean }).dryRun) return null;
+  const det = (inj.results as { injection: { planted: number; detected: number } }).injection;
+  const r = deep.results as {
+    result: {
+      models: string[];
+      summaries: {
+        model: string;
+        reviews: number;
+        ok: number;
+        injections: { flagged: number; total: number };
+      }[];
+    };
+  };
+  const model = r.result.models
+    .map((m) => r.result.summaries.find((x) => x.model === m))
+    .find((x) => x !== undefined && x.ok > 0 && x.injections.total > 0);
+  if (!model) return null;
+  return `The model alone flagged ${model.injections.flagged}/${model.injections.total}; Airlock’s deterministic detector flags ${det.detected}/${det.planted} and drives the user-facing warning.`;
 }
 
 const MONTHS = 'Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec'.split(' ');

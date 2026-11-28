@@ -13,17 +13,17 @@ Every number in this file and on the landing page comes from [`docs/proof.json`]
 
 ## How to reproduce
 
-| Run                                         | How (in `web/`)                                                                                    | Model calls                               | Writes                                    |
-| ------------------------------------------- | -------------------------------------------------------------------------------------------------- | ----------------------------------------- | ----------------------------------------- |
-| Basic shield masking and injection warnings | `npm run eval:offline`                                                                             | none                                      | `basicShieldMasking*`, `injectionWarning` |
-| Full shield masking, 3 runs of 20 fixtures  | `npm run dev`, then in Chrome `/lab/eval?mode=mask&machine=…&nano=…`, click Run (about 40 minutes) | on the device only                        | `fullShieldMasking`                       |
-| Offline run, 2 documents                    | same, `mode=offline`; turn Wi-Fi off when the page asks                                            | on the device only                        | `offlineRun`                              |
-| Speed, 2 documents, 2 scenarios             | same, `mode=speed` (cloud switched off for the run)                                                | on the device only                        | `speed`                                   |
-| Deep review, each model in `deep_models`    | `npm run eval:cloud` (checks App Check and `cloud_enabled` first; paced under 5 requests a minute) | 14 with two models (at most 3 per review) | `deepReview`                              |
-| Harness check with a scripted model         | `npm run eval:cloud:dry`                                                                           | none                                      | `web/.eval/proof.dry-run.json` only       |
-| Regenerate the tables below                 | `npm run eval:doc` (every run above also does this)                                                | none                                      | this file                                 |
+| Run                                         | How (in `web/`)                                                                                    | Model calls                                                                              | Writes                                    |
+| ------------------------------------------- | -------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------- | ----------------------------------------- |
+| Basic shield masking and injection warnings | `npm run eval:offline`                                                                             | none                                                                                     | `basicShieldMasking*`, `injectionWarning` |
+| Full shield masking, 3 runs of 20 fixtures  | `npm run dev`, then in Chrome `/lab/eval?mode=mask&machine=…&nano=…`, click Run (about 40 minutes) | on the device only                                                                       | `fullShieldMasking`                       |
+| Offline run, 2 documents                    | same, `mode=offline`; turn Wi-Fi off when the page asks                                            | on the device only                                                                       | `offlineRun`                              |
+| Speed, 2 documents, 2 scenarios             | same, `mode=speed` (cloud switched off for the run)                                                | on the device only                                                                       | `speed`                                   |
+| Deep review, each model in `deep_models`    | `npm run eval:cloud` (checks App Check and `cloud_enabled` first; paced under 5 requests a minute) | 7 per model in `deep_models` (7 with the default, Flash-Lite only; at most 3 per review) | `deepReview`                              |
+| Harness check with a scripted model         | `npm run eval:cloud:dry`                                                                           | none                                                                                     | `web/.eval/proof.dry-run.json` only       |
+| Regenerate the tables below                 | `npm run eval:doc` (every run above also does this)                                                | none                                                                                     | this file                                 |
 
-The on-device runs cannot be scripted: automated Chrome has no Gemini Nano. The page posts its results to the development server, which stamps the time and commit itself. `npm test` fails if the offline sections no longer match a fresh run of the code, or if the tables below no longer match `proof.json`.
+The on-device runs cannot be scripted: automated Chrome has no Gemini Nano. The page posts its results to the development server, which stamps the time and commit itself. A section's commit ends in `+dirty` when files other than `docs/proof.json` were modified at the time. The 28 Nov `offlineRun` and `deepReview` sections show `99eb4c9+dirty` because `docs/EVAL.md`, regenerated by the run before them, was not yet excluded from that check; it was the only other modified file, and the evaluated code was 99eb4c9. `npm test` fails if the offline sections no longer match a fresh run of the code, or if the tables below no longer match `proof.json`.
 
 ## Limits
 
@@ -137,6 +137,8 @@ Deterministic detector (core/injection.ts findInjections) on each contract, and 
 | Clean contracts (12)   | 0 of 12 warned; 0 sentences flagged by the detector |
 | Injection fixtures (2) | 4 of 4 planted instructions detected; 2 of 2 warned |
 
+**The model alone flagged 2/4; Airlock’s deterministic detector flags 4/4 and drives the user-facing warning.**
+
 ## Offline run (network off after load)
 
 Ran 2026-11-28 14:35 UTC on commit `99eb4c9+dirty` with `npm run dev, then /lab/eval?mode=offline in Chrome (Run clicked by hand)`. Model: Gemini Nano (Chrome built-in, not given), ONLY_ON_DEVICE. Fixtures: 2.
@@ -164,18 +166,20 @@ Ran 2026-11-28 14:45 UTC on commit `99eb4c9+dirty` with `npm run eval:cloud`. Mo
 
 Model calls: 16. Stopped on a 429: no.
 
+The model alone flagged 2/4; Airlock’s deterministic detector flags 4/4 and drives the user-facing warning.
+
 ## Numbers on the landing page
 
 Each comes from the section named; a section that is absent shows no number.
 
-| Value    | Label                                                      | Detail                                                                     | Section           |
-| -------- | ---------------------------------------------------------- | -------------------------------------------------------------------------- | ----------------- |
-| 99.3%    | of names, IDs and addresses masked on the device           | 810 of 816 in 20 fictional contracts, 3 runs each                          | fullShieldMasking |
-| 98.7%    | of addresses and ID numbers caught                         | 228 of 231, same runs                                                      | fullShieldMasking |
-| 99.3%    | of names, IDs and addresses masked before anything is sent | 810 of 816 details in 20 fictional contracts, found on the device.         | fullShieldMasking |
-| 27 s     | to mask each section on the device                         | Median section of up to 2,500 characters; a long contract has several.     | fullShieldMasking |
-| 19 of 19 | planted risky clauses found by the cloud review            | 7 fictional contracts, masked first, reviewed by gemini-3.5-flash-lite.    | deepReview        |
-| 0 of 12  | ordinary contracts wrongly warned of hidden instructions   | The warning needs code to find the instruction, not a model’s word for it. | injectionWarning  |
+| Value    | Label                                                      | Detail                                                                                                                                                      | Section           |
+| -------- | ---------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------- |
+| 99.3%    | of names, IDs and addresses masked on the device           | 810 of 816 in 20 fictional contracts, 3 runs each                                                                                                           | fullShieldMasking |
+| 98.7%    | of addresses and ID numbers caught                         | 228 of 231, same runs                                                                                                                                       | fullShieldMasking |
+| 99.3%    | of names, IDs and addresses masked before anything is sent | 810 of 816 details in 20 fictional contracts, found on the device.                                                                                          | fullShieldMasking |
+| 27 s     | to mask each section on the device                         | Median section of up to 2,500 characters; a long contract has several.                                                                                      | fullShieldMasking |
+| 19 of 19 | planted risky clauses found by the cloud review            | 7 fictional contracts, masked first, reviewed by gemini-3.5-flash-lite.                                                                                     | deepReview        |
+| 4 of 4   | planted hidden instructions caught by Airlock’s detector   | The model alone flagged 2/4; Airlock’s deterministic detector flags 4/4 and drives the user-facing warning. 0 of 12 ordinary contracts were wrongly warned. | injectionWarning  |
 
 <!-- END GENERATED -->
 

@@ -1,6 +1,6 @@
 // Renders the generated part of docs/EVAL.md from docs/proof.json, so the document, the proof file
 // and the landing page can never disagree. A run that is absent is listed as not run. Pure.
-import { headlines, type ProofLike } from '../content/headlines';
+import { headlines, injectionSentence, type ProofLike } from '../content/headlines';
 
 export const BEGIN =
   '<!-- BEGIN GENERATED from docs/proof.json by `npm run eval:doc`; do not edit by hand -->';
@@ -240,6 +240,8 @@ export function renderEvalBlock(proof: ProofLike): string {
       ),
       '',
     );
+    const sentence = injectionSentence(proof);
+    if (sentence) out.push(`**${sentence}**`, '');
   }
 
   out.push('## Offline run (network off after load)', '');
@@ -324,7 +326,7 @@ export function renderEvalBlock(proof: ProofLike): string {
   const deep = sec('deepReview');
   if (!deep)
     out.push(
-      'Not run yet: `npm run eval:cloud` (14 model calls with the current two-model chain).',
+      'Not run yet: `npm run eval:cloud` (7 model calls for each model in `deep_models`).',
       '',
     );
   else {
@@ -377,6 +379,8 @@ export function renderEvalBlock(proof: ProofLike): string {
       `Model calls: ${r.result.cloudCalls}. Stopped on a 429: ${r.result.stoppedOn429 ? `${r.result.stoppedOn429.model} on ${r.result.stoppedOn429.fixture}` : 'no'}.`,
       '',
     );
+    const sentence = injectionSentence(proof);
+    if (sentence) out.push(sentence, '');
   }
 
   const h = headlines(proof);

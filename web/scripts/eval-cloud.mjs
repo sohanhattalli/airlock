@@ -87,7 +87,8 @@ try {
   );
   if (errors.length > 0) console.log(`\nBrowser console errors:\n  ${errors.join('\n  ')}`);
 
-  const dirty = git(`status --porcelain -- . ':!docs/proof.json' ':!web/.eval'`) !== '';
+  const dirty =
+    git(`status --porcelain -- . ':!docs/proof.json' ':!docs/EVAL.md' ':!web/.eval'`) !== '';
   const meta = {
     ranAt: run.finishedAt,
     gitCommit: `${git('rev-parse --short HEAD')}${dirty ? '+dirty' : ''}`,

@@ -3,7 +3,7 @@
 import { describe, expect, it } from 'vitest';
 import evalMd from '../../../docs/EVAL.md?raw';
 import proofFile from '../../../docs/proof.json';
-import { headlines, type ProofLike } from '../content/headlines';
+import { headlines, injectionSentence, type ProofLike } from '../content/headlines';
 import { measured, measuredFrom } from '../content/measured';
 import { BEGIN, END, updatedEvalDoc } from './evalDoc';
 
@@ -34,6 +34,19 @@ describe('docs/EVAL.md', () => {
 });
 
 describe('landing page numbers', () => {
+  it('state what the model caught alone and what the detector catches, from the runs', () => {
+    const sentence = injectionSentence(proof);
+    expect(sentence).toBe(
+      'The model alone flagged 2/4; Airlock’s deterministic detector flags 4/4 and drives the user-facing warning.',
+    );
+    expect(measured.results.find((r) => r.id === 'injection')?.detail).toContain(sentence);
+    expect(evalMd).toContain(sentence);
+    // Without a cloud run there is no model number, so no sentence.
+    expect(
+      injectionSentence({ sections: { injectionWarning: proof.sections.injectionWarning } }),
+    ).toBeNull();
+  });
+
   it('show nothing for a run that is absent, never an older number', () => {
     const empty = measuredFrom({ sections: {} });
     expect(empty.proof).toEqual([]);

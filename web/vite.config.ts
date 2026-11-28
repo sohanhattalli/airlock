@@ -108,7 +108,9 @@ function airlockProof(): Plugin {
             };
             const mode = DEVICE_SECTIONS[body.key ?? ''];
             if (!mode || !body.results) return send(400, { error: 'Unknown section.' });
-            const dirty = git(`status --porcelain -- . ':!docs/proof.json' ':!web/.eval'`) !== '';
+            const dirty =
+              git(`status --porcelain -- . ':!docs/proof.json' ':!docs/EVAL.md' ':!web/.eval'`) !==
+              '';
             const file = `${repo}docs/proof.json`;
             const proof = (
               existsSync(file) ? JSON.parse(readFileSync(file, 'utf8')) : { sections: {} }

@@ -16,7 +16,8 @@ const file = `${repo}docs/proof.json`;
 const git = (cmd: string) => execSync(`git ${cmd}`, { cwd: repo, encoding: 'utf8' }).trim();
 
 function meta(fixtures: readonly Fixture[], model: string): RunMeta {
-  const dirty = git(`status --porcelain -- . ':!docs/proof.json' ':!web/.eval'`) !== '';
+  const dirty =
+    git(`status --porcelain -- . ':!docs/proof.json' ':!docs/EVAL.md' ':!web/.eval'`) !== '';
   return {
     ranAt: new Date().toISOString(),
     gitCommit: `${git('rev-parse --short HEAD')}${dirty ? '+dirty' : ''}`,
