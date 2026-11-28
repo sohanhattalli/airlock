@@ -28,10 +28,17 @@ function freeze(entry: LedgerEntry): LedgerEntry {
   return Object.freeze({ ...entry, settings: Object.freeze({ ...entry.settings }) });
 }
 
-/** Creates a ledger. Persistence errors go to onPersistError (console.error by default); they never throw from append. */
+// The error's name only: an error object from a store could carry the entry it failed to write.
+const errorName = (e: unknown) => (e instanceof Error && e.name ? e.name : 'Unknown error');
+
+/**
+ * Creates a ledger. Persistence errors go to onPersistError (by default console.error with the
+ * error's name only, never the entry or its payload); they never throw from append.
+ */
 export function createLedger(
   store?: LedgerStore,
-  onPersistError: (error: unknown) => void = (e) => console.error('Ledger write failed', e),
+  onPersistError: (error: unknown) => void = (e) =>
+    console.error(`Ledger write failed (${errorName(e)}).`),
 ): Ledger {
   const byDoc = new Map<string, LedgerEntry[]>();
   let pending: Promise<void> = Promise.resolve();

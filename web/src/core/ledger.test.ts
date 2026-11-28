@@ -76,4 +76,22 @@ describe('ledger', () => {
     await ledger.flush();
     expect(onError).toHaveBeenCalledWith(expect.objectContaining({ message: 'disk full' }));
   });
+
+  it('by default logs only the error name, never the entry or its payload', async () => {
+    const spy = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const secret = 'Khalid Rashid Al Mansoori';
+    const ledger = createLedger({
+      put: (e) =>
+        Promise.reject(
+          Object.assign(new Error(`could not store ${e.payload}`), { name: 'DataCloneError' }),
+        ),
+      list: async () => [],
+      clear: async () => {},
+    });
+    ledger.append({ ...entry('a', '1'), payload: secret });
+    await ledger.flush();
+    expect(spy).toHaveBeenCalledWith('Ledger write failed (DataCloneError).');
+    expect(JSON.stringify(spy.mock.calls)).not.toContain(secret);
+    spy.mockRestore();
+  });
 });
