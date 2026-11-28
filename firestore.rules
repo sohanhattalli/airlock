@@ -1,0 +1,44 @@
+rules_version = '2';
+
+// Airlock stores one kind of document: a finished review, masked, under its anonymous owner
+// (docs/SPEC.md section 5). The raw contract, photos and the entity map never reach Firestore
+// (AGENTS.md R4a): the client leak-scans every write, and these rules fix the document's shape so
+// a field such as rawText or entityMap can never be stored. Everything else is denied.
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    match /users/{uid}/reviews/{reviewId} {
+      function isOwner() {
+        return request.auth != null && request.auth.uid == uid;
+      }
+
+      function fields() {
+        return ['title', 'createdAt', 'updatedAt', 'shieldLevel', 'maskedText', 'quickRead',
+                'deepReview', 'receiptSummary', 'promptVersion'];
+      }
+
+      // Exactly the listed fields, each with its type and a size bound.
+      function isValidReview(d) {
+        return d.keys().hasOnly(fields())
+          && d.keys().hasAll(fields())
+          && d.title is string && d.title.size() <= 200
+          && d.createdAt is timestamp
+          && d.updatedAt is timestamp && d.updatedAt == request.time
+          && d.shieldLevel in ['full', 'basic']
+          && d.maskedText is string && d.maskedText.size() < 200000
+          && d.quickRead is map
+          && d.deepReview is map
+          && d.receiptSummary is map
+          && d.promptVersion is string && d.promptVersion.size() <= 500;
+      }
+
+      allow get, list: if isOwner();
+      allow create: if isOwner() && reviewId.size() <= 64 && isValidReview(request.resource.data);
+      // createdAt never changes once written.
+      allow update: if isOwner()
+        && isValidReview(request.resource.data)
+        && request.resource.data.createdAt == resource.data.createdAt;
+      allow delete: if isOwner();
+    }
+  }
+}

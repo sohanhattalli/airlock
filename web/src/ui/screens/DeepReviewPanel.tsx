@@ -3,7 +3,7 @@ import { useCallback, useEffect, useState, type ReactNode } from 'react';
 import { Link } from 'react-router';
 import type { PipelineState } from '../../core/pipeline';
 import { Button } from '../primitives/Button';
-import { cloudActivity, explainError } from '../session/errors';
+import { CLOUD_OFF, cloudActivity, explainError } from '../session/errors';
 import type { Session } from '../session/store';
 import { AirlockDialog } from './AirlockDialog';
 import { ErrorPanel, LiveAnnouncer, SkeletonLines } from './parts';
@@ -92,6 +92,9 @@ export function DeepReviewPanel({
     ask();
   };
 
+  // Remote Config kill switch: the deep review is refused before anything is sent.
+  const cloudOff = !session.services.config.cloudEnabled();
+
   const failed =
     state.status === 'error' || state.status === 'deepBlocked' || (review !== null && review.lite);
 
@@ -118,9 +121,7 @@ export function DeepReviewPanel({
         located={located}
         onShow={onShow}
         onRunFull={runFull}
-        canRunFull={
-          review.lite && online && session.services.config.cloudEnabled() && state.status === 'done'
-        }
+        canRunFull={review.lite && online && !cloudOff && !session.saved && state.status === 'done'}
       />
     );
   } else if (state.status === 'awaitingShieldReview') {
@@ -130,6 +131,15 @@ export function DeepReviewPanel({
         <Button asChild variant="secondary" className="mt-4">
           <Link to={`/shield/${session.id}`}>Back to the masking</Link>
         </Button>
+      </Card>
+    );
+  } else if ((state.status === 'quickReading' || state.status === 'quickReadDone') && cloudOff) {
+    body = (
+      <Card icon={<CloudOff />} title={CLOUD_OFF} tone="warn">
+        <p>
+          The deep review and chat need the cloud, so they are not available right now. Nothing was
+          sent. The quick read still runs on this device.
+        </p>
       </Card>
     );
   } else if (state.status === 'quickReading' || state.status === 'quickReadDone') {

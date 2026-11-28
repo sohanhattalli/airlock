@@ -1,6 +1,11 @@
 import { initializeAppCheck, ReCaptchaEnterpriseProvider } from 'firebase/app-check';
 import { app } from './app';
 import { readRecaptchaKey } from './env';
+import { publicEnv } from './viteEnv';
+
+// Production builds use reCAPTCHA Enterprise only. The debug token below is set inside an
+// import.meta.env.DEV branch, which Vite removes from production builds; scripts/check-build.mjs
+// fails the build if the token, its env name or an assignment to the debug global survives.
 
 // Every other Firebase module imports this file first, so App Check is initialised before any
 // AI, Auth, Firestore or Remote Config call.
@@ -17,7 +22,7 @@ if (import.meta.env.DEV) {
 
 // The site key is required in production. In development it may be empty: in debug mode the SDK
 // gets every token, including limited-use tokens, from the debug-token exchange, not from reCAPTCHA.
-const siteKey = readRecaptchaKey(import.meta.env, !import.meta.env.DEV);
+const siteKey = readRecaptchaKey(publicEnv, !import.meta.env.DEV);
 
 /** True when a reCAPTCHA Enterprise site key is configured. */
 export const recaptchaKeyConfigured = siteKey !== null;

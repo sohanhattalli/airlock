@@ -1,7 +1,7 @@
 import 'fake-indexeddb/auto';
 import { describe, expect, it, vi } from 'vitest';
 import { createLedger, type NewLedgerEntry } from './ledger';
-import { idbLedgerStore } from './ledgerStore';
+import { createLocalStore } from './localStore';
 
 function entry(docId: string, note: string): NewLedgerEntry {
   return {
@@ -39,13 +39,15 @@ describe('ledger', () => {
   });
 
   it('persists to IndexedDB, reloads and clears', async () => {
-    const store = idbLedgerStore(`test-${crypto.randomUUID()}`);
-    const first = createLedger(store);
+    const dbName = `test-${crypto.randomUUID()}`;
+    const first = createLedger(createLocalStore({ dbName }).ledgerStore());
     // Many entries in the same millisecond must reload in the order written.
     for (const n of ['one', 'two', 'three', 'four', 'five', 'six']) first.append(entry('doc', n));
     first.append(entry('other', 'keep'));
     await first.flush();
 
+    // A fresh store on the same database: nothing comes from the first one's memory copy.
+    const store = createLocalStore({ dbName }).ledgerStore();
     const second = createLedger(store);
     expect((await second.load('doc')).map((e) => e.note)).toEqual([
       'one',

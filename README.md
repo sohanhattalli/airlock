@@ -30,7 +30,26 @@ npm install
 npm run dev
 ```
 
-Other scripts in `web/`: `npm run build`, `npm run test`, `npm run lint`, `npm run typecheck`, and `npm run e2e:app` (with `npm run dev` running) for the end-to-end run of the screens; see `docs/DESIGN.md` section 9.
+Other scripts in `web/`: `npm run build`, `npm run test`, `npm run lint`, `npm run typecheck`, `npm run test:rules` (Firestore rules in the emulator; needs Java and the Firebase CLI), and `npm run e2e:app` (with `npm run dev` running) for the end-to-end run of the screens; see `docs/DESIGN.md` section 9.
+
+`npm run build` fails if the production bundle contains the end-to-end scripted model, the `/lab` pages, replay recordings or any App Check debug token (`web/scripts/check-build.mjs`). CI (`.github/workflows/ci.yml`) runs the type check, lint, unit tests, rules tests and that bundle check on every push. Nothing deploys from CI.
+
+## Storage
+
+- **This device only** (IndexedDB, `web/src/core/localStore.ts`): the contract text, the entity map and the full ledger.
+- **Firestore** (`users/{uid}/reviews/{reviewId}`, anonymous sign-in): the finished review with placeholders only. Every write is leak-scanned with the gateway's own check, and `firestore.rules` accepts only the listed fields.
+- **Delete everything** (History) wipes both and starts a new anonymous identity.
+
+## Deploy
+
+From the repository root, with the Firebase CLI signed in:
+
+```sh
+npm run deploy        # type check, tests, rules tests, build, then Hosting + Firestore rules
+npm run deploy:rules  # rules tests, then Firestore rules and indexes only
+```
+
+`firebase.json` serves `web/dist` as a single-page app with a Content-Security-Policy, long caching for hashed assets and `no-cache` for `index.html`.
 
 ## Repository layout
 
@@ -40,7 +59,8 @@ Other scripts in `web/`: `npm run build`, `npm run test`, `npm run lint`, `npm r
 | `web/src/core` | Pure TypeScript pipeline modules (no React) |
 | `web/src/firebase` | Firebase initialisation |
 | `web/src/ui` | Screens and components |
-| `web/src/lab` | Hidden diagnostics pages |
+| `web/src/lab` | Hidden diagnostics pages (development builds only) |
+| `firestore.rules`, `firebase.json` | Firestore rules, Hosting and emulator settings |
 | `shared/prompts` | Versioned prompt text files |
 | `shared/schemas` | JSON schema definitions as TypeScript |
 | `shared/fixtures` | Fictional contracts and ground truth |

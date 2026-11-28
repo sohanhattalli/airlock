@@ -639,3 +639,28 @@ export function createPipeline(deps: PipelineDeps): Pipeline {
     },
   };
 }
+
+/**
+ * A pipeline fixed in one state, for a saved review reopened from History. It never calls a
+ * model and never changes: every action throws PipelineStateError.
+ */
+export function frozenPipeline(state: PipelineState): Pipeline {
+  const refuse = (action: string) => (): never => {
+    throw new PipelineStateError(`${action} on a saved review`, state.status);
+  };
+  return {
+    getState: () => state,
+    subscribe: () => () => undefined,
+    ingest: refuse('start a new document'),
+    updateMap: refuse('edit the entity map'),
+    confirmShield: refuse('confirm the masking'),
+    requestDeepReview: refuse('ask for the deep review'),
+    confirmDeepReview: refuse('confirm the deep review'),
+    runLiteInstead: refuse('run the lite review'),
+    retryAfterDeepError: refuse('retry the deep review'),
+    cancelDeepReview: refuse('cancel the deep review'),
+    reopenForFullReview: refuse('run the full review'),
+    settled: () => Promise.resolve(state),
+    reset: refuse('reset'),
+  };
+}

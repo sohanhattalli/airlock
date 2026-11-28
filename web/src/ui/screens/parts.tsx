@@ -138,14 +138,14 @@ export function ErrorPanel({
   );
 }
 
-/** For a review id this tab does not have open (for example after a reload). */
+/** For a review id that is neither open in this tab nor saved (for example unfinished, then reloaded). */
 export function NotOpen({ what }: { what: string }) {
   return (
     <div className="mx-auto max-w-[40rem] px-4 pt-16 pb-24 text-center sm:px-6">
       <h1 className="text-heading font-semibold text-fg">This {what} is no longer open</h1>
       <p className="mt-4 text-body text-fg-2">
-        Airlock keeps your contract in this tab’s memory only, so it is gone after a reload or in a
-        new tab. Nothing was stored anywhere else. Start again to review it.
+        Airlock keeps a review in this tab’s memory until it is finished, so an unfinished one is
+        gone after a reload or in a new tab. Finished reviews are listed in History.
       </p>
       <div className="mt-8 flex flex-wrap justify-center gap-3">
         <Button asChild variant="primary">

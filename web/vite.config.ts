@@ -104,6 +104,8 @@ export default defineConfig({
     environment: 'jsdom',
     setupFiles: ['./src/test/setup.ts'],
     include: ['src/**/*.test.{ts,tsx}', 'tests/**/*.test.ts'],
+    // Firestore rules tests need the emulator; npm run test:rules runs them.
+    exclude: ['tests/rules/**', 'node_modules/**'],
     // Several suites run the whole pipeline on every fixture; under a full parallel run they can
     // take longer than the 5 s default without anything being wrong.
     testTimeout: 30_000,

@@ -1,21 +1,30 @@
 import { Receipt as ReceiptIcon } from 'lucide-react';
-import { useCallback, useMemo, useState } from 'react';
-import { useParams } from 'react-router';
+import { useCallback, useMemo, useState, useSyncExternalStore } from 'react';
+import { Link, useParams } from 'react-router';
 import type { PipelineState } from '../../core/pipeline';
 import { contractParties, deadlinesAndPeriods } from '../../core/keyTerms';
-import { buildReceipt } from '../../core/receipt';
+import { buildReceipt, detailsKeptFromSummary } from '../../core/receipt';
 import type { QuickRead, Severity } from '../../core/types';
 import { unmaskQuickRead } from '../../core/unmask';
 import { DocumentSheet } from '../components/DocumentSheet';
 import { cn } from '../lib/cn';
 import { Button } from '../primitives/Button';
 import { flagRanges, splitByRanges } from '../session/highlights';
-import { useSession } from '../session/useSession';
+import { explainStorageError } from '../session/errors';
+import { getSaveState, subscribeSaves } from '../session/store';
+import { useOpenSaved, useSession } from '../session/useSession';
 import { AppShell } from '../shell/AppShell';
 import { useOnline } from '../shell/useOnline';
 import { ChatBox } from './ChatBox';
 import { DeepReviewPanel } from './DeepReviewPanel';
-import { BackLink, NotOpen, ScriptedNote, ShieldBadge, ShortcutsHelp } from './parts';
+import {
+  BackLink,
+  NotOpen,
+  ScriptedNote,
+  ShieldBadge,
+  ShortcutsHelp,
+  SkeletonLines,
+} from './parts';
 import { QuickReadCard } from './QuickReadCard';
 import { ReceiptDrawer } from './ReceiptDrawer';
 import { reviewOf } from './lib';
@@ -32,6 +41,10 @@ function quickOf(state: PipelineState): { qr: QuickRead | null; done: number; to
 }
 
 // Fixed paper tints (tokens.css --mark-*): always visible, readable, the same in both themes.
+/** The quiet line on a saved review opened where its entity map is not stored. */
+export const NAMES_ELSEWHERE =
+  'The real names for this review are stored only on the device where you created it.';
+
 const MARK: Record<Severity, string> = {
   high: 'bg-[var(--mark-high-bg)] shadow-[inset_0_-2px_0_var(--mark-high-line)]',
   medium: 'bg-[var(--mark-medium-bg)] shadow-[inset_0_-2px_0_var(--mark-medium-line)]',
@@ -42,6 +55,12 @@ const MARK: Record<Severity, string> = {
 export default function ReviewScreen() {
   const { id } = useParams();
   const { session, state } = useSession(id);
+  const opened = useOpenSaved(id, !session);
+  const saveState = useSyncExternalStore(
+    subscribeSaves,
+    () => getSaveState(id),
+    () => undefined,
+  );
   const online = useOnline();
   const [tab, setTab] = useState<'analysis' | 'document'>('analysis');
   const [receiptOpen, setReceiptOpen] = useState(false);
@@ -91,19 +110,35 @@ export default function ReviewScreen() {
   if (!session) {
     return (
       <AppShell>
-        <NotOpen what="review" />
+        {opened.status === 'opening' ? (
+          <div className="mx-auto max-w-[40rem] px-4 pt-16 pb-24 sm:px-6" aria-busy="true">
+            <p className="text-body text-fg-2">Opening your saved review…</p>
+            <div className="mt-6">
+              <SkeletonLines lines={4} />
+            </div>
+          </div>
+        ) : opened.status === 'error' ? (
+          <SavedError error={opened.error} onRetry={opened.retry} />
+        ) : (
+          <NotOpen what="review" />
+        )}
       </AppShell>
     );
   }
+  const saved = session.saved;
+  const namesElsewhere = saved?.names === 'placeholders';
 
-  const receipt = doc
-    ? buildReceipt(
-        doc.docId,
-        doc.originalText,
-        doc.map,
-        session.services.ledger.entriesFor(doc.docId),
-      )
-    : null;
+  const receipt =
+    doc && namesElsewhere && saved
+      ? { ...saved.receiptSummary, entries: [] }
+      : doc
+        ? buildReceipt(
+            doc.docId,
+            doc.originalText,
+            doc.map,
+            session.services.ledger.entriesFor(doc.docId),
+          )
+        : null;
 
   return (
     <AppShell>
@@ -153,9 +188,19 @@ export default function ReviewScreen() {
 
       <div className="mx-auto max-w-[1200px] px-4 pt-6 pb-24 sm:px-6">
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <BackLink to={`/shield/${session.id}`}>Masking</BackLink>
+          {saved ? (
+            <BackLink to="/history">History</BackLink>
+          ) : (
+            <BackLink to={`/shield/${session.id}`}>Masking</BackLink>
+          )}
           <ShortcutsHelp />
         </div>
+        {namesElsewhere && (
+          <p className="mt-4 rounded-control border border-line px-3 py-2 text-caption text-fg-2">
+            {NAMES_ELSEWHERE}
+          </p>
+        )}
+        {saveState?.status === 'failed' && <SaveFailed error={saveState.error} />}
         <div className="mt-4 grid gap-8 lg:grid-cols-[minmax(0,1fr)_minmax(0,30rem)] lg:gap-10">
           <div
             id="panel-document"
@@ -214,7 +259,9 @@ export default function ReviewScreen() {
               located={located}
               onShow={show}
             />
-            {state.status === 'done' && review && <ChatBox session={session} online={online} />}
+            {state.status === 'done' && review && !namesElsewhere && (
+              <ChatBox session={session} online={online} />
+            )}
           </div>
         </div>
       </div>
@@ -226,8 +273,46 @@ export default function ReviewScreen() {
           receipt={receipt}
           map={doc.map}
           title={session.title}
+          {...(namesElsewhere && saved
+            ? {
+                saved: {
+                  promptVersion: saved.promptVersion,
+                  detailsKept: detailsKeptFromSummary(saved.receiptSummary),
+                },
+              }
+            : {})}
         />
       )}
     </AppShell>
+  );
+}
+
+/** Shown when a saved review could not be opened (offline, App Check, permissions). */
+function SavedError({ error, onRetry }: { error: unknown; onRetry: () => void }) {
+  const e = explainStorageError(error, 'open');
+  return (
+    <div className="mx-auto max-w-[40rem] px-4 pt-16 pb-24 text-center sm:px-6" role="alert">
+      <h1 className="text-heading font-semibold text-fg">{e.title}</h1>
+      <p className="mt-4 text-body text-fg-2">{e.body}</p>
+      {e.detail && <p className="mt-2 font-mono text-caption text-fg-3">{e.detail}</p>}
+      <div className="mt-8 flex flex-wrap justify-center gap-3">
+        <Button variant="primary" onClick={onRetry}>
+          Try again
+        </Button>
+        <Button asChild variant="secondary">
+          <Link to="/history">History</Link>
+        </Button>
+      </div>
+    </div>
+  );
+}
+
+/** A quiet line when the finished review could not be saved to History. */
+function SaveFailed({ error }: { error: unknown }) {
+  const e = explainStorageError(error, 'save');
+  return (
+    <p className="mt-4 rounded-control border border-line px-3 py-2 text-caption text-fg-2">
+      {e.title}. {e.body}
+    </p>
   );
 }

@@ -3,16 +3,22 @@ import { SDK_VERSION } from 'firebase/app';
 import { app } from './app';
 import { appCheck, recaptchaKeyConfigured } from './appCheck';
 import { ai } from './ai';
-import { auth, uidReady } from './auth';
+import { auth, currentUid, resetAnonymousUser, uidReady } from './auth';
 import { db } from './db';
 import * as config from './config';
+import { createCloudStore } from '../core/cloudStore';
 import { createGateway } from '../core/gateway';
 import { createLedger } from '../core/ledger';
-import { idbLedgerStore } from '../core/ledgerStore';
 import { storageSkips } from '../core/modelSkips';
 import { withBusySignal } from '../ui/motion/busyGateway';
+import { archiveOver } from '../ui/session/archive';
+import { localStore } from '../ui/session/local';
 
-const ledger = createLedger(idbLedgerStore());
+// The ledger persists into the local store's "ledgers" object store (this device only).
+const ledger = createLedger(localStore.ledgerStore());
+
+/** Finished reviews in Firestore, masked and leak-scanned, under the anonymous user. */
+const reviews = archiveOver(createCloudStore(db), { uid: currentUid, reset: resetAnonymousUser });
 
 /**
  * The one gateway instance; every model call in the app goes through it. Wrapped so on-device work
@@ -46,6 +52,8 @@ export const services = {
   auth,
   uidReady,
   db,
+  local: localStore,
+  reviews,
   config,
   sdkVersion: SDK_VERSION,
 };

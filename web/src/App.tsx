@@ -12,8 +12,11 @@ const StartScreen = lazy(loadStart);
 const ShieldScreen = lazy(loadShield);
 const ReviewScreen = lazy(loadReview);
 const HistoryScreen = lazy(loadHistory);
-const LabPage = lazy(() => import('./lab/LabPage'));
-const DesignLab = lazy(() => import('./lab/design/DesignLab'));
+// Diagnostics pages exist in development builds only. import.meta.env.DEV is false in a
+// production build, so these imports, and the replay code they reach, are dropped from the bundle
+// (scripts/check-build.mjs checks).
+const LabPage = import.meta.env.DEV ? lazy(() => import('./lab/LabPage')) : null;
+const DesignLab = import.meta.env.DEV ? lazy(() => import('./lab/design/DesignLab')) : null;
 
 const lazyPage = (node: ReactNode) => (
   <Suspense fallback={<p className="p-6 text-fg-2">Loading…</p>}>{node}</Suspense>
@@ -28,7 +31,8 @@ function useScrollReset(pathname: string, hash: string) {
 
 /**
  * The route table. Routes cross-fade; the document sheet keeps continuity between them through
- * its shared layoutId. /lab and /lab/design are hidden diagnostics pages, not linked from the UI.
+ * its shared layoutId. /lab and /lab/design are hidden diagnostics pages, not linked from the UI,
+ * and exist only in development builds.
  */
 export function App() {
   const location = useLocation();
@@ -52,8 +56,8 @@ export function App() {
                   <Route path="/shield/:id" element={lazyPage(<ShieldScreen />)} />
                   <Route path="/review/:id" element={lazyPage(<ReviewScreen />)} />
                   <Route path="/history" element={lazyPage(<HistoryScreen />)} />
-                  <Route path="/lab" element={lazyPage(<LabPage />)} />
-                  <Route path="/lab/design" element={lazyPage(<DesignLab />)} />
+                  {LabPage && <Route path="/lab" element={lazyPage(<LabPage />)} />}
+                  {DesignLab && <Route path="/lab/design" element={lazyPage(<DesignLab />)} />}
                   <Route path="*" element={<NotFoundPage />} />
                 </Routes>
               </motion.div>

@@ -1,9 +1,13 @@
 import type { ReactNode } from 'react';
 import { Footer } from './Footer';
 import { OfflineBanner } from './OfflineBanner';
+import { StorageNotice } from './StorageNotice';
 import { TopBar } from './TopBar';
 
-/** Frame for every screen: fixed top bar, offline banner, content and the footer with the legal line. */
+/**
+ * Frame for every screen: fixed top bar, offline banner, the notice when on-device storage is
+ * blocked (app screens only), content and the footer with the legal line.
+ */
 export function AppShell({
   children,
   nav,
@@ -26,6 +30,7 @@ export function AppShell({
       <TopBar nav={nav} action={action} landing={landing} />
       <main id="main" className="flex-1 pt-16">
         <OfflineBanner />
+        {!landing && <StorageNotice />}
         {children}
       </main>
       <Footer landing={landing} />

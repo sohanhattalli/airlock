@@ -46,6 +46,9 @@ export function cloudActivity(
 }
 
 const NOTHING_SENT = 'Nothing about your document was sent.';
+
+/** Shown wherever a cloud step is refused because Remote Config's cloud_enabled is false. */
+export const CLOUD_OFF = 'Cloud review is temporarily switched off.';
 const MASKED_ONLY = 'Only the masked text was sent.';
 const MAYBE_SENT =
   'The masked request may or may not have reached the cloud; it held only masked text.';
@@ -117,8 +120,8 @@ export function explainError(error: unknown, activity: CloudActivity = 'unknown'
     });
   if (named(error, 'CloudDisabledError'))
     return withDetail({
-      title: 'Cloud review is switched off',
-      body: `Airlock’s cloud steps are turned off right now. ${NOTHING_SENT} Masking and the quick read still work on this device.`,
+      title: CLOUD_OFF,
+      body: `${NOTHING_SENT} Masking and the quick read still work on this device.`,
       retry: false,
     });
   if (named(error, 'DailyLimitError'))
@@ -190,4 +193,37 @@ export function explainError(error: unknown, activity: CloudActivity = 'unknown'
     body: `Airlock could not finish this step. ${sentLine(activity)} Try again.`,
     retry: true,
   });
+}
+
+/**
+ * Plain sentences for a failure to load, save or delete saved reviews (Firestore or this
+ * device's store). Never includes the error's message, only its code.
+ */
+export function explainStorageError(
+  error: unknown,
+  action: 'load' | 'open' | 'save' | 'delete',
+): Explained {
+  const detail = errorDetail(error);
+  const code = String((error as { code?: unknown } | null)?.code ?? '');
+  const what = {
+    load: 'Your saved reviews could not be loaded',
+    open: 'This saved review could not be opened',
+    save: 'This review could not be saved to your history',
+    delete: 'Your saved reviews could not be deleted',
+  }[action];
+  const offline =
+    code === 'unavailable' ||
+    code === 'firestore/unavailable' ||
+    isNetwork(error) ||
+    (typeof navigator !== 'undefined' && navigator.onLine === false);
+  const body = offline
+    ? 'Saved reviews need an internet connection. Check the connection and try again.'
+    : named(error, 'LeakError')
+      ? 'An original detail was still in it, so Airlock refused to save it. Nothing was saved.'
+      : /permission-denied/.test(code)
+        ? 'Firebase refused the request. Reload the page and try again.'
+        : isAppCheck(error)
+          ? 'Firebase App Check did not accept this browser. Reload the page and try again.'
+          : 'Try again in a moment.';
+  return { title: what, body, retry: !named(error, 'LeakError'), ...(detail ? { detail } : {}) };
 }

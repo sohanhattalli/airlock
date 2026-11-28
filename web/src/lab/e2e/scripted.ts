@@ -5,6 +5,10 @@
 import { InferenceSource } from 'firebase/ai';
 import { createGateway, type ModelLike, type ResponseLike } from '../../core/gateway';
 import { createLedger } from '../../core/ledger';
+import type { CloudStore, StoredReview } from '../../core/cloudStore';
+import { memoryCloudStore } from '../../core/testing/memoryCloudStore';
+import { archiveOver, type Identity } from '../../ui/session/archive';
+import { localStore } from '../../ui/session/local';
 import { sentences } from '../../core/quoteCheck';
 import { loadFixtures } from '../../core/testing/fixtures';
 import { promptKind } from '../../core/testing/fakeGateway';
@@ -168,9 +172,63 @@ const response = (r: { text: string; source: string }): ResponseLike => ({
   inferenceSource: r.source,
 });
 
+const REVIEWS_KEY = 'airlock-e2e-reviews';
+const UID_KEY = 'airlock-e2e-uid';
+
+const readJson = <T>(key: string, fallback: T): T => {
+  try {
+    return (JSON.parse(localStorage.getItem(key) ?? 'null') as T | null) ?? fallback;
+  } catch {
+    return fallback;
+  }
+};
+const writeJson = (key: string, value: unknown) => {
+  try {
+    localStorage.setItem(key, JSON.stringify(value));
+  } catch {
+    // Storage blocked: the run keeps its reviews in memory.
+  }
+};
+
+/**
+ * The in-memory review store (same leak scan as Firestore), kept across reloads in localStorage so
+ * History has rows in end-to-end runs. Holds masked documents only.
+ */
+function storedReviews(): CloudStore {
+  const store = memoryCloudStore();
+  for (const [k, v] of readJson<[string, StoredReview][]>(REVIEWS_KEY, [])) store.docs.set(k, v);
+  const keep =
+    <A extends unknown[], R>(fn: (...a: A) => Promise<R>) =>
+    async (...a: A) => {
+      const r = await fn(...a);
+      writeJson(REVIEWS_KEY, [...store.docs]);
+      return r;
+    };
+  return {
+    ...store,
+    saveReview: keep(store.saveReview),
+    deleteReview: keep(store.deleteReview),
+    deleteAllReviews: keep(store.deleteAllReviews),
+  };
+}
+
+/** A stand-in anonymous user, kept across reloads. */
+function storedIdentity(): Identity {
+  let uid = readJson<string | null>(UID_KEY, null) ?? crypto.randomUUID();
+  writeJson(UID_KEY, uid);
+  return {
+    uid: async () => uid,
+    reset: async () => {
+      uid = crypto.randomUUID();
+      writeJson(UID_KEY, uid);
+      return uid;
+    },
+  };
+}
+
 /** The app services over the scripted model: the real gateway, ledger and pipeline. */
 export function scriptedServices(online: () => boolean): AppServices {
-  const ledger = createLedger();
+  const ledger = createLedger(localStore.ledgerStore());
   const createModel = (): ModelLike => ({
     generateContent: async (prompt, options) => {
       const aborted = new Promise<never>((_, reject) =>
@@ -222,6 +280,9 @@ export function scriptedServices(online: () => boolean): AppServices {
       cloudEnabled: () => true,
     },
     online,
+    local: localStore,
+    // Saved reviews stand in for Firestore in this browser only: the scripted run never reaches it.
+    reviews: archiveOver(storedReviews(), storedIdentity()),
     scripted: 'Scripted model for end-to-end tests: no AI was called.',
   };
 }

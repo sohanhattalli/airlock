@@ -224,7 +224,7 @@ Everything stored in Firestore contains placeholders, never original values.
 | `/shield/:id` | Shield |
 | `/review/:id` | Results: quick read, deep review and chat. The receipt is a drawer on this screen. |
 | `/history` | History |
-| `/lab`, `/lab/eval` | Diagnostics, not linked from the UI. In development builds only, panel 6 records each successful cloud deep review (masked text only, checked against the truth file) to `web/src/lab/recordings/` and can replay recordings instead of calling the cloud, labelled as replay. |
+| `/lab`, `/lab/eval` | Diagnostics, not linked from the UI, and absent from production builds. In development builds only, panel 6 records each successful cloud deep review (masked text only, checked against the truth file) to `web/src/lab/recordings/` and can replay recordings instead of calling the cloud, labelled as replay. |
 
 ## 8. Non-goals
 

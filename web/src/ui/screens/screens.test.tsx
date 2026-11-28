@@ -1,4 +1,5 @@
 // The product screens against the real pipeline and gateway, with a scripted model (jsdom).
+import 'fake-indexeddb/auto';
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router';
@@ -9,8 +10,14 @@ import { buildReceipt } from '../../core/receipt';
 import { fakeGateway, IN_CLOUD, ON_DEVICE, type Responder } from '../../core/testing/fakeGateway';
 import { loadFixtures } from '../../core/testing/fixtures';
 import { detailsKeptOnDevice } from '../../core/shieldView';
-import type { AppServices } from '../session/services';
-import { getSession, resetSessions, startSession } from '../session/store';
+import { REVIEW_FIELDS, type CloudStore } from '../../core/cloudStore';
+import { createLocalStore, type LocalStore } from '../../core/localStore';
+import { memoryCloudStore } from '../../core/testing/memoryCloudStore';
+import { archiveOver, memoryIdentity, type Identity } from '../session/archive';
+import { CLOUD_OFF } from '../session/errors';
+import { provideAppServicesForTests, type AppServices } from '../session/services';
+import { getSaveState, getSession, resetSessions, startSession } from '../session/store';
+import { NAMES_ELSEWHERE } from './ReviewScreen';
 
 const f = loadFixtures().find((x) => x.name === 'tenancy-dubai')!;
 const block = (p: string) => /<<<\n([\s\S]*?)\n>>>/.exec(p)?.[1] ?? '';
@@ -71,8 +78,22 @@ function responder(deep: () => string | Error = () => REVIEW): Responder {
   };
 }
 
-function services(r: Responder): AppServices {
-  const fake = fakeGateway(r, { deepModels: () => ['model-a', 'model-b'] });
+interface Stores {
+  local?: LocalStore;
+  cloud?: CloudStore;
+  identity?: Identity;
+  cloudEnabled?: boolean;
+}
+
+const newLocal = () =>
+  createLocalStore({ dbName: `screens-${crypto.randomUUID()}`, onUnavailable: () => {} });
+
+function services(r: Responder, stores: Stores = {}): AppServices {
+  const cloudEnabled = stores.cloudEnabled ?? true;
+  const fake = fakeGateway(r, {
+    deepModels: () => ['model-a', 'model-b'],
+    cloudEnabled: () => cloudEnabled,
+  });
   return {
     gateway: fake.gateway,
     ledger: fake.ledger,
@@ -81,9 +102,11 @@ function services(r: Responder): AppServices {
       maxDocChars: () => 60000,
       promptVersion: () => 'v1',
       maxChatTurns: () => 10,
-      cloudEnabled: () => true,
+      cloudEnabled: () => cloudEnabled,
     },
     online: () => true,
+    local: stores.local ?? newLocal(),
+    reviews: archiveOver(stores.cloud ?? memoryCloudStore(), stores.identity ?? memoryIdentity()),
     scripted: null,
   };
 }
@@ -95,8 +118,8 @@ async function until(id: string, ok: (s: PipelineState) => boolean) {
 }
 
 /** A masked sample, waiting on the Shield screen's review step. */
-async function masked(r: Responder = responder()) {
-  const id = startSession(services(r), { text: f.text, title: 'Sample', source: 'sample' });
+async function masked(r: Responder = responder(), stores: Stores = {}) {
+  const id = startSession(services(r, stores), { text: f.text, title: 'Sample', source: 'sample' });
   await until(id, (s) => s.status === 'awaitingShieldReview');
   return { id, session: getSession(id)! };
 }
@@ -118,7 +141,10 @@ beforeAll(() => {
   // jsdom has no layout: give ranges a box so "Mask this" can position itself.
   Range.prototype.getBoundingClientRect ??= () => new DOMRect(10, 10, 40, 16);
 });
-afterEach(() => resetSessions());
+afterEach(() => {
+  resetSessions();
+  provideAppServicesForTests(null);
+});
 
 describe('Shield screen', () => {
   it('unmasks a chip from its popover', async () => {
@@ -234,8 +260,8 @@ describe('Shield screen after the review has started', () => {
 });
 
 /** Confirms the masking and waits until the quick read is complete. */
-async function confirmed(r?: Responder) {
-  const m = await masked(r);
+async function confirmed(r?: Responder, stores: Stores = {}) {
+  const m = await masked(r, stores);
   void m.session.pipeline.confirmShield();
   await until(m.id, (s) => s.status === 'quickReadDone');
   return m;
@@ -310,5 +336,115 @@ describe('Results screen', () => {
     expect(value('Instruction characters sent')).toBe(r.instructionCharsSent);
     expect(r.contractCharsSent).toBeGreaterThan(0);
     expect(within(drawer).getByText('Full shield')).toBeInTheDocument();
+  });
+});
+
+/** A finished review saved to the given stores; returns what the tests need. */
+async function finished(stores: Required<Pick<Stores, 'local' | 'cloud' | 'identity'>>) {
+  const m = await confirmed(responder(), stores);
+  m.session.pipeline.requestDeepReview();
+  await m.session.pipeline.confirmDeepReview();
+  await waitFor(() => expect(getSaveState(m.id)?.status).toBe('saved'));
+  const d = doc(m.id);
+  const person = d.map.entities.find((e) => e.type === 'PERSON' && e.enabled)!;
+  return { ...m, d, person, calls: m.session.services.ledger.entriesFor(m.id).length };
+}
+
+describe('Saved reviews', () => {
+  it('saves only the listed fields, masked, and keeps the raw text on this device', async () => {
+    const stores = { local: newLocal(), cloud: memoryCloudStore(), identity: memoryIdentity() };
+    const { id, d } = await finished(stores);
+    const stored = (await stores.cloud.getReview(await stores.identity.uid(), id))!;
+    expect(
+      Object.keys(stored)
+        .filter((k) => k !== 'id')
+        .sort(),
+    ).toEqual([...REVIEW_FIELDS].sort());
+    const json = JSON.stringify(stored);
+    for (const e of d.map.entities.filter((x) => x.enabled)) expect(json).not.toContain(e.value);
+    expect(stored.title).toMatch(/^Tenancy agreement · \d{1,2} [A-Z][a-z]{2} \d{4}$/);
+    expect(stored.promptVersion).toMatch(/mask\.v\d/);
+    expect((await stores.local.documents.load(id))?.rawText).toBe(d.originalText);
+    expect((await stores.local.entityMaps.load(id))?.map).toEqual(d.map);
+  });
+
+  it('reopens on this device with real names and calls no model', async () => {
+    const stores = { local: newLocal(), cloud: memoryCloudStore(), identity: memoryIdentity() };
+    const { id, session, person, calls } = await finished(stores);
+    resetSessions();
+    provideAppServicesForTests(session.services);
+    renderAt(`/review/${id}`);
+    expect(await screen.findByText('Tenancy agreement · ', { exact: false })).toBeInTheDocument();
+    await waitFor(() => expect(document.body.textContent).toContain(person.value));
+    expect(screen.queryByText(NAMES_ELSEWHERE)).toBeNull();
+    expect(session.services.ledger.entriesFor(id)).toHaveLength(calls);
+  });
+
+  it('shows placeholders and the quiet banner where the entity map is not stored', async () => {
+    const identity = memoryIdentity();
+    const cloud = memoryCloudStore();
+    const { id, person } = await finished({ local: newLocal(), cloud, identity });
+    const elsewhere = services(responder(), { local: newLocal(), cloud, identity });
+    resetSessions();
+    provideAppServicesForTests(elsewhere);
+    renderAt(`/review/${id}`);
+    expect(await screen.findByText(NAMES_ELSEWHERE)).toBeInTheDocument();
+    expect(document.body.textContent).toContain('[PERSON_1]');
+    expect(document.body.textContent).not.toContain(person.value);
+    expect(screen.queryByText('Ask about this contract')).toBeNull();
+    expect(elsewhere.ledger.entriesFor(id)).toHaveLength(0);
+  });
+
+  it('lists saved reviews in History and "Delete everything" wipes both stores and the identity', async () => {
+    const stores = { local: newLocal(), cloud: memoryCloudStore(), identity: memoryIdentity() };
+    const { session } = await finished(stores);
+    const before = await stores.identity.uid();
+    resetSessions();
+    provideAppServicesForTests(session.services);
+    const user = userEvent.setup();
+    renderAt('/history');
+    expect(await screen.findByText('Tenancy agreement')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Delete everything' }));
+    const dialog = await screen.findByRole('dialog');
+    await user.type(within(dialog).getByRole('textbox'), 'delete');
+    await user.click(within(dialog).getByRole('button', { name: 'Delete everything' }));
+    await waitFor(() => expect(stores.cloud.docs.size).toBe(0));
+    expect(await stores.local.documents.list()).toEqual([]);
+    expect(await stores.local.entityMaps.list()).toEqual([]);
+    expect(await stores.local.ledgers.list()).toEqual([]);
+    await waitFor(async () => expect(await stores.identity.uid()).not.toBe(before));
+    expect(await screen.findByText('No reviews yet')).toBeInTheDocument();
+  });
+
+  it('switches off the deep review and chat when cloud_enabled is false', async () => {
+    const { id } = await confirmed(responder(), { cloudEnabled: false });
+    renderAt(`/review/${id}`);
+    expect(await screen.findByText(CLOUD_OFF)).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Run deep review' })).toBeNull();
+    // The quick read still ran, on the device only.
+    const qr = getSession(id)!
+      .services.ledger.entriesFor(id)
+      .filter((e) => e.step === 'quickRead');
+    expect(qr.length).toBeGreaterThan(0);
+    expect(qr.every((e) => e.modeRequested === 'ONLY_ON_DEVICE')).toBe(true);
+  });
+});
+
+describe('Storage notice', () => {
+  it('says so clearly when this browser blocks on-device storage', async () => {
+    const { StorageNotice } = await import('../shell/StorageNotice');
+    const { LOCAL_STORE_UNAVAILABLE_MESSAGE } = await import('../../core/localStore');
+    const open = globalThis.indexedDB.open;
+    globalThis.indexedDB.open = () => {
+      throw new DOMException('blocked', 'SecurityError');
+    };
+    try {
+      const store = newLocal();
+      render(<StorageNotice store={store} />);
+      expect(await screen.findByText(LOCAL_STORE_UNAVAILABLE_MESSAGE)).toBeInTheDocument();
+      expect(store.status()).toBe('unavailable');
+    } finally {
+      globalThis.indexedDB.open = open;
+    }
   });
 });

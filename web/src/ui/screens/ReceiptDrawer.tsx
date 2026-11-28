@@ -6,7 +6,8 @@ import { useCalm } from '../motion/hooks';
 import { Button } from '../primitives/Button';
 import { Drawer } from '../primitives/Drawer';
 import { detailsKeptOnDevice } from '../../core/shieldView';
-import { modelName, receiptText, stepName } from '../session/receiptText';
+import { promptVersionsUsed } from '../../core/receipt';
+import { modelName, modelsUsed, receiptText, stepName } from '../session/receiptText';
 import CountUp from '../vendor/reactbits/CountUp';
 import { PayloadView } from './AirlockDialog';
 import { RouteBadge } from './parts';
@@ -19,13 +20,18 @@ const MODE: Record<string, string> = {
   ONLY_IN_CLOUD: 'Only in cloud',
 };
 
-/** The privacy receipt: headline numbers, every step, and exactly what was sent. */
+/** Shown on a saved review opened where its ledger is not stored. */
+const LEDGER_ELSEWHERE =
+  'The step-by-step log and the exact text sent are stored only on the device where you created this review.';
+
+/** The privacy receipt: headline numbers, settings, every step, and exactly what was sent. */
 export function ReceiptDrawer({
   open,
   onOpenChange,
   receipt,
   map,
   title,
+  saved,
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
@@ -33,13 +39,19 @@ export function ReceiptDrawer({
   /** The entity map the receipt was built from, for the details-kept count. */
   map: EntityMap;
   title: string;
+  /** A saved review opened on another device: counts and prompt versions from the saved copy. */
+  saved?: { promptVersion: string; detailsKept: number };
 }) {
   const copy = useCopy();
+  const versions = saved
+    ? saved.promptVersion.split(' ').filter((v) => v !== '')
+    : promptVersionsUsed(receipt.entries);
+  const models = modelsUsed(receipt.entries);
   const cloud = receipt.entries.filter((e) => e.routeUsed === 'IN_CLOUD');
   const deviceCalls = receipt.entries.filter(
     (e) => e.kind === 'call' && e.routeUsed === 'ON_DEVICE',
   ).length;
-  const text = () => receiptText(receipt, map, title);
+  const text = () => receiptText(receipt, map, title, saved);
 
   const download = () => {
     const url = URL.createObjectURL(new Blob([text()], { type: 'text/plain' }));
@@ -58,7 +70,10 @@ export function ReceiptDrawer({
       description="Built from Airlock’s outbound ledger: every model call, where it ran and what it carried."
     >
       <dl className="grid grid-cols-2 gap-3">
-        <Headline label="Details kept on this device" value={detailsKeptOnDevice(map)} />
+        <Headline
+          label={saved ? 'Details kept on the original device' : 'Details kept on this device'}
+          value={saved?.detailsKept ?? detailsKeptOnDevice(map)}
+        />
         <Headline label="Contract characters sent, masked" value={receipt.contractCharsSent} />
         <Headline label="Instruction characters sent" value={receipt.instructionCharsSent} />
         <div className="rounded-card border border-line p-3">
@@ -75,8 +90,21 @@ export function ReceiptDrawer({
         </p>
       )}
 
+      <h3 className="mt-8 text-caption font-medium text-fg">Settings</h3>
+      <dl className="mt-2 grid grid-cols-[auto_minmax(0,1fr)] gap-x-4 gap-y-1 text-caption">
+        <dt className="text-fg-3">Prompt versions</dt>
+        <dd className="font-mono break-words text-fg-2">
+          {versions.length > 0 ? versions.join(' · ') : '—'}
+        </dd>
+        <dt className="text-fg-3">Models</dt>
+        <dd className="font-mono break-words text-fg-2">
+          {models.length > 0 ? models.join(' · ') : saved ? 'Recorded on the original device' : '—'}
+        </dd>
+      </dl>
+
       <h3 className="mt-8 text-caption font-medium text-fg">Every step</h3>
-      <div className="mt-2 overflow-x-auto">
+      {saved && <p className="mt-2 text-caption text-fg-2">{LEDGER_ELSEWHERE}</p>}
+      <div className={saved ? 'hidden' : 'mt-2 overflow-x-auto'}>
         <table className="w-full min-w-[30rem] text-left text-caption">
           <caption className="sr-only">Model calls for this review</caption>
           <thead className="text-fg-3">
@@ -140,7 +168,12 @@ export function ReceiptDrawer({
         On-device steps never left the browser ({deviceCalls} {deviceCalls === 1 ? 'call' : 'calls'}{' '}
         ran on this computer).
       </p>
-      {cloud.length === 0 ? (
+      {saved ? (
+        <p className="mt-3 rounded-card border border-line p-4 text-body text-fg-2">
+          {receipt.contractCharsSent.toLocaleString('en')} characters of masked contract text were
+          sent to the cloud for this review. {LEDGER_ELSEWHERE}
+        </p>
+      ) : cloud.length === 0 ? (
         <p className="mt-3 rounded-card border border-line p-4 text-body text-fg-2">
           Nothing has been sent to the cloud for this document.
         </p>

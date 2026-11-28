@@ -2,7 +2,7 @@ import { ArrowUp, MessageSquare } from 'lucide-react';
 import { useId, useState } from 'react';
 import { cn } from '../lib/cn';
 import { Button } from '../primitives/Button';
-import { cloudActivity, explainError, type CloudActivity } from '../session/errors';
+import { CLOUD_OFF, cloudActivity, explainError, type CloudActivity } from '../session/errors';
 import { chatFor, type Session } from '../session/store';
 
 const SUGGESTED = [
@@ -27,7 +27,7 @@ export function ChatBox({ session, online }: { session: Session; online: boolean
   const reason = !online
     ? 'Chat needs an internet connection. Your review is still here on this device.'
     : cloudOff
-      ? 'Cloud steps are switched off, so chat is not available.'
+      ? `${CLOUD_OFF} Chat needs the cloud, so it is not available right now.`
       : used >= max
         ? `This chat has reached its limit of ${max} questions.`
         : null;

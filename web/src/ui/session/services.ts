@@ -2,6 +2,8 @@
 // development builds only and when an end-to-end test asks for it, a scripted model.
 import type { Gateway } from '../../core/gateway';
 import type { Ledger } from '../../core/ledger';
+import type { LocalStore } from '../../core/localStore';
+import type { ReviewArchive } from './archive';
 
 export interface AppServices {
   gateway: Gateway;
@@ -14,6 +16,10 @@ export interface AppServices {
     cloudEnabled(): boolean;
   };
   online(): boolean;
+  /** Raw text, entity maps and ledgers on this device (IndexedDB, memory when blocked). */
+  local: LocalStore;
+  /** Finished reviews, masked, in Firestore under the anonymous user. */
+  reviews: ReviewArchive;
   /** Set when a scripted model stands in for Gemini (development end-to-end tests only). */
   scripted: string | null;
 }
@@ -49,6 +55,8 @@ export function loadAppServices(): Promise<AppServices> {
             cloudEnabled: services.config.isCloudEnabled,
           },
           online,
+          local: services.local,
+          reviews: services.reviews,
           scripted: null,
         }))
   ).catch((error: unknown) => {
@@ -56,4 +64,9 @@ export function loadAppServices(): Promise<AppServices> {
     throw error;
   });
   return loading;
+}
+
+/** Test only: makes loadAppServices resolve with these services (null forgets them). */
+export function provideAppServicesForTests(services: AppServices | null): void {
+  loading = services ? Promise.resolve(services) : null;
 }

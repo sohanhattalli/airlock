@@ -118,3 +118,19 @@ export function receiptSummary(r: Receipt): ReceiptSummary {
     blocked: r.entries.filter((e) => e.kind === 'blocked').length,
   };
 }
+
+/** Distinct prompt versions of the model calls (refusals included), in the order first used. */
+export function promptVersionsUsed(entries: readonly LedgerEntry[]): string[] {
+  return [
+    ...new Set(
+      entries
+        .filter((e) => e.kind !== 'event' && e.promptVersion !== '')
+        .map((e) => e.promptVersion),
+    ),
+  ];
+}
+
+/** How many details were kept on the device, from a summary (same count as detailsKeptOnDevice). */
+export function detailsKeptFromSummary(s: ReceiptSummary): number {
+  return Object.values(s.withheldByType).reduce<number>((a, n) => a + (n ?? 0), 0);
+}
