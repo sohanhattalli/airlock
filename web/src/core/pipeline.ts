@@ -6,6 +6,7 @@
 // sections whose masked text changed. After confirmation, missing sections run normally, and the
 // deep review may run in the cloud while the quick read finishes on-device ("reviewing").
 import { chunk } from './chunker';
+import { findInjections } from './injection';
 import { buildDeepReviewPrompt, deepReview } from './deepReview';
 import { DEFAULT_MASK_PROMPT_VERSION, type ChunkReport, type MaskPromptVersion } from './entities';
 import { DailyLimitError, type Gateway } from './gateway';
@@ -30,7 +31,7 @@ export interface DocState {
   maskedText: string;
   /** Quick read sections as [start, end) offsets in the original text. */
   sections: { start: number; end: number }[];
-  /** Capitalised sequences the on-device model did not confirm as names: shown, not masked. */
+  /** Capitalised sequences no model confirmed as names: masked by default, listed for review. */
   possibleNames: NameCandidate[];
   /** Milliseconds. wait runs from confirming the masking to the full review appearing. */
   timings: Partial<Record<'mask' | 'quickRead' | 'deepReview' | 'wait', number>>;
@@ -156,9 +157,7 @@ export function shieldReady(state: PipelineState, doc: DocState, quick: QuickSta
 /** awaitingShieldReview → awaitingShieldReview with a new map; the masked text is recomputed. */
 export function editMap(state: PipelineState, map: EntityMap): PipelineState {
   const s = expect(state, 'awaitingShieldReview', 'edit the entity map');
-  // A possible name the person has now masked is no longer "possible".
-  const possibleNames = s.doc.possibleNames.filter((c) => mask(c.text, map) === c.text);
-  return { ...s, doc: { ...s.doc, map, maskedText: mask(s.doc.originalText, map), possibleNames } };
+  return { ...s, doc: { ...s.doc, map, maskedText: mask(s.doc.originalText, map) } };
 }
 
 /** awaitingShieldReview → quickReading, or quickReadDone when every section is already read. */
@@ -399,12 +398,14 @@ export function createPipeline(deps: PipelineDeps): Pipeline {
       .filter((r): r is SectionResult => r !== undefined);
     const complete = done.length === doc.sections.length;
     const known = new Set(doc.map.entities.map((e) => e.placeholder));
-    const partial = done.length > 0 ? mergeQuickReads(done, known) : null;
+    // An "instructions aimed at AI" watch-out needs the deterministic detector, not a model alone.
+    const injected = findInjections(doc.maskedText).length > 0;
+    const partial = done.length > 0 ? mergeQuickReads(done, known, injected) : null;
     return {
       done: done.length,
       total: doc.sections.length,
       partial,
-      result: complete ? (partial ?? mergeQuickReads([], known)) : null,
+      result: complete ? (partial ?? mergeQuickReads([], known, injected)) : null,
       ...(earlyError !== undefined && early ? { earlyError } : {}),
     };
   };

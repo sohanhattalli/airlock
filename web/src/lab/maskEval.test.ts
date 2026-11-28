@@ -29,7 +29,8 @@ describe('scoreMasking', () => {
     const map = buildEntityMap(
       'd',
       text,
-      detect(text),
+      // Without the address detector, so the model's partial address is what gets scored.
+      detect(text).filter((h) => h.type !== 'ADDRESS'),
       [
         { text: 'Layla Haddad', type: 'PERSON' },
         { text: 'Palm Road', type: 'ADDRESS' },

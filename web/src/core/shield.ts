@@ -18,7 +18,7 @@ export interface NameNet {
   candidates: NameCandidate[];
   /** Confirmed by the on-device model and masked as PERSON. */
   confirmed: NameCandidate[];
-  /** Not confirmed: shown on the Shield screen as "possible name", not masked. */
+  /** Not confirmed: masked by default as PERSON (suspected), listed on the Shield screen to check. */
   possible: NameCandidate[];
   errors: unknown[];
 }
@@ -75,12 +75,27 @@ export async function runShield(
   if (nameNet.candidates.length === 0) return { map: firstMap, extraction, nameNet };
   const outcome = await confirmNames(nameNet.candidates, docId, gateway, options.onNameCheck);
   Object.assign(nameNet, outcome);
-  const confirmedHits = outcome.confirmed.map((c) => ({ text: c.text, type: 'PERSON' as const }));
+  // Confirmed names and possible names are both masked as PERSON: a possible name is masked by
+  // default (marked suspected) and the person can unmask a false positive. Without the on-device
+  // model (Basic shield) every candidate is a possible name.
+  const nameHits = [...outcome.confirmed, ...outcome.possible].map((c) => ({
+    text: c.text,
+    type: 'PERSON' as const,
+  }));
+  const suspected = new Set(outcome.possible.map((c) => c.text));
   // Names the safety net adds are numbered after the existing ones, so chips shown while masking
   // keep their numbers.
-  const map = keepPlaceholders(
+  const built = keepPlaceholders(
     firstMap,
-    buildEntityMap(docId, source, hits, [...extraction.hits, ...confirmedHits], shieldLevel),
+    buildEntityMap(docId, source, hits, [...extraction.hits, ...nameHits], shieldLevel),
   );
+  const map = {
+    ...built,
+    entities: built.entities.map((e) =>
+      suspected.has(e.value) && !firstMap.entities.some((f) => f.value === e.value)
+        ? { ...e, suspected: true }
+        : e,
+    ),
+  };
   return { map, extraction, nameNet };
 }

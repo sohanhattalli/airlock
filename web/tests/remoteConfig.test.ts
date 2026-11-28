@@ -8,7 +8,7 @@ import { CONFIG_DEFAULTS } from '../src/core/configDefaults';
 const read = (path: string) => readFileSync(fileURLToPath(new URL(path, import.meta.url)), 'utf8');
 const spec = read('../../docs/SPEC.md');
 const section = spec.slice(spec.indexOf('## 6.'), spec.indexOf('## 7.'));
-const rows = [...section.matchAll(/^\| `([a-z_]+)` \| `?([^|`]+?)`? \|/gm)].map((m) => ({
+const rows = [...section.matchAll(/^\|\s*`([a-z_]+)`\s*\|\s*`?([^|`]+?)`?\s*\|/gm)].map((m) => ({
   key: m[1]!,
   raw: m[2]!.trim(),
 }));
@@ -48,7 +48,7 @@ describe('Remote Config keys', () => {
 describe('Remote Config fetching', () => {
   it('fetches every 5 minutes in production and refreshes before the kill switch is read', () => {
     expect(config).toMatch(
-      /minimumFetchIntervalMillis = import\.meta\.env\.DEV \? 0 : CONFIG_FETCH_INTERVAL_MS/,
+      /minimumFetchIntervalMillis\s*=\s*import\.meta\.env\.DEV\s*\?\s*0\s*:\s*CONFIG_FETCH_INTERVAL_MS/,
     );
     expect(config).toMatch(/export const configReady[^;]*fetchAndActivate\(remoteConfig\)/s);
     expect(config).toMatch(

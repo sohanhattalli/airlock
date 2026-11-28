@@ -191,14 +191,17 @@ export function detectPassports(text: string): Hit[] {
   return out;
 }
 
-const LICENCE_WORDS = /licen[cs]e\s+number|driver['’]s\s+licen[cs]e/giu;
+const LICENCE_WORDS =
+  /licen[cs]e\s+(?:number|no\.?)|driver['’]s\s+licen[cs]e|(?:company|registration|VAT|tax|TRN|identification)\s+(?:number|no\.?)|(?:employee|staff)\s+(?:id\b|number|no\.?)/giu;
 // An ID-like token: 5 to 24 letters, digits or dashes, at least one digit, starting and ending alphanumeric.
 const LICENCE_NUMBER =
   /(?<![\p{L}\p{N}-])(?=[A-Za-z0-9-]*\d)[A-Za-z0-9][A-Za-z0-9-]{3,22}[A-Za-z0-9](?![\p{L}\p{N}-])/gu;
 
 /**
  * Finds an ID-like token that starts within 20 characters after "licence number", "license
- * number", "driver's licence" or "driver's license" (any case). Each token is reported once.
+ * number", "driver's licence", "driver's license", "company number", "registration number",
+ * "VAT number", "tax number" or "TRN number" (any case; "no." for "number"). Each token is
+ * reported once.
  */
 export function detectLicences(text: string): Hit[] {
   const out = new Map<number, Hit>();
@@ -212,6 +215,17 @@ export function detectLicences(text: string): Hit[] {
     }
   }
   return [...out.values()];
+}
+
+// UK National Insurance number: two letters, three pairs of digits, a letter A to D ("QQ 12 34 56 C").
+const NATIONAL_INSURANCE = new RegExp(
+  `${NOT_ALNUM_BEFORE}[A-Z]{2} ?\\d{2} ?\\d{2} ?\\d{2} ?[A-D]${NOT_ALNUM_AFTER}`,
+  'gu',
+);
+
+/** Finds UK National Insurance numbers ("QQ 12 34 56 C", "AB123456C"), typed ID. */
+export function detectNationalInsurance(text: string): Hit[] {
+  return collect(text, NATIONAL_INSURANCE, 'ID');
 }
 
 const LONG_DIGITS = /(?<!\d)\d{8,}(?!\d)/g;
@@ -352,6 +366,62 @@ export function detectMoney(text: string): Hit[] {
 
 // ---------- combine ----------
 
+// ---------- ADDRESS ----------
+// Pattern based, so addresses are masked even without the on-device model (Basic shield).
+
+const CAP_WORD = "\\p{Lu}[\\p{L}'’\\-]*";
+// "Villa 17", "Office 1204", "Flat 2", "Apartment 3B", "Unit 14", "Suite 600", "Building 7".
+const UNIT_START =
+  '(?:Villa|Office|Flat|Apartment|Apt\\.|Unit|Suite|Building|Bldg\\.|Shop|Plot)\\s+(?:No\\.\\s*)?[A-Z]?\\d+[A-Z]?(?:-\\d+)?';
+const PO_BOX = 'P\\.?\\s?O\\.?\\s?Box\\s+\\d+';
+const STREET_TYPES =
+  'Street|Road|Avenue|Lane|Way|Drive|Boulevard|Close|Court|Terrace|Quay|Rise|Place|Square|Crescent|Gardens|Row|Parade|Walk|Highway|Mews|Grove|Yard';
+// "44 Palm Shade Road", "2207 Larkspur Court NW", "9 Canalside Quay".
+const NUMBERED_STREET = `\\d+[A-Z]?\\s+(?:${CAP_WORD}\\s+){1,4}(?:${STREET_TYPES})(?:\\s+(?:NW|NE|SW|SE))?`;
+// "Street 4B", "Road 12".
+const STREET_NUMBER = '(?:Street|Road)\\s+\\d+[A-Z]?';
+// "Al Moosa Tower 2", "Lantern Tower".
+const TOWER = `(?:${CAP_WORD}\\s+){1,3}Tower(?:\\s+\\d+)?`;
+const ADDRESS_START = new RegExp(
+  `${NOT_ALNUM_BEFORE}(?:${UNIT_START}|${PO_BOX}|${NUMBERED_STREET}|${STREET_NUMBER}|${TOWER})${NOT_ALNUM_AFTER}`,
+  'gu',
+);
+// One more comma-separated piece of the address: capitalised words or numbers ("Al Barsha 2",
+// "Dubai", "UAE", "Dublin D99 X1Y2"), ending where the address does (punctuation, a bracket, a
+// line break or the end). A piece followed by ":" ("Email:") is not part of it.
+const ADDRESS_PIECE = new RegExp(
+  `,[ \\t]+((?:\\p{Lu}|\\d)[\\p{L}\\p{N}'’\\-]*(?:[ \\t]+(?:(?:\\p{Lu}|\\d)[\\p{L}\\p{N}'’\\-]*|al|el|bin|de|of)){0,5})(?=[ \\t]*(?:[,.;()\\n"“”]|$))`,
+  'uy',
+);
+const NOT_A_PIECE =
+  /^(?:Email|E-mail|Tel|Telephone|Phone|Mobile|Fax|Attn|Attention|Website|Registered|Company|Trade|Licence|License|Passport|IBAN|Account|Represented|Signed|Dated)\b|\b(?:January|February|March|April|May|June|July|August|September|October|November|December)\b/u;
+const MAX_ADDRESS_PIECES = 6;
+
+/**
+ * Finds street addresses without any model: a unit ("Villa 17", "Office 1204", "Flat 2"), a PO
+ * Box, a numbered street ("44 Palm Shade Road"), "Street 4B", or a named tower, joined with up to
+ * six following comma-separated pieces made of capitalised words or numbers (area, city,
+ * postcode, country). Stops at an email, phone or other label, a date, or lowercase text.
+ */
+export function detectAddresses(text: string): Hit[] {
+  const out: Hit[] = [];
+  let lastEnd = -1;
+  for (const m of text.matchAll(ADDRESS_START)) {
+    if (m.index < lastEnd) continue; // already inside the previous address
+    let end = m.index + m[0].length;
+    for (let pieces = 0; pieces < MAX_ADDRESS_PIECES; pieces++) {
+      ADDRESS_PIECE.lastIndex = end;
+      const p = ADDRESS_PIECE.exec(text);
+      if (!p || NOT_A_PIECE.test(p[1] ?? '')) break;
+      end = p.index + p[0].length;
+    }
+    const value = text.slice(m.index, end);
+    out.push({ value, type: 'ADDRESS', start: m.index, end });
+    lastEnd = end;
+  }
+  return out;
+}
+
 // On equal length, the more specific detector wins.
 const DETECTORS: ((text: string) => Hit[])[] = [
   detectIbans,
@@ -361,11 +431,13 @@ const DETECTORS: ((text: string) => Hit[])[] = [
   detectSsns,
   detectPassports,
   detectLicences,
+  detectNationalInsurance,
   detectLongDigitRuns,
   detectEmails,
   detectUrls,
   detectPhones,
   detectOrganisations,
+  detectAddresses,
   detectDates,
   detectMoney,
 ];

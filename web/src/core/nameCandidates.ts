@@ -124,3 +124,12 @@ export function findNameCandidates(text: string, map: EntityMap): NameCandidate[
   }
   return [...out.values()];
 }
+
+/**
+ * Name-like sequences the current masking leaves visible in the text: what would reach the cloud
+ * as written. Values the person unmasked count as visible. In a Basic shield no model has checked
+ * them, so the screens ask before sending any of them.
+ */
+export function namesLeftVisible(text: string, map: EntityMap): string[] {
+  return findNameCandidates(text, map).map((c) => c.text);
+}

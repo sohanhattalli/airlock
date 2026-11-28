@@ -9,8 +9,8 @@ import {
 } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
-import { addUserEntity, toggleEntity } from '../../core/entityMap';
-import type { NameCandidate } from '../../core/nameCandidates';
+import { addUserEntity, maskAsNames, toggleEntity } from '../../core/entityMap';
+import { namesLeftVisible, type NameCandidate } from '../../core/nameCandidates';
 import type { DocState, PipelineState } from '../../core/pipeline';
 import {
   changeEntityType,
@@ -38,6 +38,7 @@ import {
   ShortcutsHelp,
   SkeletonLines,
 } from './parts';
+import { NamesGate } from './NamesGate';
 import { ShieldPanel } from './ShieldPanel';
 import { DecryptValue, EntityToken, PossibleToken } from './shieldTokens';
 import { useElapsed, formatSeconds, useShortcut, guessType, TYPE_NAMES } from './lib';
@@ -51,6 +52,8 @@ export default function ShieldScreen() {
   const navigate = useNavigate();
   const [panelOpen, setPanelOpen] = useState(false);
   const [ignored, setIgnored] = useState<ReadonlySet<string>>(new Set());
+  // Basic shield: name-like text left visible, shown before anything can reach the cloud.
+  const [gate, setGate] = useState<readonly string[]>([]);
 
   if (!session) {
     return (
@@ -76,10 +79,38 @@ export default function ShieldScreen() {
   const possible = doc ? doc.possibleNames.filter((c) => !ignored.has(c.text)) : [];
 
   const proceed = () => {
-    if (state.status === 'awaitingShieldReview') {
+    // Basic shield: no model checked the names, and the next step may use the cloud. Ask first.
+    if (state.status === 'awaitingShieldReview' && doc?.map.shieldLevel === 'basic') {
+      const visible = namesLeftVisible(doc.originalText, doc.map);
+      if (visible.length > 0) {
+        setGate(visible);
+        return;
+      }
+    }
+    go();
+  };
+  const go = () => {
+    setGate([]);
+    if (pipeline.getState().status === 'awaitingShieldReview') {
       pipeline.confirmShield().catch(() => undefined);
     }
     void navigate(`/review/${session.id}`);
+  };
+
+  const maskGate = () => {
+    if (doc) update(maskAsNames(doc.map, gate));
+    go();
+  };
+  const sendAnyway = () => {
+    // The choice goes in the ledger (a count, never the names), so the receipt shows it.
+    if (doc)
+      session.services.gateway.recordEvent({
+        docId: doc.docId,
+        step: 'mask',
+        promptVersion: 'basic-shield-check',
+        note: `Basic shield: the person chose "Send anyway" for ${gate.length} name-like ${gate.length === 1 ? 'value' : 'values'} left visible.`,
+      });
+    go();
   };
 
   const retry = () => {
@@ -251,6 +282,12 @@ export default function ShieldScreen() {
           </Button>
         </ActionBar>
       )}
+      <NamesGate
+        names={gate}
+        onMask={maskGate}
+        onSendAnyway={sendAnyway}
+        onCancel={() => setGate([])}
+      />
     </AppShell>
   );
 }

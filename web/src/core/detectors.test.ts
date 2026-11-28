@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   detect,
+  detectAddresses,
   detectCards,
   detectDates,
   detectEmails,
@@ -335,5 +336,66 @@ describe('detectOrganisations', () => {
       for (const h of detectOrganisations(f.text))
         expect(truth, `${f.name}: ${h.value}`).toContain(normKey(h.value));
     }
+  });
+});
+
+describe('detectAddresses (no model needed)', () => {
+  const values = (t: string) => detectAddresses(t).map((h) => h.value);
+
+  it('joins a unit or tower with the area, city and country that follow', () => {
+    // Shaped like the addresses that reached the cloud in the Safari test, with fictional names.
+    expect(
+      values('of Office 1204, Coral Bay Tower 2, Sheikh Falcon Road, Dubai, UAE (the "Client")'),
+    ).toEqual(['Office 1204, Coral Bay Tower 2, Sheikh Falcon Road, Dubai, UAE']);
+    expect(
+      values('residing at Villa 17, Street 4B, Al Noor 2, Dubai, UAE. Email: a@b.example'),
+    ).toEqual(['Villa 17, Street 4B, Al Noor 2, Dubai, UAE']);
+    expect(values('Send it to PO Box 12345, Dubai, UAE.')).toEqual(['PO Box 12345, Dubai, UAE']);
+    expect(values('Flat 2, 61 Rosebay Terrace, Leeds LS98 7QQ (the "Employee")')).toEqual([
+      'Flat 2, 61 Rosebay Terrace, Leeds LS98 7QQ',
+    ]);
+    expect(
+      values('2207 Larkspur Court NW, Apartment 3B, Washington, DC 20099 (the "Premises")'),
+    ).toEqual(['2207 Larkspur Court NW, Apartment 3B, Washington, DC 20099']);
+  });
+
+  it('stops at labels, dates and lowercase text', () => {
+    expect(values('Office 305, Dune Gate, Dubai, or by email to x@y.example')).toEqual([
+      'Office 305, Dune Gate, Dubai',
+    ]);
+    expect(values('Villa 9, Dubai, Telephone: +971 4 555 0100')).toEqual(['Villa 9, Dubai']);
+    expect(values('Unit 7, Leeds, 3 January 2027')).toEqual(['Unit 7, Leeds']);
+  });
+
+  it('does not fire on ordinary contract text', () => {
+    for (const t of [
+      'Building service charges are payable by the Landlord within 14 days.',
+      'The Office of the Registrar keeps 3 copies.',
+      'Clause 4 Street parking is not included.',
+      'Payment is due within 30 days, Dubai time.',
+    ])
+      expect(values(t), t).toEqual([]);
+  });
+
+  it('covers every address in every fixture', () => {
+    for (const f of loadFixtures()) {
+      for (const e of f.truth.entities.filter((x) => x.type === 'ADDRESS')) {
+        expect(
+          detectAddresses(f.text).some((h) => h.value.includes(e.value)),
+          `${f.name}: ${e.value}`,
+        ).toBe(true);
+      }
+    }
+  });
+});
+
+describe('ID numbers named by their label', () => {
+  it('finds company, VAT, employee and National Insurance numbers', () => {
+    const t =
+      'company number 704417, VAT number IE0000123ZZ. Your employee identification number will be BWA-EMP-000417. National Insurance number QQ 12 34 56 C.';
+    const ids = detect(t)
+      .filter((h) => h.type === 'ID')
+      .map((h) => h.value);
+    expect(ids).toEqual(['704417', 'IE0000123ZZ', 'BWA-EMP-000417', 'QQ 12 34 56 C']);
   });
 });

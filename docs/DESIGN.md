@@ -26,26 +26,26 @@ The source of truth is `web/src/ui/theme/palette.ts` (colour as data) and `web/s
 
 Dark is the default. `<html data-theme="light">` switches to light; the choice is saved in `localStorage` (`airlock-theme`) and applied by an inline script before first paint.
 
-| Token | Dark | Light | Use |
-| --- | --- | --- | --- |
-| `--bg-base` | `#07080A` | `#E7E5E0` | Page background |
-| `--surface-raised` | `#0E1013` | `#EEECE7` | Cards, top bar |
-| `--surface-overlay` | `#15181C` | `#F3F1EC` | Popovers, dialogs, toasts, ticket |
-| `--paper` | `#F6F3EC` | `#F6F3EC` | The document: always the brightest surface |
-| `--ink` / `--ink-muted` | `#1A1C1E` / `#55595E` | same | Text on paper |
-| `--text-primary` | `#ECEEF0` | `#15171A` | |
-| `--text-secondary` | `#9BA1A8` | `#4C525A` | |
-| `--text-tertiary` | `#7D838B` | `#565C64` | See note 1 |
-| `--accent` | `#3DDBB4` | `#3DDBB4` | The one signal colour as a fill: on device, primary action |
-| `--accent-ink` | `#3DDBB4` | `#08624F` | The signal colour as text and focus ring |
-| `--accent-on-paper` | `#0A6E58` | `#0A6E58` | The signal colour on paper |
-| `--cloud` / `--cloud-ink` | `#7C93B8` / `#7C93B8` | `#7C93B8` / `#42587A` | Cloud |
+| Token                            | Dark                           | Light                       | Use                                                                            |
+| -------------------------------- | ------------------------------ | --------------------------- | ------------------------------------------------------------------------------ |
+| `--bg-base`                      | `#07080A`                      | `#E7E5E0`                   | Page background                                                                |
+| `--surface-raised`               | `#0E1013`                      | `#EEECE7`                   | Cards, top bar                                                                 |
+| `--surface-overlay`              | `#15181C`                      | `#F3F1EC`                   | Popovers, dialogs, toasts, ticket                                              |
+| `--paper`                        | `#F6F3EC`                      | `#F6F3EC`                   | The document: always the brightest surface                                     |
+| `--ink` / `--ink-muted`          | `#1A1C1E` / `#55595E`          | same                        | Text on paper                                                                  |
+| `--text-primary`                 | `#ECEEF0`                      | `#15171A`                   |                                                                                |
+| `--text-secondary`               | `#9BA1A8`                      | `#4C525A`                   |                                                                                |
+| `--text-tertiary`                | `#7D838B`                      | `#565C64`                   | See note 1                                                                     |
+| `--accent`                       | `#3DDBB4`                      | `#3DDBB4`                   | The one signal colour as a fill: on device, primary action                     |
+| `--accent-ink`                   | `#3DDBB4`                      | `#08624F`                   | The signal colour as text and focus ring                                       |
+| `--accent-on-paper`              | `#0A6E58`                      | `#0A6E58`                   | The signal colour on paper                                                     |
+| `--cloud` / `--cloud-ink`        | `#7C93B8` / `#7C93B8`          | `#7C93B8` / `#42587A`       | Cloud                                                                          |
 | `--accent-wash` / `--cloud-wash` | 10% / 12% of the signal colour | 10% / 12% of the ink colour | Tinted zones (chamber, lanes); text on them is tested composited over the base |
-| `--sev-high` | `#F0645A` | `#A8392A` | Severity |
-| `--sev-medium` | `#F2A65A` | `#8A4F0C` | Severity |
-| `--sev-low` | `#9BA1A8` | `#5E646C` | Severity |
-| `--line` | 8% white | 10% ink | 1px borders |
-| `--highlight` | 6% white | 75% white | 1px top inner highlight on raised surfaces |
+| `--sev-high`                     | `#F0645A`                      | `#A8392A`                   | Severity                                                                       |
+| `--sev-medium`                   | `#F2A65A`                      | `#8A4F0C`                   | Severity                                                                       |
+| `--sev-low`                      | `#9BA1A8`                      | `#5E646C`                   | Severity                                                                       |
+| `--line`                         | 8% white                       | 10% ink                     | 1px borders                                                                    |
+| `--highlight`                    | 6% white                       | 75% white                   | 1px top inner highlight on raised surfaces                                     |
 
 Note 1: the brief's tertiary grey `#6B7178` measures 4.06:1 on the base layer, below AA for body text, so it was lifted to `#7D838B` (at least 4.55:1 on all three dark layers and both washes). The light value was darkened from `#5E646C` to `#565C64` because it measured 4.06:1 on the cloud wash.
 
@@ -53,14 +53,14 @@ Note 2: in the light theme the brief's teal, slate blue and severity colours are
 
 **Entity chips** sit on paper, so they are the same in both themes. Each has a low-saturation background, a 1px inner border and a dark ink. The chip text is the placeholder itself (`PERSON_1`), and screen readers hear "Person hidden as PERSON_1", so colour is never the only signal.
 
-| Family | Types | Background | Border | Ink |
-| --- | --- | --- | --- | --- |
-| Person | PERSON | `#F2DED6` | `#DDB6A8` | `#6B2D1D` |
-| Organisation | ORG | `#F0E3C6` | `#D8BF8C` | `#5E4210` |
-| Address | ADDRESS | `#E0E7CF` | `#BACA9A` | `#3C4E16` |
-| ID number | ID | `#DBE2ED` | `#B1BFD6` | `#2C4163` |
-| Contact | EMAIL, PHONE, URL | `#E5DFED` | `#C4B7D7` | `#473463` |
-| Account | ACCOUNT | `#D4E9E5` | `#A4CEC5` | `#1B5047` |
+| Family       | Types             | Background | Border    | Ink       |
+| ------------ | ----------------- | ---------- | --------- | --------- |
+| Person       | PERSON            | `#F2DED6`  | `#DDB6A8` | `#6B2D1D` |
+| Organisation | ORG               | `#F0E3C6`  | `#D8BF8C` | `#5E4210` |
+| Address      | ADDRESS           | `#E0E7CF`  | `#BACA9A` | `#3C4E16` |
+| ID number    | ID                | `#DBE2ED`  | `#B1BFD6` | `#2C4163` |
+| Contact      | EMAIL, PHONE, URL | `#E5DFED`  | `#C4B7D7` | `#473463` |
+| Account      | ACCOUNT           | `#D4E9E5`  | `#A4CEC5` | `#1B5047` |
 
 On dark surfaces (the cloud ticket, lists) chips use the same family at 14% over the surface, with the light tint as text.
 
@@ -70,14 +70,14 @@ Self-hosted Latin subsets in `web/public/fonts` (SIL OFL 1.1), two of them prelo
 
 Six sizes, no more:
 
-| Token | Size | Line height | Tracking | Use |
-| --- | --- | --- | --- | --- |
-| `text-display` | clamp(44px → 84px) | 1.0 | -0.035em | Hero headline |
-| `text-heading` | clamp(30px → 44px) | 1.08 | -0.026em | Section headings |
-| `text-title` | 22px | 1.3 | -0.012em | Card titles, questions, lead |
-| `text-doc` | 17px | 1.6 | | Document text (serif) |
-| `text-body` | 16px | 1.6 | | Body |
-| `text-caption` | 13px | 1.45 | | Captions, metadata |
+| Token          | Size               | Line height | Tracking | Use                          |
+| -------------- | ------------------ | ----------- | -------- | ---------------------------- |
+| `text-display` | clamp(44px → 84px) | 1.0         | -0.035em | Hero headline                |
+| `text-heading` | clamp(30px → 44px) | 1.08        | -0.026em | Section headings             |
+| `text-title`   | 22px               | 1.3         | -0.012em | Card titles, questions, lead |
+| `text-doc`     | 17px               | 1.6         |          | Document text (serif)        |
+| `text-body`    | 16px               | 1.6         |          | Body                         |
+| `text-caption` | 13px               | 1.45        |          | Captions, metadata           |
 
 Nothing in the product UI is smaller than 13px, mono labels included: small labels use `text-caption`, and chips use `max(0.8em, 0.8125rem)` so they never shrink below it inside small text. `web/tests/textSize.test.ts` fails on any smaller size (the hidden `/lab` diagnostics panels are excluded). `tailwind-merge` is taught the scale (`web/src/ui/lib/cn.ts`) so `text-caption` never cancels a text colour.
 
@@ -93,17 +93,17 @@ Nothing in the product UI is smaller than 13px, mono labels included: small labe
 
 One vocabulary, exported from `web/src/ui/motion/presets.ts`:
 
-| Preset | Value | Use |
-| --- | --- | --- |
-| `spring.snappy` | stiffness 520, damping 40, mass 0.7 | Controls, chips |
-| `spring.gentle` | stiffness 190, damping 28, mass 1 | Surfaces, layout, the document sheet |
-| `fade.in` | 220 ms, ease-out `(0.22, 1, 0.36, 1)` | Entrances |
-| `fade.out` | 140 ms, ease-in | Exits are quicker than entrances |
-| `fade.reduced` | 120 ms linear | Every state change under reduced motion |
-| `STAGGER` | 45 ms | Lists |
-| `enter` | opacity, 10px rise, 6px blur that clears | Small elements |
-| `enterSurface` | opacity, 12px rise, no blur | Large surfaces (no animated filters on big areas) |
-| `MAX_TILT_DEG` | 4 | Card tilt toward the cursor (`LitCard`); never on the document |
+| Preset          | Value                                    | Use                                                            |
+| --------------- | ---------------------------------------- | -------------------------------------------------------------- |
+| `spring.snappy` | stiffness 520, damping 40, mass 0.7      | Controls, chips                                                |
+| `spring.gentle` | stiffness 190, damping 28, mass 1        | Surfaces, layout, the document sheet                           |
+| `fade.in`       | 220 ms, ease-out `(0.22, 1, 0.36, 1)`    | Entrances                                                      |
+| `fade.out`      | 140 ms, ease-in                          | Exits are quicker than entrances                               |
+| `fade.reduced`  | 120 ms linear                            | Every state change under reduced motion                        |
+| `STAGGER`       | 45 ms                                    | Lists                                                          |
+| `enter`         | opacity, 10px rise, 6px blur that clears | Small elements                                                 |
+| `enterSurface`  | opacity, 12px rise, no blur              | Large surfaces (no animated filters on big areas)              |
+| `MAX_TILT_DEG`  | 4                                        | Card tilt toward the cursor (`LitCard`); never on the document |
 
 - **Continuity.** The document sheet (`DocumentSheet`) carries `layoutId="document-sheet"` and the routes share one `LayoutGroup`, so the sheet travels Home → Shield → Results while routes cross-fade (`routeFade`).
 - **Numbers.** React Bits `CountUp` counts up once on entering the viewport.
@@ -122,13 +122,13 @@ Chrome's on-device model shares the GPU with WebGL, so these are non-negotiable.
 
 ### Measured on 26 Nov 2026 (MacBook Air M3, Chrome, production build via `vite preview`)
 
-| Check | Result |
-| --- | --- |
-| Lighthouse desktop, two runs | Performance 100, Accessibility 100, Best practices 100, SEO 100; CLS 0; LCP 0.6–0.7 s; TBT 0 ms |
-| Lighthouse mobile (default throttling), two runs | Performance 93–94, Accessibility 100, Best practices 100, SEO 100; CLS 0; LCP 2.8–2.9 s; TBT 40–50 ms |
-| `scripts/fx-check.mjs` (dev server, headless Chrome, 1440px) | 60 fps over 5 s with the demo looping and WebGL drawing; 95th percentile frame 17.6 ms; 0 frames over 25 ms; layout shift 0 over a full loop |
-| WebGL pause | 0 frames drawn in 2 s with the busy signal up; resumed after; 0 frames while the tab was hidden |
-| Airlock section, one full 13 s loop in view (1440 px and 390 px) | Layout shift 0 at both widths; 60 fps; one frame over 25 ms at 1440 px, none at 390 px |
+| Check                                                            | Result                                                                                                                                       |
+| ---------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------- |
+| Lighthouse desktop, two runs                                     | Performance 100, Accessibility 100, Best practices 100, SEO 100; CLS 0; LCP 0.6–0.7 s; TBT 0 ms                                              |
+| Lighthouse mobile (default throttling), two runs                 | Performance 93–94, Accessibility 100, Best practices 100, SEO 100; CLS 0; LCP 2.8–2.9 s; TBT 40–50 ms                                        |
+| `scripts/fx-check.mjs` (dev server, headless Chrome, 1440px)     | 60 fps over 5 s with the demo looping and WebGL drawing; 95th percentile frame 17.6 ms; 0 frames over 25 ms; layout shift 0 over a full loop |
+| WebGL pause                                                      | 0 frames drawn in 2 s with the busy signal up; resumed after; 0 frames while the tab was hidden                                              |
+| Airlock section, one full 13 s loop in view (1440 px and 390 px) | Layout shift 0 at both widths; 60 fps; one frame over 25 ms at 1440 px, none at 390 px                                                       |
 
 Not measured: frame rate during a real masking run (the Shield screen does not exist yet), and the pause during a real Gemini Nano call (headless Chrome has no on-device model). `/lab/design` has a "Run one real on-device call" button and a live frame counter for checking that by hand.
 
@@ -138,161 +138,161 @@ Generated by `node web/scripts/design-contrast.mjs` from `palette.ts`. Text need
 
 #### Dark (default) theme
 
-| Pair | Foreground | Background | Ratio | Needs | Result |
-| --- | --- | --- | --- | --- | --- |
-| Primary text on bg-base | `#ECEEF0` | `#07080A` | 17.23:1 | 4.5:1 | Pass |
-| Primary text on surface-raised | `#ECEEF0` | `#0E1013` | 16.38:1 | 4.5:1 | Pass |
-| Primary text on surface-overlay | `#ECEEF0` | `#15181C` | 15.31:1 | 4.5:1 | Pass |
-| Secondary text on bg-base | `#9BA1A8` | `#07080A` | 7.69:1 | 4.5:1 | Pass |
-| Secondary text on surface-raised | `#9BA1A8` | `#0E1013` | 7.31:1 | 4.5:1 | Pass |
-| Secondary text on surface-overlay | `#9BA1A8` | `#15181C` | 6.83:1 | 4.5:1 | Pass |
-| Tertiary text on bg-base | `#7D838B` | `#07080A` | 5.24:1 | 4.5:1 | Pass |
-| Tertiary text on surface-raised | `#7D838B` | `#0E1013` | 4.98:1 | 4.5:1 | Pass |
-| Tertiary text on surface-overlay | `#7D838B` | `#15181C` | 4.66:1 | 4.5:1 | Pass |
-| On-device label on bg-base | `#3DDBB4` | `#07080A` | 11.44:1 | 4.5:1 | Pass |
-| On-device label on surface-raised | `#3DDBB4` | `#0E1013` | 10.88:1 | 4.5:1 | Pass |
-| On-device label on surface-overlay | `#3DDBB4` | `#15181C` | 10.17:1 | 4.5:1 | Pass |
-| Cloud label on bg-base | `#7C93B8` | `#07080A` | 6.41:1 | 4.5:1 | Pass |
-| Cloud label on surface-raised | `#7C93B8` | `#0E1013` | 6.10:1 | 4.5:1 | Pass |
-| Cloud label on surface-overlay | `#7C93B8` | `#15181C` | 5.70:1 | 4.5:1 | Pass |
-| High severity on bg-base | `#F0645A` | `#07080A` | 6.37:1 | 4.5:1 | Pass |
-| High severity on surface-raised | `#F0645A` | `#0E1013` | 6.06:1 | 4.5:1 | Pass |
-| High severity on surface-overlay | `#F0645A` | `#15181C` | 5.66:1 | 4.5:1 | Pass |
-| Medium severity on bg-base | `#F2A65A` | `#07080A` | 9.90:1 | 4.5:1 | Pass |
-| Medium severity on surface-raised | `#F2A65A` | `#0E1013` | 9.42:1 | 4.5:1 | Pass |
-| Medium severity on surface-overlay | `#F2A65A` | `#15181C` | 8.80:1 | 4.5:1 | Pass |
-| Low severity on bg-base | `#9BA1A8` | `#07080A` | 7.69:1 | 4.5:1 | Pass |
-| Low severity on surface-raised | `#9BA1A8` | `#0E1013` | 7.31:1 | 4.5:1 | Pass |
-| Low severity on surface-overlay | `#9BA1A8` | `#15181C` | 6.83:1 | 4.5:1 | Pass |
-| Focus ring on bg-base | `#3DDBB4` | `#07080A` | 11.44:1 | 3:1 | Pass |
-| Primary button label | `#04140F` | `#3DDBB4` | 10.78:1 | 4.5:1 | Pass |
-| Document text on paper | `#1A1C1E` | `#F6F3EC` | 15.42:1 | 4.5:1 | Pass |
-| Document metadata on paper | `#55595E` | `#F6F3EC` | 6.37:1 | 4.5:1 | Pass |
-| text-primary on the accent wash | `#ECEEF0` | `#0C1D1B` | 14.96:1 | 4.5:1 | Pass |
-| text-secondary on the accent wash | `#9BA1A8` | `#0C1D1B` | 6.67:1 | 4.5:1 | Pass |
-| text-tertiary on the accent wash | `#7D838B` | `#0C1D1B` | 4.55:1 | 4.5:1 | Pass |
-| accent-ink on the accent wash | `#3DDBB4` | `#0C1D1B` | 9.93:1 | 4.5:1 | Pass |
-| cloud-ink on the accent wash | `#7C93B8` | `#0C1D1B` | 5.57:1 | 4.5:1 | Pass |
-| text-primary on the cloud wash | `#ECEEF0` | `#15191F` | 15.16:1 | 4.5:1 | Pass |
-| text-secondary on the cloud wash | `#9BA1A8` | `#15191F` | 6.77:1 | 4.5:1 | Pass |
-| text-tertiary on the cloud wash | `#7D838B` | `#15191F` | 4.61:1 | 4.5:1 | Pass |
-| accent-ink on the cloud wash | `#3DDBB4` | `#15191F` | 10.07:1 | 4.5:1 | Pass |
-| cloud-ink on the cloud wash | `#7C93B8` | `#15191F` | 5.65:1 | 4.5:1 | Pass |
-| Person chip (person) label | `#6B2D1D` | `#F2DED6` | 8.02:1 | 4.5:1 | Pass |
-| Person chip on bg-base | `#F2DED6` | `#252020` | 12.40:1 | 4.5:1 | Pass |
-| Person chip on surface-raised | `#F2DED6` | `#2B2728` | 11.38:1 | 4.5:1 | Pass |
-| Person chip on surface-overlay | `#F2DED6` | `#312E30` | 10.35:1 | 4.5:1 | Pass |
-| Person chip on the accent wash | `#F2DED6` | `#29322F` | 10.18:1 | 4.5:1 | Pass |
-| Person chip on the cloud wash | `#F2DED6` | `#312F32` | 10.23:1 | 4.5:1 | Pass |
-| Organisation chip (org) label | `#5E4210` | `#F0E3C6` | 7.30:1 | 4.5:1 | Pass |
-| Organisation chip on bg-base | `#F0E3C6` | `#24221C` | 12.50:1 | 4.5:1 | Pass |
-| Organisation chip on surface-raised | `#F0E3C6` | `#2A2924` | 11.46:1 | 4.5:1 | Pass |
-| Organisation chip on surface-overlay | `#F0E3C6` | `#302F2C` | 10.52:1 | 4.5:1 | Pass |
-| Organisation chip on the accent wash | `#F0E3C6` | `#29342B` | 10.19:1 | 4.5:1 | Pass |
-| Organisation chip on the cloud wash | `#F0E3C6` | `#30302E` | 10.40:1 | 4.5:1 | Pass |
-| Address chip (address) label | `#3C4E16` | `#E0E7CF` | 7.19:1 | 4.5:1 | Pass |
-| Address chip on bg-base | `#E0E7CF` | `#20231E` | 12.50:1 | 4.5:1 | Pass |
-| Address chip on surface-raised | `#E0E7CF` | `#262A26` | 11.45:1 | 4.5:1 | Pass |
-| Address chip on surface-overlay | `#E0E7CF` | `#2C312E` | 10.40:1 | 4.5:1 | Pass |
-| Address chip on the accent wash | `#E0E7CF` | `#24352D` | 10.17:1 | 4.5:1 | Pass |
-| Address chip on the cloud wash | `#E0E7CF` | `#2C3230` | 10.27:1 | 4.5:1 | Pass |
-| ID number chip (id) label | `#2C4163` | `#DBE2ED` | 7.89:1 | 4.5:1 | Pass |
-| ID number chip on bg-base | `#DBE2ED` | `#1F2227` | 12.24:1 | 4.5:1 | Pass |
-| ID number chip on surface-raised | `#DBE2ED` | `#25292E` | 11.23:1 | 4.5:1 | Pass |
-| ID number chip on surface-overlay | `#DBE2ED` | `#2B2F36` | 10.31:1 | 4.5:1 | Pass |
-| ID number chip on the accent wash | `#DBE2ED` | `#233435` | 9.98:1 | 4.5:1 | Pass |
-| ID number chip on the cloud wash | `#DBE2ED` | `#2B3039` | 10.17:1 | 4.5:1 | Pass |
-| Contact chip (contact) label | `#473463` | `#E5DFED` | 8.31:1 | 4.5:1 | Pass |
-| Contact chip on bg-base | `#E5DFED` | `#212127` | 12.28:1 | 4.5:1 | Pass |
-| Contact chip on surface-raised | `#E5DFED` | `#27272E` | 11.38:1 | 4.5:1 | Pass |
-| Contact chip on surface-overlay | `#E5DFED` | `#2E2E36` | 10.33:1 | 4.5:1 | Pass |
-| Contact chip on the accent wash | `#E5DFED` | `#263335` | 10.02:1 | 4.5:1 | Pass |
-| Contact chip on the cloud wash | `#E5DFED` | `#2E2F39` | 10.18:1 | 4.5:1 | Pass |
-| Account chip (account) label | `#1B5047` | `#D4E9E5` | 7.26:1 | 4.5:1 | Pass |
-| Account chip on bg-base | `#D4E9E5` | `#1D2424` | 12.47:1 | 4.5:1 | Pass |
-| Account chip on surface-raised | `#D4E9E5` | `#232B2C` | 11.41:1 | 4.5:1 | Pass |
-| Account chip on surface-overlay | `#D4E9E5` | `#293134` | 10.48:1 | 4.5:1 | Pass |
-| Account chip on the accent wash | `#D4E9E5` | `#213633` | 10.11:1 | 4.5:1 | Pass |
-| Account chip on the cloud wash | `#D4E9E5` | `#293236` | 10.34:1 | 4.5:1 | Pass |
+| Pair                                 | Foreground | Background | Ratio   | Needs | Result |
+| ------------------------------------ | ---------- | ---------- | ------- | ----- | ------ |
+| Primary text on bg-base              | `#ECEEF0`  | `#07080A`  | 17.23:1 | 4.5:1 | Pass   |
+| Primary text on surface-raised       | `#ECEEF0`  | `#0E1013`  | 16.38:1 | 4.5:1 | Pass   |
+| Primary text on surface-overlay      | `#ECEEF0`  | `#15181C`  | 15.31:1 | 4.5:1 | Pass   |
+| Secondary text on bg-base            | `#9BA1A8`  | `#07080A`  | 7.69:1  | 4.5:1 | Pass   |
+| Secondary text on surface-raised     | `#9BA1A8`  | `#0E1013`  | 7.31:1  | 4.5:1 | Pass   |
+| Secondary text on surface-overlay    | `#9BA1A8`  | `#15181C`  | 6.83:1  | 4.5:1 | Pass   |
+| Tertiary text on bg-base             | `#7D838B`  | `#07080A`  | 5.24:1  | 4.5:1 | Pass   |
+| Tertiary text on surface-raised      | `#7D838B`  | `#0E1013`  | 4.98:1  | 4.5:1 | Pass   |
+| Tertiary text on surface-overlay     | `#7D838B`  | `#15181C`  | 4.66:1  | 4.5:1 | Pass   |
+| On-device label on bg-base           | `#3DDBB4`  | `#07080A`  | 11.44:1 | 4.5:1 | Pass   |
+| On-device label on surface-raised    | `#3DDBB4`  | `#0E1013`  | 10.88:1 | 4.5:1 | Pass   |
+| On-device label on surface-overlay   | `#3DDBB4`  | `#15181C`  | 10.17:1 | 4.5:1 | Pass   |
+| Cloud label on bg-base               | `#7C93B8`  | `#07080A`  | 6.41:1  | 4.5:1 | Pass   |
+| Cloud label on surface-raised        | `#7C93B8`  | `#0E1013`  | 6.10:1  | 4.5:1 | Pass   |
+| Cloud label on surface-overlay       | `#7C93B8`  | `#15181C`  | 5.70:1  | 4.5:1 | Pass   |
+| High severity on bg-base             | `#F0645A`  | `#07080A`  | 6.37:1  | 4.5:1 | Pass   |
+| High severity on surface-raised      | `#F0645A`  | `#0E1013`  | 6.06:1  | 4.5:1 | Pass   |
+| High severity on surface-overlay     | `#F0645A`  | `#15181C`  | 5.66:1  | 4.5:1 | Pass   |
+| Medium severity on bg-base           | `#F2A65A`  | `#07080A`  | 9.90:1  | 4.5:1 | Pass   |
+| Medium severity on surface-raised    | `#F2A65A`  | `#0E1013`  | 9.42:1  | 4.5:1 | Pass   |
+| Medium severity on surface-overlay   | `#F2A65A`  | `#15181C`  | 8.80:1  | 4.5:1 | Pass   |
+| Low severity on bg-base              | `#9BA1A8`  | `#07080A`  | 7.69:1  | 4.5:1 | Pass   |
+| Low severity on surface-raised       | `#9BA1A8`  | `#0E1013`  | 7.31:1  | 4.5:1 | Pass   |
+| Low severity on surface-overlay      | `#9BA1A8`  | `#15181C`  | 6.83:1  | 4.5:1 | Pass   |
+| Focus ring on bg-base                | `#3DDBB4`  | `#07080A`  | 11.44:1 | 3:1   | Pass   |
+| Primary button label                 | `#04140F`  | `#3DDBB4`  | 10.78:1 | 4.5:1 | Pass   |
+| Document text on paper               | `#1A1C1E`  | `#F6F3EC`  | 15.42:1 | 4.5:1 | Pass   |
+| Document metadata on paper           | `#55595E`  | `#F6F3EC`  | 6.37:1  | 4.5:1 | Pass   |
+| text-primary on the accent wash      | `#ECEEF0`  | `#0C1D1B`  | 14.96:1 | 4.5:1 | Pass   |
+| text-secondary on the accent wash    | `#9BA1A8`  | `#0C1D1B`  | 6.67:1  | 4.5:1 | Pass   |
+| text-tertiary on the accent wash     | `#7D838B`  | `#0C1D1B`  | 4.55:1  | 4.5:1 | Pass   |
+| accent-ink on the accent wash        | `#3DDBB4`  | `#0C1D1B`  | 9.93:1  | 4.5:1 | Pass   |
+| cloud-ink on the accent wash         | `#7C93B8`  | `#0C1D1B`  | 5.57:1  | 4.5:1 | Pass   |
+| text-primary on the cloud wash       | `#ECEEF0`  | `#15191F`  | 15.16:1 | 4.5:1 | Pass   |
+| text-secondary on the cloud wash     | `#9BA1A8`  | `#15191F`  | 6.77:1  | 4.5:1 | Pass   |
+| text-tertiary on the cloud wash      | `#7D838B`  | `#15191F`  | 4.61:1  | 4.5:1 | Pass   |
+| accent-ink on the cloud wash         | `#3DDBB4`  | `#15191F`  | 10.07:1 | 4.5:1 | Pass   |
+| cloud-ink on the cloud wash          | `#7C93B8`  | `#15191F`  | 5.65:1  | 4.5:1 | Pass   |
+| Person chip (person) label           | `#6B2D1D`  | `#F2DED6`  | 8.02:1  | 4.5:1 | Pass   |
+| Person chip on bg-base               | `#F2DED6`  | `#252020`  | 12.40:1 | 4.5:1 | Pass   |
+| Person chip on surface-raised        | `#F2DED6`  | `#2B2728`  | 11.38:1 | 4.5:1 | Pass   |
+| Person chip on surface-overlay       | `#F2DED6`  | `#312E30`  | 10.35:1 | 4.5:1 | Pass   |
+| Person chip on the accent wash       | `#F2DED6`  | `#29322F`  | 10.18:1 | 4.5:1 | Pass   |
+| Person chip on the cloud wash        | `#F2DED6`  | `#312F32`  | 10.23:1 | 4.5:1 | Pass   |
+| Organisation chip (org) label        | `#5E4210`  | `#F0E3C6`  | 7.30:1  | 4.5:1 | Pass   |
+| Organisation chip on bg-base         | `#F0E3C6`  | `#24221C`  | 12.50:1 | 4.5:1 | Pass   |
+| Organisation chip on surface-raised  | `#F0E3C6`  | `#2A2924`  | 11.46:1 | 4.5:1 | Pass   |
+| Organisation chip on surface-overlay | `#F0E3C6`  | `#302F2C`  | 10.52:1 | 4.5:1 | Pass   |
+| Organisation chip on the accent wash | `#F0E3C6`  | `#29342B`  | 10.19:1 | 4.5:1 | Pass   |
+| Organisation chip on the cloud wash  | `#F0E3C6`  | `#30302E`  | 10.40:1 | 4.5:1 | Pass   |
+| Address chip (address) label         | `#3C4E16`  | `#E0E7CF`  | 7.19:1  | 4.5:1 | Pass   |
+| Address chip on bg-base              | `#E0E7CF`  | `#20231E`  | 12.50:1 | 4.5:1 | Pass   |
+| Address chip on surface-raised       | `#E0E7CF`  | `#262A26`  | 11.45:1 | 4.5:1 | Pass   |
+| Address chip on surface-overlay      | `#E0E7CF`  | `#2C312E`  | 10.40:1 | 4.5:1 | Pass   |
+| Address chip on the accent wash      | `#E0E7CF`  | `#24352D`  | 10.17:1 | 4.5:1 | Pass   |
+| Address chip on the cloud wash       | `#E0E7CF`  | `#2C3230`  | 10.27:1 | 4.5:1 | Pass   |
+| ID number chip (id) label            | `#2C4163`  | `#DBE2ED`  | 7.89:1  | 4.5:1 | Pass   |
+| ID number chip on bg-base            | `#DBE2ED`  | `#1F2227`  | 12.24:1 | 4.5:1 | Pass   |
+| ID number chip on surface-raised     | `#DBE2ED`  | `#25292E`  | 11.23:1 | 4.5:1 | Pass   |
+| ID number chip on surface-overlay    | `#DBE2ED`  | `#2B2F36`  | 10.31:1 | 4.5:1 | Pass   |
+| ID number chip on the accent wash    | `#DBE2ED`  | `#233435`  | 9.98:1  | 4.5:1 | Pass   |
+| ID number chip on the cloud wash     | `#DBE2ED`  | `#2B3039`  | 10.17:1 | 4.5:1 | Pass   |
+| Contact chip (contact) label         | `#473463`  | `#E5DFED`  | 8.31:1  | 4.5:1 | Pass   |
+| Contact chip on bg-base              | `#E5DFED`  | `#212127`  | 12.28:1 | 4.5:1 | Pass   |
+| Contact chip on surface-raised       | `#E5DFED`  | `#27272E`  | 11.38:1 | 4.5:1 | Pass   |
+| Contact chip on surface-overlay      | `#E5DFED`  | `#2E2E36`  | 10.33:1 | 4.5:1 | Pass   |
+| Contact chip on the accent wash      | `#E5DFED`  | `#263335`  | 10.02:1 | 4.5:1 | Pass   |
+| Contact chip on the cloud wash       | `#E5DFED`  | `#2E2F39`  | 10.18:1 | 4.5:1 | Pass   |
+| Account chip (account) label         | `#1B5047`  | `#D4E9E5`  | 7.26:1  | 4.5:1 | Pass   |
+| Account chip on bg-base              | `#D4E9E5`  | `#1D2424`  | 12.47:1 | 4.5:1 | Pass   |
+| Account chip on surface-raised       | `#D4E9E5`  | `#232B2C`  | 11.41:1 | 4.5:1 | Pass   |
+| Account chip on surface-overlay      | `#D4E9E5`  | `#293134`  | 10.48:1 | 4.5:1 | Pass   |
+| Account chip on the accent wash      | `#D4E9E5`  | `#213633`  | 10.11:1 | 4.5:1 | Pass   |
+| Account chip on the cloud wash       | `#D4E9E5`  | `#293236`  | 10.34:1 | 4.5:1 | Pass   |
 
 #### Light theme
 
-| Pair | Foreground | Background | Ratio | Needs | Result |
-| --- | --- | --- | --- | --- | --- |
-| Primary text on bg-base | `#15171A` | `#E7E5E0` | 14.27:1 | 4.5:1 | Pass |
-| Primary text on surface-raised | `#15171A` | `#EEECE7` | 15.21:1 | 4.5:1 | Pass |
-| Primary text on surface-overlay | `#15171A` | `#F3F1EC` | 15.91:1 | 4.5:1 | Pass |
-| Secondary text on bg-base | `#4C525A` | `#E7E5E0` | 6.27:1 | 4.5:1 | Pass |
-| Secondary text on surface-raised | `#4C525A` | `#EEECE7` | 6.68:1 | 4.5:1 | Pass |
-| Secondary text on surface-overlay | `#4C525A` | `#F3F1EC` | 6.99:1 | 4.5:1 | Pass |
-| Tertiary text on bg-base | `#565C64` | `#E7E5E0` | 5.36:1 | 4.5:1 | Pass |
-| Tertiary text on surface-raised | `#565C64` | `#EEECE7` | 5.72:1 | 4.5:1 | Pass |
-| Tertiary text on surface-overlay | `#565C64` | `#F3F1EC` | 5.98:1 | 4.5:1 | Pass |
-| On-device label on bg-base | `#08624F` | `#E7E5E0` | 5.81:1 | 4.5:1 | Pass |
-| On-device label on surface-raised | `#08624F` | `#EEECE7` | 6.20:1 | 4.5:1 | Pass |
-| On-device label on surface-overlay | `#08624F` | `#F3F1EC` | 6.48:1 | 4.5:1 | Pass |
-| Cloud label on bg-base | `#42587A` | `#E7E5E0` | 5.74:1 | 4.5:1 | Pass |
-| Cloud label on surface-raised | `#42587A` | `#EEECE7` | 6.12:1 | 4.5:1 | Pass |
-| Cloud label on surface-overlay | `#42587A` | `#F3F1EC` | 6.40:1 | 4.5:1 | Pass |
-| High severity on bg-base | `#A8392A` | `#E7E5E0` | 5.08:1 | 4.5:1 | Pass |
-| High severity on surface-raised | `#A8392A` | `#EEECE7` | 5.42:1 | 4.5:1 | Pass |
-| High severity on surface-overlay | `#A8392A` | `#F3F1EC` | 5.67:1 | 4.5:1 | Pass |
-| Medium severity on bg-base | `#8A4F0C` | `#E7E5E0` | 5.21:1 | 4.5:1 | Pass |
-| Medium severity on surface-raised | `#8A4F0C` | `#EEECE7` | 5.55:1 | 4.5:1 | Pass |
-| Medium severity on surface-overlay | `#8A4F0C` | `#F3F1EC` | 5.81:1 | 4.5:1 | Pass |
-| Low severity on bg-base | `#5E646C` | `#E7E5E0` | 4.75:1 | 4.5:1 | Pass |
-| Low severity on surface-raised | `#5E646C` | `#EEECE7` | 5.06:1 | 4.5:1 | Pass |
-| Low severity on surface-overlay | `#5E646C` | `#F3F1EC` | 5.29:1 | 4.5:1 | Pass |
-| Focus ring on bg-base | `#08624F` | `#E7E5E0` | 5.81:1 | 3:1 | Pass |
-| Primary button label | `#04140F` | `#3DDBB4` | 10.78:1 | 4.5:1 | Pass |
-| Document text on paper | `#1A1C1E` | `#F6F3EC` | 15.42:1 | 4.5:1 | Pass |
-| Document metadata on paper | `#55595E` | `#F6F3EC` | 6.37:1 | 4.5:1 | Pass |
-| text-primary on the accent wash | `#15171A` | `#D1D9D2` | 12.46:1 | 4.5:1 | Pass |
-| text-secondary on the accent wash | `#4C525A` | `#D1D9D2` | 5.47:1 | 4.5:1 | Pass |
-| text-tertiary on the accent wash | `#565C64` | `#D1D9D2` | 4.68:1 | 4.5:1 | Pass |
-| accent-ink on the accent wash | `#08624F` | `#D1D9D2` | 5.08:1 | 4.5:1 | Pass |
-| cloud-ink on the accent wash | `#42587A` | `#D1D9D2` | 5.01:1 | 4.5:1 | Pass |
-| text-primary on the cloud wash | `#15171A` | `#D4D5D5` | 12.21:1 | 4.5:1 | Pass |
-| text-secondary on the cloud wash | `#4C525A` | `#D4D5D5` | 5.36:1 | 4.5:1 | Pass |
-| text-tertiary on the cloud wash | `#565C64` | `#D4D5D5` | 4.59:1 | 4.5:1 | Pass |
-| accent-ink on the cloud wash | `#08624F` | `#D4D5D5` | 4.97:1 | 4.5:1 | Pass |
-| cloud-ink on the cloud wash | `#42587A` | `#D4D5D5` | 4.91:1 | 4.5:1 | Pass |
-| Person chip (person) label | `#6B2D1D` | `#F2DED6` | 8.02:1 | 4.5:1 | Pass |
-| Person chip on bg-base | `#6B2D1D` | `#E6DED8` | 7.83:1 | 4.5:1 | Pass |
-| Person chip on surface-raised | `#6B2D1D` | `#ECE4DE` | 8.28:1 | 4.5:1 | Pass |
-| Person chip on surface-overlay | `#6B2D1D` | `#F0E9E2` | 8.65:1 | 4.5:1 | Pass |
-| Person chip on the accent wash | `#6B2D1D` | `#D3D4CC` | 6.97:1 | 4.5:1 | Pass |
-| Person chip on the cloud wash | `#6B2D1D` | `#D5D1CF` | 6.86:1 | 4.5:1 | Pass |
-| Organisation chip (org) label | `#5E4210` | `#F0E3C6` | 7.30:1 | 4.5:1 | Pass |
-| Organisation chip on bg-base | `#5E4210` | `#E5E0D4` | 7.05:1 | 4.5:1 | Pass |
-| Organisation chip on surface-raised | `#5E4210` | `#EBE6DA` | 7.45:1 | 4.5:1 | Pass |
-| Organisation chip on surface-overlay | `#5E4210` | `#EFEADF` | 7.74:1 | 4.5:1 | Pass |
-| Organisation chip on the accent wash | `#5E4210` | `#D2D5C8` | 6.23:1 | 4.5:1 | Pass |
-| Organisation chip on the cloud wash | `#5E4210` | `#D5D2CB` | 6.15:1 | 4.5:1 | Pass |
-| Address chip (address) label | `#3C4E16` | `#E0E7CF` | 7.19:1 | 4.5:1 | Pass |
-| Address chip on bg-base | `#3C4E16` | `#E1E1D6` | 6.95:1 | 4.5:1 | Pass |
-| Address chip on surface-raised | `#3C4E16` | `#E7E7DC` | 7.35:1 | 4.5:1 | Pass |
-| Address chip on surface-overlay | `#3C4E16` | `#EBECE1` | 7.68:1 | 4.5:1 | Pass |
-| Address chip on the accent wash | `#3C4E16` | `#CED7CA` | 6.19:1 | 4.5:1 | Pass |
-| Address chip on the cloud wash | `#3C4E16` | `#D0D3CD` | 6.05:1 | 4.5:1 | Pass |
-| ID number chip (id) label | `#2C4163` | `#DBE2ED` | 7.89:1 | 4.5:1 | Pass |
-| ID number chip on bg-base | `#2C4163` | `#DFE0DF` | 7.76:1 | 4.5:1 | Pass |
-| ID number chip on surface-raised | `#2C4163` | `#E5E6E5` | 8.21:1 | 4.5:1 | Pass |
-| ID number chip on surface-overlay | `#2C4163` | `#EAEAE9` | 8.54:1 | 4.5:1 | Pass |
-| ID number chip on the accent wash | `#2C4163` | `#CDD5D3` | 6.88:1 | 4.5:1 | Pass |
-| ID number chip on the cloud wash | `#2C4163` | `#CFD2D5` | 6.77:1 | 4.5:1 | Pass |
-| Contact chip (contact) label | `#473463` | `#E5DFED` | 8.31:1 | 4.5:1 | Pass |
-| Contact chip on bg-base | `#473463` | `#E2DFDF` | 8.18:1 | 4.5:1 | Pass |
-| Contact chip on surface-raised | `#473463` | `#E8E5E5` | 8.65:1 | 4.5:1 | Pass |
-| Contact chip on surface-overlay | `#473463` | `#ECE9E9` | 8.97:1 | 4.5:1 | Pass |
-| Contact chip on the accent wash | `#473463` | `#CFD4D3` | 7.22:1 | 4.5:1 | Pass |
-| Contact chip on the cloud wash | `#473463` | `#D2D1D5` | 7.13:1 | 4.5:1 | Pass |
-| Account chip (account) label | `#1B5047` | `#D4E9E5` | 7.26:1 | 4.5:1 | Pass |
-| Account chip on bg-base | `#1B5047` | `#DEE2DC` | 7.01:1 | 4.5:1 | Pass |
-| Account chip on surface-raised | `#1B5047` | `#E4E8E2` | 7.41:1 | 4.5:1 | Pass |
-| Account chip on surface-overlay | `#1B5047` | `#E8ECE7` | 7.69:1 | 4.5:1 | Pass |
-| Account chip on the accent wash | `#1B5047` | `#CBD7D0` | 6.20:1 | 4.5:1 | Pass |
-| Account chip on the cloud wash | `#1B5047` | `#CDD4D3` | 6.11:1 | 4.5:1 | Pass |
+| Pair                                 | Foreground | Background | Ratio   | Needs | Result |
+| ------------------------------------ | ---------- | ---------- | ------- | ----- | ------ |
+| Primary text on bg-base              | `#15171A`  | `#E7E5E0`  | 14.27:1 | 4.5:1 | Pass   |
+| Primary text on surface-raised       | `#15171A`  | `#EEECE7`  | 15.21:1 | 4.5:1 | Pass   |
+| Primary text on surface-overlay      | `#15171A`  | `#F3F1EC`  | 15.91:1 | 4.5:1 | Pass   |
+| Secondary text on bg-base            | `#4C525A`  | `#E7E5E0`  | 6.27:1  | 4.5:1 | Pass   |
+| Secondary text on surface-raised     | `#4C525A`  | `#EEECE7`  | 6.68:1  | 4.5:1 | Pass   |
+| Secondary text on surface-overlay    | `#4C525A`  | `#F3F1EC`  | 6.99:1  | 4.5:1 | Pass   |
+| Tertiary text on bg-base             | `#565C64`  | `#E7E5E0`  | 5.36:1  | 4.5:1 | Pass   |
+| Tertiary text on surface-raised      | `#565C64`  | `#EEECE7`  | 5.72:1  | 4.5:1 | Pass   |
+| Tertiary text on surface-overlay     | `#565C64`  | `#F3F1EC`  | 5.98:1  | 4.5:1 | Pass   |
+| On-device label on bg-base           | `#08624F`  | `#E7E5E0`  | 5.81:1  | 4.5:1 | Pass   |
+| On-device label on surface-raised    | `#08624F`  | `#EEECE7`  | 6.20:1  | 4.5:1 | Pass   |
+| On-device label on surface-overlay   | `#08624F`  | `#F3F1EC`  | 6.48:1  | 4.5:1 | Pass   |
+| Cloud label on bg-base               | `#42587A`  | `#E7E5E0`  | 5.74:1  | 4.5:1 | Pass   |
+| Cloud label on surface-raised        | `#42587A`  | `#EEECE7`  | 6.12:1  | 4.5:1 | Pass   |
+| Cloud label on surface-overlay       | `#42587A`  | `#F3F1EC`  | 6.40:1  | 4.5:1 | Pass   |
+| High severity on bg-base             | `#A8392A`  | `#E7E5E0`  | 5.08:1  | 4.5:1 | Pass   |
+| High severity on surface-raised      | `#A8392A`  | `#EEECE7`  | 5.42:1  | 4.5:1 | Pass   |
+| High severity on surface-overlay     | `#A8392A`  | `#F3F1EC`  | 5.67:1  | 4.5:1 | Pass   |
+| Medium severity on bg-base           | `#8A4F0C`  | `#E7E5E0`  | 5.21:1  | 4.5:1 | Pass   |
+| Medium severity on surface-raised    | `#8A4F0C`  | `#EEECE7`  | 5.55:1  | 4.5:1 | Pass   |
+| Medium severity on surface-overlay   | `#8A4F0C`  | `#F3F1EC`  | 5.81:1  | 4.5:1 | Pass   |
+| Low severity on bg-base              | `#5E646C`  | `#E7E5E0`  | 4.75:1  | 4.5:1 | Pass   |
+| Low severity on surface-raised       | `#5E646C`  | `#EEECE7`  | 5.06:1  | 4.5:1 | Pass   |
+| Low severity on surface-overlay      | `#5E646C`  | `#F3F1EC`  | 5.29:1  | 4.5:1 | Pass   |
+| Focus ring on bg-base                | `#08624F`  | `#E7E5E0`  | 5.81:1  | 3:1   | Pass   |
+| Primary button label                 | `#04140F`  | `#3DDBB4`  | 10.78:1 | 4.5:1 | Pass   |
+| Document text on paper               | `#1A1C1E`  | `#F6F3EC`  | 15.42:1 | 4.5:1 | Pass   |
+| Document metadata on paper           | `#55595E`  | `#F6F3EC`  | 6.37:1  | 4.5:1 | Pass   |
+| text-primary on the accent wash      | `#15171A`  | `#D1D9D2`  | 12.46:1 | 4.5:1 | Pass   |
+| text-secondary on the accent wash    | `#4C525A`  | `#D1D9D2`  | 5.47:1  | 4.5:1 | Pass   |
+| text-tertiary on the accent wash     | `#565C64`  | `#D1D9D2`  | 4.68:1  | 4.5:1 | Pass   |
+| accent-ink on the accent wash        | `#08624F`  | `#D1D9D2`  | 5.08:1  | 4.5:1 | Pass   |
+| cloud-ink on the accent wash         | `#42587A`  | `#D1D9D2`  | 5.01:1  | 4.5:1 | Pass   |
+| text-primary on the cloud wash       | `#15171A`  | `#D4D5D5`  | 12.21:1 | 4.5:1 | Pass   |
+| text-secondary on the cloud wash     | `#4C525A`  | `#D4D5D5`  | 5.36:1  | 4.5:1 | Pass   |
+| text-tertiary on the cloud wash      | `#565C64`  | `#D4D5D5`  | 4.59:1  | 4.5:1 | Pass   |
+| accent-ink on the cloud wash         | `#08624F`  | `#D4D5D5`  | 4.97:1  | 4.5:1 | Pass   |
+| cloud-ink on the cloud wash          | `#42587A`  | `#D4D5D5`  | 4.91:1  | 4.5:1 | Pass   |
+| Person chip (person) label           | `#6B2D1D`  | `#F2DED6`  | 8.02:1  | 4.5:1 | Pass   |
+| Person chip on bg-base               | `#6B2D1D`  | `#E6DED8`  | 7.83:1  | 4.5:1 | Pass   |
+| Person chip on surface-raised        | `#6B2D1D`  | `#ECE4DE`  | 8.28:1  | 4.5:1 | Pass   |
+| Person chip on surface-overlay       | `#6B2D1D`  | `#F0E9E2`  | 8.65:1  | 4.5:1 | Pass   |
+| Person chip on the accent wash       | `#6B2D1D`  | `#D3D4CC`  | 6.97:1  | 4.5:1 | Pass   |
+| Person chip on the cloud wash        | `#6B2D1D`  | `#D5D1CF`  | 6.86:1  | 4.5:1 | Pass   |
+| Organisation chip (org) label        | `#5E4210`  | `#F0E3C6`  | 7.30:1  | 4.5:1 | Pass   |
+| Organisation chip on bg-base         | `#5E4210`  | `#E5E0D4`  | 7.05:1  | 4.5:1 | Pass   |
+| Organisation chip on surface-raised  | `#5E4210`  | `#EBE6DA`  | 7.45:1  | 4.5:1 | Pass   |
+| Organisation chip on surface-overlay | `#5E4210`  | `#EFEADF`  | 7.74:1  | 4.5:1 | Pass   |
+| Organisation chip on the accent wash | `#5E4210`  | `#D2D5C8`  | 6.23:1  | 4.5:1 | Pass   |
+| Organisation chip on the cloud wash  | `#5E4210`  | `#D5D2CB`  | 6.15:1  | 4.5:1 | Pass   |
+| Address chip (address) label         | `#3C4E16`  | `#E0E7CF`  | 7.19:1  | 4.5:1 | Pass   |
+| Address chip on bg-base              | `#3C4E16`  | `#E1E1D6`  | 6.95:1  | 4.5:1 | Pass   |
+| Address chip on surface-raised       | `#3C4E16`  | `#E7E7DC`  | 7.35:1  | 4.5:1 | Pass   |
+| Address chip on surface-overlay      | `#3C4E16`  | `#EBECE1`  | 7.68:1  | 4.5:1 | Pass   |
+| Address chip on the accent wash      | `#3C4E16`  | `#CED7CA`  | 6.19:1  | 4.5:1 | Pass   |
+| Address chip on the cloud wash       | `#3C4E16`  | `#D0D3CD`  | 6.05:1  | 4.5:1 | Pass   |
+| ID number chip (id) label            | `#2C4163`  | `#DBE2ED`  | 7.89:1  | 4.5:1 | Pass   |
+| ID number chip on bg-base            | `#2C4163`  | `#DFE0DF`  | 7.76:1  | 4.5:1 | Pass   |
+| ID number chip on surface-raised     | `#2C4163`  | `#E5E6E5`  | 8.21:1  | 4.5:1 | Pass   |
+| ID number chip on surface-overlay    | `#2C4163`  | `#EAEAE9`  | 8.54:1  | 4.5:1 | Pass   |
+| ID number chip on the accent wash    | `#2C4163`  | `#CDD5D3`  | 6.88:1  | 4.5:1 | Pass   |
+| ID number chip on the cloud wash     | `#2C4163`  | `#CFD2D5`  | 6.77:1  | 4.5:1 | Pass   |
+| Contact chip (contact) label         | `#473463`  | `#E5DFED`  | 8.31:1  | 4.5:1 | Pass   |
+| Contact chip on bg-base              | `#473463`  | `#E2DFDF`  | 8.18:1  | 4.5:1 | Pass   |
+| Contact chip on surface-raised       | `#473463`  | `#E8E5E5`  | 8.65:1  | 4.5:1 | Pass   |
+| Contact chip on surface-overlay      | `#473463`  | `#ECE9E9`  | 8.97:1  | 4.5:1 | Pass   |
+| Contact chip on the accent wash      | `#473463`  | `#CFD4D3`  | 7.22:1  | 4.5:1 | Pass   |
+| Contact chip on the cloud wash       | `#473463`  | `#D2D1D5`  | 7.13:1  | 4.5:1 | Pass   |
+| Account chip (account) label         | `#1B5047`  | `#D4E9E5`  | 7.26:1  | 4.5:1 | Pass   |
+| Account chip on bg-base              | `#1B5047`  | `#DEE2DC`  | 7.01:1  | 4.5:1 | Pass   |
+| Account chip on surface-raised       | `#1B5047`  | `#E4E8E2`  | 7.41:1  | 4.5:1 | Pass   |
+| Account chip on surface-overlay      | `#1B5047`  | `#E8ECE7`  | 7.69:1  | 4.5:1 | Pass   |
+| Account chip on the accent wash      | `#1B5047`  | `#CBD7D0`  | 6.20:1  | 4.5:1 | Pass   |
+| Account chip on the cloud wash       | `#1B5047`  | `#CDD4D3`  | 6.11:1  | 4.5:1 | Pass   |
 
 ## 6. Third-party components
 
@@ -319,6 +319,7 @@ Issues found in the screenshots and fixed:
     - The decrypt's exit was taken out of flow.
 
     All three now hold their position; CLS is 0.
+
 11. axe caught the original name mid-fade at low contrast. The swap is now a cut inside one grid cell, and the chip scales in at full opacity.
 12. At 1024px the hero's two buttons wrapped onto separate rows. The hero now uses equal columns from 1024px and the 5:6 split from 1280px.
 13. Frame tracing of the hero → Shield navigation showed the morph running, but the document text stretched while the sheet changed size. The sheet's content now has its own layout node, so motion corrects the scale.
@@ -344,8 +345,8 @@ Fixed after the 5A design review (27 Nov 2026):
 Code: `web/src/ui/screens` (screens), `web/src/ui/session` (open reviews, saving and reopening, error copy, file reading; no React in the pure modules). A review lives in this tab's memory until it finishes (`session/store.ts`), so an unfinished one shows a designed "no longer open" state after a reload. When it finishes, the raw text, the entity map and the ledger are saved on this device only (IndexedDB, `core/localStore.ts`), and the masked review goes to Firestore after a leak scan (`core/cloudStore.ts`): title (document type and date), shield level, masked text, quick read, deep review, receipt counts and prompt versions. If the browser blocks IndexedDB, a strip in the offline banner's style says the review stays open only in this tab, and everything keeps working in memory.
 
 - **Start (`/start`).** The paper sheet holds the paste area and the drop zone (dashed accent outline and "Drop to read it on this device" while dragging). "Try a sample contract" opens a menu of the five samples and the hidden-instruction test contract. First visit only: a one-step panel to download Gemini Nano, with progress, or "Continue with Basic shield". Opening Start preloads the other screens, so the flow survives the network dropping afterwards.
-- **Shield (`/shield/:id`).** Once the review has started, the screen is titled "Masking confirmed" and explains that the masking is locked, with Start over. A slim rail ("Section 2 of 3, on this device") with a moving segment and a seconds counter, so 15 to 60 seconds of masking never looks frozen. Each section appears as soon as it is masked; its values sweep, then scramble into chips in reading order, 70 ms apart. After masking: chips with a tooltip of the original value and a popover to unmask or change type; unmasked values with a dotted underline; possible names with a dashed outline; "Mask this" (or "m") on any selection. Side panel (a drawer below 1024 px): shield badge, the CountUp count line, possible names with one-click Mask or Ignore, groups with switches, and "Mask dates" / "Mask amounts". The quick read's on-device progress shows in the action bar.
-- **Results (`/review/:id`).** The document with flagged clauses highlighted by severity on the left, the analysis on the right; tabs below 1024 px. Quick read card (type, parties, date timeline, amounts table, obligations, watch-outs, route badge), then the deep review in every state: not started, confirming, working with elapsed time, busy with a countdown, daily limit with the lite review offered, slow, offline, failed with a retry, and the result. Hidden-instruction flags (`core/injection.ts`) get their own red-bordered card, "Hidden instruction found in this contract". "Show in document" switches to the document, scrolls and pulses the clause. Chat sits at the bottom.
+- **Shield (`/shield/:id`).** Once the review has started, the screen is titled "Masking confirmed" and explains that the masking is locked, with Start over. A slim rail ("Section 2 of 3, on this device") with a moving segment and a seconds counter, so 15 to 60 seconds of masking never looks frozen. Each section appears as soon as it is masked; its values sweep, then scramble into chips in reading order, 70 ms apart. After masking: chips with a tooltip of the original value and a popover to unmask or change type; unmasked values with a dotted underline; possible names with a dashed outline; "Mask this" (or "m") on any selection. Side panel (a drawer below 1024 px): shield badge, the CountUp count line, possible names, masked by default and listed with one-click Unmask (Mask again after unmasking); in a Basic shield, "Looks right, continue" first lists any name still visible, with "Mask these" as the default and "Send anyway", groups with switches, and "Mask dates" / "Mask amounts". The quick read's on-device progress shows in the action bar.
+- **Results (`/review/:id`).** The document with flagged clauses highlighted by severity on the left, the analysis on the right; tabs below 1024 px. Quick read card (type, parties, date timeline, amounts table, obligations, watch-outs, route badge), then the deep review in every state: not started, confirming, working with elapsed time, busy with a countdown, daily limit with the lite review offered, slow, offline, failed with a retry, and the result. Hidden-instruction flags get their own red-bordered card only when the deterministic detector (`core/injection.ts`) found the same sentence, "Hidden instruction found in this contract". "Show in document" switches to the document, scrolls and pulses the clause. Chat sits at the bottom.
 - **The airlock dialog.** First the two zones, This device and Cloud, with the exact masked prompt colour-coded by part, the character counts and the withheld chips. On "Send masked text" the same dialog plays `AirlockCrossing` from the pipeline: out through the leak check (`prepared` → `reviewing`, 3.1 s), a calm working line with elapsed seconds, then back (`answered` → `restored`) with the answer's placeholders turning into the real values on the device, and it closes. The header text follows the stage, not the pipeline, so an instant replay never says "the answer is back" while the packet is still leaving. Offline, there is no crossing: the lite review runs on the device.
 - **Receipt.** A drawer from "Privacy receipt": four headline numbers counted up from the ledger, every step with mode, route, model and time, each cloud payload exactly as sent and colour-coded by part, copy and download (.txt).
 - **History (`/history`).** The saved reviews (Firestore, newest first) as a staggered list with severity counts, an empty state drawn from chip shapes, and "Delete everything" behind a typed confirmation: it wipes this device's store, deletes every saved review, then signs the anonymous user out and in again.

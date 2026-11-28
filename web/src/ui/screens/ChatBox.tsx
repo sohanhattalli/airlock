@@ -3,6 +3,7 @@ import { useId, useState } from 'react';
 import { cn } from '../lib/cn';
 import { Button } from '../primitives/Button';
 import { CLOUD_OFF, cloudActivity, explainError, type CloudActivity } from '../session/errors';
+import { namesLeftVisible } from '../../core/nameCandidates';
 import { chatFor, type Session } from '../session/store';
 
 const SUGGESTED = [
@@ -22,6 +23,8 @@ export function ChatBox({ session, online }: { session: Session; online: boolean
   // The failed question is kept so Retry can send it again; a failed question uses no turn.
   const [error, setError] = useState<{ error: unknown; since: string; q: string } | null>(null);
   const fieldId = useId();
+  // Basic shield: names in the question that the masking would leave visible, waiting for a choice.
+  const [nameCheck, setNameCheck] = useState<{ q: string; names: string[] } | null>(null);
   const max = session.services.config.maxChatTurns();
   const used = log.length;
   const cloudOff = !session.services.config.cloudEnabled();
@@ -33,10 +36,19 @@ export function ChatBox({ session, online }: { session: Session; online: boolean
         ? `This chat has reached its limit of ${max} questions.`
         : null;
 
-  const ask = async (q: string) => {
+  const ask = async (q: string, sendAsWritten = false) => {
     const text = q.trim();
     const chat = chatFor(session);
     if (!text || !chat || reason || streaming) return;
+    const state = session.pipeline.getState();
+    if (!sendAsWritten && state.status === 'done' && state.doc.map.shieldLevel === 'basic') {
+      const names = namesLeftVisible(text, state.doc.map);
+      if (names.length > 0) {
+        setNameCheck({ q: text, names });
+        return;
+      }
+    }
+    setNameCheck(null);
     setError(null);
     const since = new Date().toISOString();
     setStreaming({ q: text, a: '' });
@@ -128,6 +140,33 @@ export function ChatBox({ session, online }: { session: Session; online: boolean
         </Button>
       </form>
       {reason && <p className="mt-2 text-caption text-fg-2">{reason}</p>}
+      {nameCheck && (
+        <div role="alert" className="mt-3 rounded-control border border-sev-medium/50 px-3 py-2.5">
+          <p className="text-caption font-medium text-fg">
+            These look like names and are not masked: {nameCheck.names.join(', ')}
+          </p>
+          <p className="mt-0.5 text-caption text-fg-2">
+            Without the on-device model Airlock cannot check them. Sending the question now would
+            send them to the cloud as written.
+          </p>
+          <div className="mt-2.5 flex flex-wrap gap-2">
+            <Button
+              size="sm"
+              variant="primary"
+              autoFocus
+              onClick={() => {
+                setNameCheck(null);
+                document.getElementById(fieldId)?.focus();
+              }}
+            >
+              Edit question
+            </Button>
+            <Button size="sm" variant="ghost" onClick={() => void ask(nameCheck.q, true)}>
+              Send anyway
+            </Button>
+          </div>
+        </div>
+      )}
       {error !== null && (
         <ChatError
           error={error.error}

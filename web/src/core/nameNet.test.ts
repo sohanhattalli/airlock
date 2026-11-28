@@ -168,7 +168,7 @@ describe('the safety net end to end', () => {
     ).toBe(true);
   });
 
-  it('shows unconfirmed candidates as possible names, unmasked, until the person masks them', async () => {
+  it('masks unconfirmed candidates by default, lists them, and lets the person unmask one', async () => {
     const fake = fakeGateway(responder(f, ['Helen Achterberg'], () => 'no'));
     const p = createPipeline({
       gateway: fake.gateway,
@@ -179,12 +179,15 @@ describe('the safety net end to end', () => {
     const s = p.getState() as Extract<PipelineState, { status: 'awaitingShieldReview' }>;
     expect(s.doc.possibleNames.map((c) => c.text)).toEqual(['Helen Achterberg']);
     expect(s.doc.possibleNames[0]!.sentence).toMatch(/coordinated by Helen Achterberg/);
-    expect(s.doc.maskedText).toContain('Helen Achterberg');
-    const { addUserEntity } = await import('./entityMap');
-    p.updateMap(addUserEntity(s.doc.map, 'Helen Achterberg', 'PERSON'));
+    const helen = s.doc.map.entities.find((e) => e.value === 'Helen Achterberg')!;
+    expect(helen).toMatchObject({ type: 'PERSON', enabled: true, suspected: true });
+    expect(s.doc.maskedText).not.toContain('Helen Achterberg');
+    const { toggleEntity } = await import('./entityMap');
+    p.updateMap(toggleEntity(s.doc.map, helen.id));
     const after = p.getState() as typeof s;
-    expect(after.doc.possibleNames).toEqual([]);
-    expect(after.doc.maskedText).not.toContain('Helen Achterberg');
+    // Still listed, so it can be masked again; now sent as written.
+    expect(after.doc.possibleNames.map((c) => c.text)).toEqual(['Helen Achterberg']);
+    expect(after.doc.maskedText).toContain('Helen Achterberg');
   });
 
   it('stops asking when the on-device model is unavailable, and keeps every candidate as possible', async () => {

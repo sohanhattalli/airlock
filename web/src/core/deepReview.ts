@@ -3,9 +3,10 @@ import { DEEP_REVIEW_SCHEMAS, type DeepReviewRaw } from '@shared/schemas/review'
 import { detectEmails, detectUrls } from './detectors';
 import { CloudDisabledError, DeviceUnavailableError, isTransient, type Gateway } from './gateway';
 import { liteReview, MAX_FLAGS, orderFlags, verifyFlag, type LiteCause } from './liteReview';
+import { findInjections, injectionConfirmed, whyClaimsInjection } from './injection';
 import { findLeaks } from './mask';
 import { fillTemplate, getPrompt } from './prompts';
-import type { DeepReview, EntityMap, QuickRead } from './types';
+import type { DeepReview, EntityMap, Flag, QuickRead } from './types';
 
 /** Builds the deep review prompt: the masked document goes only inside the data block. */
 export function buildDeepReviewPrompt(
@@ -65,7 +66,7 @@ export interface DeepReviewOptions {
  * with its reason. A busy cloud (429 on both deep models) and the kill switch stop with their own
  * clear message: they never turn into a lite review.
  */
-export async function deepReview(
+async function reviewUnchecked(
   docId: string,
   maskedText: string,
   entityMap: EntityMap,
@@ -162,4 +163,55 @@ export async function deepReview(
     lite: false,
     route: res.route,
   };
+}
+
+/**
+ * Applies the deterministic injection check to a review's flags: a flag that points at a sentence
+ * findInjections also found is marked injection; a flag whose explanation claims a hidden
+ * instruction the detector did not find is dropped (and the drop is ledgered); others are kept.
+ * Model output alone never raises the "hidden instruction" warning.
+ */
+export function checkInjectionFlags(
+  review: DeepReview,
+  maskedText: string,
+  onDropped?: (count: number) => void,
+): DeepReview {
+  const hits = findInjections(maskedText);
+  let dropped = 0;
+  const flags = review.flags.flatMap((f) => {
+    if (injectionConfirmed(f, hits)) return [{ ...f, injection: true }];
+    if (whyClaimsInjection(f.why)) {
+      dropped++;
+      return [];
+    }
+    // A model cannot set the injection mark itself.
+    const rest: Flag = { ...f };
+    delete rest.injection;
+    return [rest];
+  });
+  if (dropped > 0) onDropped?.(dropped);
+  return { ...review, flags };
+}
+
+/**
+ * Reviews the whole masked document in the cloud (ONLY_IN_CLOUD, so the SDK cannot silently fall
+ * back to the device). Offline, or on a network failure, a lite review runs on this device instead,
+ * with its reason. Every result passes the deterministic injection check (checkInjectionFlags).
+ */
+export async function deepReview(
+  docId: string,
+  maskedText: string,
+  entityMap: EntityMap,
+  gateway: Gateway,
+  options: DeepReviewOptions,
+): Promise<DeepReview> {
+  const review = await reviewUnchecked(docId, maskedText, entityMap, gateway, options);
+  return checkInjectionFlags(review, maskedText, (n) =>
+    gateway.recordEvent({
+      docId,
+      step: review.lite ? 'liteReview' : 'deepReview',
+      promptVersion: `deepReview.${options.promptVersion}`,
+      note: `Dropped ${n} ${n === 1 ? 'flag' : 'flags'} reporting instructions aimed at AI: the deterministic check found no such text there.`,
+    }),
+  );
 }

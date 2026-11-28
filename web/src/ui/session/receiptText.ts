@@ -17,11 +17,27 @@ const STEP: Record<string, string> = {
 /** The step's plain name. */
 export const stepName = (step: string): string => STEP[step] ?? step;
 
-/** Which model answered: Gemini Nano on the device, the named cloud model, or a dash. */
+/**
+ * The model that answered, or for a failed or timed-out call the model that was tried: Gemini
+ * Nano on the device, the named cloud model, or both when the mode allowed either. A dash only
+ * for refusals and events, where no model was called.
+ */
 export function modelName(e: LedgerEntry): string {
   if (e.routeUsed === 'ON_DEVICE') return 'Gemini Nano';
   if (e.routeUsed === 'IN_CLOUD') return e.settings.cloudModel ?? 'Cloud model';
-  return '—';
+  if (e.kind !== 'call') return '—';
+  const cloud = e.timeout?.model ?? e.rateLimit?.model ?? e.settings.cloudModel;
+  if (e.modeRequested === 'ONLY_ON_DEVICE') return 'Gemini Nano';
+  if (e.modeRequested === 'ONLY_IN_CLOUD') return cloud ?? 'Cloud model';
+  return cloud ? `Gemini Nano or ${cloud}` : 'Gemini Nano';
+}
+
+/** How a failed call ended, briefly: "timed out", "rate limited (429)", "HTTP 500" or "failed". */
+export function failureKind(e: LedgerEntry): string {
+  if (e.timeout) return `timed out after ${Math.round(e.timeout.afterMs / 1000)} s`;
+  if (e.rateLimit) return `rate limited (${e.rateLimit.status})`;
+  const status = /\[(\d{3})\b/.exec(e.error ?? '')?.[1];
+  return status ? `HTTP ${status}` : 'failed';
 }
 
 /** A readable receipt: headline numbers, every step, then each cloud payload exactly as sent. */
@@ -59,7 +75,7 @@ export function receiptText(
       continue;
     }
     lines.push(
-      `- ${stepName(e.step)} | asked ${e.modeRequested} | ran ${e.kind === 'blocked' ? 'nowhere (blocked, nothing sent)' : (e.routeUsed ?? 'no answer')} | ${modelName(e)} | ${(e.ms / 1000).toFixed(1)} s${e.ok ? '' : ' | failed'}`,
+      `- ${stepName(e.step)} | asked ${e.modeRequested} | ran ${e.kind === 'blocked' ? 'nowhere (blocked, nothing sent)' : (e.routeUsed ?? 'no answer')} | ${e.kind === 'call' && e.routeUsed === null ? `tried ${modelName(e)}` : modelName(e)} | ${(e.ms / 1000).toFixed(1)} s${e.ok ? '' : ` | ${e.kind === 'call' ? failureKind(e) : 'failed'}`}`,
     );
   }
   const cloud = r.entries.filter((e) => e.routeUsed === 'IN_CLOUD');

@@ -184,27 +184,24 @@ describe('Shield screen', () => {
     expect(doc(id).maskedText).not.toMatch(/\bPremises\b/);
   });
 
-  it('masks or ignores a possible name in one click', async () => {
+  it('masks a possible name by default and unmasks it in one click', async () => {
     const { id } = await masked();
     const user = userEvent.setup();
     renderAt(`/shield/${id}`);
     expect(doc(id).possibleNames.map((c) => c.text)).toContain(MISSED);
-    const list = await screen.findByRole('complementary', { name: 'Masking details' });
-    const row = within(list).getByText(MISSED).closest('li')!;
-    await user.click(within(row).getByRole('button', { name: 'Ignore' }));
-    expect(within(list).queryByText(MISSED)).toBeNull();
-    expect(doc(id).map.entities.some((e) => e.value === MISSED)).toBe(false);
-  });
-
-  it('masks a possible name from the panel', async () => {
-    const { id } = await masked();
-    const user = userEvent.setup();
-    renderAt(`/shield/${id}`);
-    const list = await screen.findByRole('complementary', { name: 'Masking details' });
-    const row = within(list).getByText(MISSED).closest('li')!;
-    await user.click(within(row).getByRole('button', { name: 'Mask' }));
-    expect(doc(id).map.entities.find((e) => e.value === MISSED)).toMatchObject({ type: 'PERSON' });
-    expect(doc(id).possibleNames.some((c) => c.text === MISSED)).toBe(false);
+    expect(doc(id).maskedText).not.toContain(MISSED);
+    const panel = await screen.findByRole('complementary', { name: 'Masking details' });
+    const list = within(panel).getByRole('region', { name: /Possible names/ });
+    await user.click(within(list).getByRole('button', { name: `Unmask ${MISSED}` }));
+    expect(doc(id).map.entities.find((e) => e.value === MISSED)).toMatchObject({ enabled: false });
+    expect(doc(id).maskedText).toContain(MISSED);
+    // Still listed, so it can be masked again.
+    await user.click(within(list).getByRole('button', { name: `Mask ${MISSED}` }));
+    expect(doc(id).map.entities.find((e) => e.value === MISSED)).toMatchObject({
+      type: 'PERSON',
+      enabled: true,
+    });
+    expect(doc(id).maskedText).not.toContain(MISSED);
   });
 
   it('shows the same details-kept count as the receipt function', async () => {
@@ -485,5 +482,103 @@ describe('Copying masked text', () => {
       timeout: 3000,
     });
     expect(document.body.textContent).not.toMatch(/hidden as/);
+  });
+});
+
+describe('Basic shield name check', () => {
+  // No on-device model: masking and name checks are refused, so only the detectors run.
+  const noNano = (): Responder => {
+    const r = responder();
+    return (p, kind) =>
+      kind === 'mask' || kind === 'nameCheck' || kind === 'liteReview'
+        ? Object.assign(
+            new Error('Inference mode is ONLY_ON_DEVICE, but an on-device model is not available.'),
+            {
+              code: 'AI/unsupported',
+            },
+          )
+        : kind === 'quickRead'
+          ? { text: JSON.stringify(QR), source: IN_CLOUD }
+          : r(p, kind);
+  };
+
+  async function basicWithVisibleName() {
+    const { id } = await masked(noNano());
+    expect(doc(id).map.shieldLevel).toBe('basic');
+    // Possible names are masked by default; the person unmasks one.
+    expect(doc(id).maskedText).not.toContain(MISSED);
+    const user = userEvent.setup();
+    renderAt(`/shield/${id}`);
+    const panel = await screen.findByRole('complementary', { name: 'Masking details' });
+    const list = within(panel).getByRole('region', { name: /Possible names/ });
+    await user.click(within(list).getByRole('button', { name: `Unmask ${MISSED}` }));
+    await user.click(screen.getByRole('button', { name: 'Looks right, continue' }));
+    const dialog = await screen.findByRole('dialog', { name: /look like names/ });
+    expect(within(dialog).getByText(MISSED)).toBeInTheDocument();
+    // Nothing has gone anywhere yet.
+    expect(getSession(id)!.pipeline.getState().status).toBe('awaitingShieldReview');
+    return { id, user, dialog };
+  }
+
+  it('asks before continuing, with "Mask these" as the default', async () => {
+    const { id, user, dialog } = await basicWithVisibleName();
+    const mask = within(dialog).getByRole('button', { name: 'Mask these' });
+    expect(mask).toHaveFocus();
+    await user.click(mask);
+    expect(doc(id).maskedText).not.toContain(MISSED);
+    expect(await screen.findByText('Your review')).toBeInTheDocument();
+  });
+
+  it('sends a visible name only after an explicit "Send anyway", and records the choice', async () => {
+    const { id, user, dialog } = await basicWithVisibleName();
+    await user.click(within(dialog).getByRole('button', { name: 'Send anyway' }));
+    expect(doc(id).maskedText).toContain(MISSED);
+    expect(await screen.findByText('Your review')).toBeInTheDocument();
+    const notes = getSession(id)!
+      .services.ledger.entriesFor(id)
+      .map((e) => e.note ?? '');
+    expect(notes.some((n) => /chose "Send anyway" for 1 name-like value/.test(n))).toBe(true);
+    // The ledger note holds a count, never the name.
+    expect(notes.join(' ')).not.toContain(MISSED);
+  });
+
+  it('does not ask in a Full shield', async () => {
+    const { id } = await masked();
+    const user = userEvent.setup();
+    renderAt(`/shield/${id}`);
+    await user.click(await screen.findByRole('button', { name: 'Looks right, continue' }));
+    expect(await screen.findByText('Your review')).toBeInTheDocument();
+    expect(screen.queryByRole('dialog', { name: /look like names/ })).toBeNull();
+  });
+
+  it('checks chat questions for unmasked names before sending', async () => {
+    const r = noNano();
+    let chats = 0;
+    const counted: Responder = (p, kind) => {
+      if (kind === 'chat') {
+        chats++;
+        return { text: 'They may leave early with notice.', source: IN_CLOUD };
+      }
+      return r(p, kind);
+    };
+    const { id, session } = await masked(counted);
+    void session.pipeline.confirmShield();
+    await until(id, (s) => s.status === 'quickReadDone');
+    session.pipeline.requestDeepReview();
+    await session.pipeline.confirmDeepReview();
+    const user = userEvent.setup();
+    renderAt(`/review/${id}`);
+    await user.type(await screen.findByLabelText('Your question'), 'what if Priya Raman leaves?');
+    await user.click(screen.getByRole('button', { name: 'Send question' }));
+    const alert = await screen.findByText(/These look like names and are not masked: Priya Raman/);
+    expect(chats).toBe(0);
+    expect(screen.getByRole('button', { name: 'Edit question' })).toHaveFocus();
+    await user.click(
+      within(alert.closest('[role="alert"]') as HTMLElement).getByRole('button', {
+        name: 'Send anyway',
+      }),
+    );
+    expect(await screen.findByText('They may leave early with notice.')).toBeInTheDocument();
+    expect(chats).toBe(1);
   });
 });

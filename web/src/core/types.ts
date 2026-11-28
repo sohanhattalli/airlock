@@ -23,6 +23,11 @@ export interface Entity {
   enabled: boolean;
   /** IBANs only: whether the mod-97 check passed. For the lab report; masking ignores it. */
   checksumValid?: boolean;
+  /**
+   * A possible name from the missed-name safety net that no model confirmed. Masked by default;
+   * the Shield screen lists it so the person can unmask a false positive.
+   */
+  suspected?: boolean;
 }
 
 /** "full" when on-device extraction ran on every chunk; "basic" when only detectors ran. */
@@ -138,6 +143,11 @@ export interface Flag {
   quoteVerified: boolean;
   /** True when the model's quote was replaced by the closest real sentence (see quoteCheck.ts). */
   quoteRepaired?: boolean;
+  /**
+   * True when the flag reports an instruction aimed at AI and the deterministic detector
+   * (core/injection.ts findInjections) found that sentence too. Never set from model output alone.
+   */
+  injection?: boolean;
 }
 
 /** Result of the deep review (or the lite offline review when lite is true). */

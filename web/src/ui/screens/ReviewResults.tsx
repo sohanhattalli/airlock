@@ -7,7 +7,6 @@ import {
   OctagonAlert,
   RotateCcw,
 } from 'lucide-react';
-import { isInjectionFlag } from '../../core/injection';
 import type { DeepReview, Flag, Severity } from '../../core/types';
 import { cn } from '../lib/cn';
 import { Button } from '../primitives/Button';
@@ -40,8 +39,9 @@ export function ReviewResults({
 }) {
   const copy = useCopy();
   const indexed = review.flags.map((f, i) => ({ f, i }));
-  const injections = indexed.filter(({ f }) => isInjectionFlag(f));
-  const others = indexed.filter(({ f }) => !isInjectionFlag(f));
+  // Only flags the deterministic detector confirmed (core/deepReview.ts checkInjectionFlags).
+  const injections = indexed.filter(({ f }) => f.injection === true);
+  const others = indexed.filter(({ f }) => f.injection !== true);
   const questions = allQuestions(review);
 
   return (

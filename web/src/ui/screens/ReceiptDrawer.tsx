@@ -7,7 +7,7 @@ import { Button } from '../primitives/Button';
 import { Drawer } from '../primitives/Drawer';
 import { detailsKeptOnDevice } from '../../core/shieldView';
 import { promptVersionsUsed } from '../../core/receipt';
-import { modelName, modelsUsed, receiptText, stepName } from '../session/receiptText';
+import { failureKind, modelName, modelsUsed, receiptText, stepName } from '../session/receiptText';
 import CountUp from '../vendor/reactbits/CountUp';
 import { PayloadView } from './AirlockDialog';
 import { RouteBadge } from './parts';
@@ -147,11 +147,18 @@ export function ReceiptDrawer({
                   <td className="py-2 pr-3">
                     {e.kind === 'blocked' ? (
                       <span className="text-fg-2">Blocked, nothing sent</span>
+                    ) : e.routeUsed === null ? (
+                      <span className="text-fg-2">No answer</span>
                     ) : (
                       <RouteBadge routes={[e.routeUsed]} />
                     )}
                   </td>
-                  <td className="py-2 pr-3 font-mono text-fg-2">{modelName(e)}</td>
+                  <td className="py-2 pr-3 font-mono text-fg-2">
+                    {modelName(e)}
+                    {e.kind === 'call' && !e.ok && (
+                      <span className="block text-sev-high">{failureKind(e)}</span>
+                    )}
+                  </td>
                   <td className="py-2 text-right font-mono text-fg-2 tabular-nums">
                     {(e.ms / 1000).toFixed(1)} s
                   </td>

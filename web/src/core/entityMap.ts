@@ -252,3 +252,8 @@ export function keepPlaceholders(prev: EntityMap, next: EntityMap): EntityMap {
   });
   return { ...next, entities };
 }
+
+/** Masks each value as PERSON: re-enables an unmasked entity, or adds a user entity. */
+export function maskAsNames(map: EntityMap, names: readonly string[]): EntityMap {
+  return names.reduce((m, n) => addUserEntity(m, n, 'PERSON'), map);
+}

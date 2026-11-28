@@ -36,9 +36,10 @@ Split on paragraph boundaries into chunks of at most `chunk_chars` characters. N
 - organisations: 1 to 5 capitalised words (allowing "&" and "of") followed by a legal suffix (LLC, L.L.C., Ltd, Limited, PJSC, PSC, Inc, Corp, plc, FZE, FZ-LLC, GmbH, SA, AG, LLP), or a capitalised sequence of 2 to 6 words containing "Bank"; never across a line break, and not when every name word is a role word ("the Company Ltd"); typed ORG;
 - UK sort codes: `NN-NN-NN` starting within 20 characters after the words "sort code" (any case), typed ACCOUNT;
 - payment card numbers;
-- national ID patterns;
+- national ID patterns, including UK National Insurance numbers;
 - passport numbers near the word "passport";
-- licence numbers: an ID-like token (5 to 24 letters, digits or dashes, at least one digit) starting within 20 characters after "licence number", "license number", "driver's licence" or "driver's license" (any case);
+- licence and registration numbers: an ID-like token (5 to 24 letters, digits or dashes, at least one digit) starting within 20 characters after "licence number", "license number", "driver's licence", "driver's license", "company number", "registration number", "VAT number", "tax number", "TRN number", "identification number", "employee number" or "staff number" (any case; "no." for "number");
+- street addresses, without any model: a unit ("Villa 17", "Office 1204", "Flat 2", "Apartment 3B", "Unit 14", "Suite 600", "Building 7"), a PO Box, a numbered street ("44 Palm Shade Road"), "Street 4B" or a named tower ("Lantern Tower 2"), joined with up to six following comma-separated pieces of capitalised words or numbers (area, city, postcode, country), stopping at a label such as "Email:", a date or lowercase text. Masked by default, so a Basic shield masks addresses too;
 - URLs;
 - any run of 8 or more digits.
 
@@ -64,15 +65,17 @@ The same value always gets the same placeholder across the whole document. Dates
 - `full`: 3b ran on-device for every chunk;
 - `basic`: the on-device model was unavailable and only 3a ran.
 
-**3f. Missed-name safety net.** After 3b and 3c, code lists capitalised sequences of 2 to 4 words that are still visible (hyphens, apostrophes, initials and particles such as "bin" or "van der" allowed), excluding position-capitalised leading words, role words, defined terms, months and days, places, job titles, common words, and organisation, legal and address keywords. For each, the on-device model answers "is this exact text the name of a person?" (yes or no, `ONLY_ON_DEVICE`, part of the mask step). Confirmed names are masked as PERSON. The rest are shown on the Shield screen as "possible name", not masked. Single-word names cannot be caught this way.
+**3f. Missed-name safety net.** After 3b and 3c, code lists capitalised sequences of 2 to 4 words that are still visible (hyphens, apostrophes, initials and particles such as "bin" or "van der" allowed), excluding position-capitalised leading words, role words, defined terms, months and days, places, job titles, common words, and organisation, legal and address keywords. For each, the on-device model answers "is this exact text the name of a person?" (yes or no, `ONLY_ON_DEVICE`, part of the mask step). Confirmed names are masked as PERSON. The rest (and, without the on-device model, every candidate) are masked too by default, as PERSON marked suspected, and listed on the Shield screen as "Possible names: masked, check these", where one click unmasks a false positive. Single-word names cannot be caught this way.
 
 **3e. Review.** The user reviews the masked document and can unmask an item, or mask a new selection, before continuing.
+
+**3g. Basic shield check.** In a Basic shield no model has checked the names, and the next step can reach the cloud (the quick read's cloud fallback, then the deep review on the same masking). So "Looks right, continue" first lists any name-like sequence the masking leaves visible (3f's candidate rules, including values the person unmasked) and asks: "Mask these" is the default; "Send anyway" continues and is recorded in the ledger as a count, never the names. Chat questions in a Basic shield get the same check ("Edit question" by default, or "Send anyway"). A one-word name is not caught without the on-device model.
 
 ### Step 4: Quick read
 
 Per chunk, mode `PREFER_ON_DEVICE`, structured output, then a deterministic merge in code. Input is masked text only. When `cloud_enabled` is false, it runs as `ONLY_ON_DEVICE` instead, so it can never fall back to the cloud.
 
-The merge keeps a money amount or a date only if it contains a digit, drops a date whose label just repeats the date and a party that is only a role in brackets ("[Tenant]"), and drops any item that mentions a placeholder not in the entity map. The quick read prompt is versioned separately; the default is `quickRead.v2` (at most 3 obligations and 2 watch-outs per section; the merge still caps the document at 5 and 3).
+The merge keeps a money amount or a date only if it contains a digit, drops a date whose label just repeats the date and a party that is only a role in brackets ("[Tenant]"), and drops any item that mentions a placeholder not in the entity map. A watch-out saying the document contains instructions aimed at AI is kept only when the deterministic detector (`core/injection.ts` `findInjections`: a sentence that names an AI or review software and tells it what to do) finds such text; when it does, that warning is always shown. The quick read prompt is versioned separately; the default is `quickRead.v2` (at most 3 obligations and 2 watch-outs per section; the merge still caps the document at 5 and 3).
 
 To shorten the wait, the quick read starts on each masked section as soon as masking finishes, while the person is still on the Shield screen. Until they confirm the masking, it runs `ONLY_ON_DEVICE`, so nothing reaches the cloud before they have approved what is masked. Changing the masking rereads only the sections whose masked text changed. After confirmation, any section still missing runs normally (`PREFER_ON_DEVICE`).
 
@@ -85,6 +88,8 @@ Runs only after the user confirms a screen that shows what will be sent. Cloud f
 On 429 (rate limit or quota) the deep review and chat never back off and retry the same model, and never fall back to the device: they move to the next model in `deep_models` (each at most once). A per-day quota (quota ID containing "PerDay") also marks that model as skipped until the reset (the response's retry delay, otherwise midnight Pacific), remembered in this browser, so it is not called again that day. If every model is out for the day: "Today's free cloud review limit has been reached. Masking and the quick read still work on this device." The pipeline pauses (`deepBlocked`) and offers the on-device lite review as an explicit choice, with that reason in its banner. For per-minute limits only: "The cloud review is busy. Try again in a minute." The ledger records the status, the model, the retry-after value and the quota named in the response, when given. The same one-time switch applies when a deep model has not answered within `deep_timeout_s` (the call is abandoned; if both are too slow: "The cloud review is slow right now. Try again in a minute.") and on HTTP 500, 502, 503 or 504. A 500 or 503 is first retried once on the same model after about 2 seconds (2.0 to 2.4 s, recorded in the ledger); a 502, a 504 or a second failure switches at once. If every model fails, the labelled lite review runs. A 429 and other 4xx are never retried on the same model. The confirm screen may appear while the quick read is still running; the deep review then runs in the cloud while the quick read finishes on-device (pipeline state `reviewing`).
 
 If the review cannot reach the cloud, rerun per chunk with a lighter prompt on the device and label it **"Lite review"** with its reason: "Offline" or "Cloud unavailable while online". The lite prompt (`liteReview.v3`) is given the contract's own defined roles, found in code (quoted terms such as (the "Client"), "X means" definitions, and party labels such as "Landlord:"), as a data block, and must use only those roles or "you"; a flag whose "why" names any other role is dropped in code and logged. It also skips governing law, jurisdiction, schedules, inventories and meeting logistics as boilerplate. Like v2, it refers to people only by contract role (enforced: a placeholder or name in "why" is retried once, then that section's flags are dropped and logged), allows zero flags per section, skips standard boilerplate, and the lite review shows at most six flags, highest severity first. When the browser already reports being offline, or the cloud call fails with a network error, go straight to the lite review. A prompt too large for the on-device budget runs as `ONLY_IN_CLOUD`, because it could not fall back anyway. `cloud_enabled = false` never becomes a lite review: the deep review stops with its clear message.
+
+Every review, cloud or lite, passes the same injection check: a flag pointing at a sentence `findInjections` found is marked as an injection (the red "Hidden instruction found" card); a flag whose explanation claims a hidden instruction the detector did not find is dropped and the drop is written to the ledger. Model output alone never raises the warning.
 
 Each flag's quote is checked against the masked document (whitespace and quotation marks normalised). A near match (at least 80% of the quote's words in one sentence) is replaced by that sentence and marked repaired; anything else is kept and labelled unverified.
 
@@ -102,7 +107,7 @@ Replace placeholders with the original values in the browser before display.
 
 ### Step 8: Receipt
 
-Built from the ledger and the entity map.
+Built from the ledger and the entity map. A failed or timed-out call names the model that was tried (and, in the copied text, "tried gemini-3.8-flash" and how it ended: timed out, rate limited, HTTP status).
 
 ## 3. Inference modes and why
 

@@ -48,7 +48,6 @@ export function ShieldPanel({
   onToggle,
   onMaskTypes,
   onMaskPossible,
-  onIgnorePossible,
 }: {
   map: EntityMap;
   possible: readonly NameCandidate[];
@@ -56,8 +55,11 @@ export function ShieldPanel({
   onToggle: (id: string) => void;
   onMaskTypes: (types: EntityType[], on: boolean) => void;
   onMaskPossible: (c: NameCandidate) => void;
-  onIgnorePossible: (c: NameCandidate) => void;
+  onIgnorePossible?: (c: NameCandidate) => void;
 }) {
+  /** The entity a possible name became (masked by default), if it is in the map. */
+  const entityFor = (c: NameCandidate) =>
+    map.entities.find((e) => e.type === 'PERSON' && e.value === c.text);
   const typeOn = (t: EntityType) => {
     const list = map.entities.filter((e) => e.type === t);
     return list.length > 0 && list.every((e) => e.enabled);
@@ -79,28 +81,54 @@ export function ShieldPanel({
       {possible.length > 0 && (
         <section aria-labelledby="possible-title">
           <h3 id="possible-title" className="text-caption font-medium text-fg">
-            Possible names: check these
+            Possible names: masked, check these
           </h3>
+          <p className="mt-1 text-caption text-fg-2">
+            No model confirmed these, so they are masked to be safe. Unmask any that is not a
+            person’s name.
+          </p>
           <ul className="mt-2 flex flex-col gap-2">
-            {possible.map((c) => (
-              <li
-                key={c.text}
-                className="flex items-center justify-between gap-2 rounded-control border border-dashed border-line-strong px-3 py-2"
-              >
-                <span className="min-w-0 truncate text-body text-fg">{c.text}</span>
-                {editable && (
-                  <span className="flex shrink-0 gap-1">
-                    <Button size="sm" variant="secondary" onClick={() => onMaskPossible(c)}>
-                      <Check className="size-3.5" aria-hidden="true" />
-                      Mask
-                    </Button>
-                    <Button size="sm" variant="ghost" onClick={() => onIgnorePossible(c)}>
-                      Ignore
-                    </Button>
+            {possible.map((c) => {
+              const e = entityFor(c);
+              const masked = e?.enabled === true;
+              return (
+                <li
+                  key={c.text}
+                  className="flex items-center justify-between gap-2 rounded-control border border-dashed border-line-strong px-3 py-2"
+                >
+                  <span className="min-w-0">
+                    <span className="block truncate text-body text-fg">{c.text}</span>
+                    <span className="block font-mono text-caption text-fg-3">
+                      {masked && e ? chipText(e.placeholder) : 'Sent as written'}
+                    </span>
                   </span>
-                )}
-              </li>
-            ))}
+                  {editable && (
+                    <span className="flex shrink-0 gap-1">
+                      {masked && e ? (
+                        <Button
+                          size="sm"
+                          variant="ghost"
+                          onClick={() => onToggle(e.id)}
+                          aria-label={`Unmask ${c.text}`}
+                        >
+                          Unmask
+                        </Button>
+                      ) : (
+                        <Button
+                          size="sm"
+                          variant="secondary"
+                          onClick={() => (e ? onToggle(e.id) : onMaskPossible(c))}
+                          aria-label={`Mask ${c.text}`}
+                        >
+                          <Check className="size-3.5" aria-hidden="true" />
+                          Mask
+                        </Button>
+                      )}
+                    </span>
+                  )}
+                </li>
+              );
+            })}
           </ul>
         </section>
       )}

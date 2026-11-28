@@ -1,5 +1,6 @@
 // Quick read (docs/SPEC.md step 4): per chunk, PREFER_ON_DEVICE, then a deterministic merge.
 import { QUICK_READ_SCHEMAS, type QuickReadChunk } from '@shared/schemas/review';
+import { INJECTION_WATCH_OUT, isInjectionWatchOut } from './injection';
 import type { Gateway } from './gateway';
 import { fillTemplate, getPrompt } from './prompts';
 import { normKey } from './text';
@@ -45,6 +46,11 @@ const PLACEHOLDERS = /\[[A-Z]+_\d+\]/g;
 export function mergeQuickReads(
   parts: { result: QuickReadChunk; route: Route | null }[],
   knownPlaceholders?: ReadonlySet<string>,
+  /**
+   * Whether the deterministic detector (findInjections) found text aimed at AI in the document.
+   * A model's watch-out saying so is kept only when it did; when it did, the warning is always shown.
+   */
+  injectionFound = false,
 ): QuickRead {
   const ok = (...texts: string[]) =>
     !knownPlaceholders ||
@@ -85,7 +91,12 @@ export function mergeQuickReads(
       (o) => o.toLowerCase(),
     ).slice(0, MAX_OBLIGATIONS),
     watchOuts: dedupe(
-      all.flatMap((r) => r.watchOuts.map((w) => w.trim())).filter((w) => ok(w)),
+      [
+        ...(injectionFound ? [INJECTION_WATCH_OUT] : []),
+        ...all
+          .flatMap((r) => r.watchOuts.map((w) => w.trim()))
+          .filter((w) => ok(w) && !isInjectionWatchOut(w)),
+      ],
       (w) => w.toLowerCase(),
     ).slice(0, MAX_WATCH_OUTS),
     routes: parts.flatMap((p) => (p.route ? [p.route] : [])),
