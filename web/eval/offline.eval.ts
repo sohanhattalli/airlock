@@ -1,13 +1,14 @@
 // The offline evaluations, run by `npm run eval:offline`. No model is called and nothing leaves
 // the machine. Writes the basicShieldMasking, basicShieldMaskingClean and injectionWarning
 // sections of docs/proof.json, each with the date, commit, fixture count and what stood in for
-// the model.
+// the model, then regenerates the generated block of docs/EVAL.md.
 import { execSync } from 'node:child_process';
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { expect, it } from 'vitest';
 import { loadCleanFixtures, loadFixtures, type Fixture } from '../src/core/testing/fixtures';
 import { evaluateBasicShield, evaluateInjectionWarnings } from '../src/lab/evalOffline';
+import { updatedEvalDoc } from '../src/lab/evalDoc';
 import { withSection, type Proof, type RunMeta } from '../src/lab/proof';
 
 const repo = fileURLToPath(new URL('../..', import.meta.url));
@@ -55,6 +56,8 @@ it('runs the offline evaluations and writes docs/proof.json', async () => {
     results: inj,
   });
   writeFileSync(file, `${JSON.stringify(proof, null, 2)}\n`);
+  const doc = `${repo}docs/EVAL.md`;
+  writeFileSync(doc, await updatedEvalDoc(readFileSync(doc, 'utf8'), proof));
 
   const line = (label: string, r: typeof basic) => {
     console.log(

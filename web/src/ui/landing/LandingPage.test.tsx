@@ -35,20 +35,26 @@ describe('Landing page', () => {
     expect(screen.getByText(LEGAL_LINE)).toBeInTheDocument();
   });
 
-  it('shows only numbers from measured.json, with their date', () => {
+  it('shows only numbers derived from docs/proof.json, with their date', () => {
     renderAt('/');
-    const proof = screen.getByRole('region', { name: 'Measured results' });
-    for (const p of measured.proof) expect(within(proof).getByText(p.label)).toBeInTheDocument();
-    expect(within(proof).getByText(new RegExp(measured.label))).toBeInTheDocument();
+    const results = document.getElementById('results')!;
+    for (const r of measured.results)
+      expect(within(results).getByText(r.label)).toBeInTheDocument();
+    expect(within(results).getAllByRole('listitem')).toHaveLength(measured.results.length);
+    expect(within(results).getByText(measured.limits)).toBeInTheDocument();
+    expect(within(results).getByText(new RegExp(measured.label))).toBeInTheDocument();
+    // The proof strip appears only once the Full shield run is in proof.json.
+    const strip = screen.queryByRole('region', { name: 'Measured results' });
+    if (measured.proof.length === 0) expect(strip).toBeNull();
+    else
+      for (const p of measured.proof) expect(within(strip!).getByText(p.label)).toBeInTheDocument();
   });
 
-  it('shows two proof numbers and four results, none of them single-test counts', () => {
+  it('shows no stale or single-test figures', () => {
     renderAt('/');
-    expect(measured.proof.map((p) => p.id)).toEqual(['recall', 'address-id']);
-    const results = document.getElementById('results')!;
-    expect(within(results).getAllByRole('listitem')).toHaveLength(4);
-    expect(document.body.textContent).not.toMatch(/\b3 of 3\b|\b5 of 5\b|mask\.v\d|v1:/);
-    expect(within(results).getByText(measured.limits)).toBeInTheDocument();
+    expect(document.body.textContent).not.toMatch(
+      /\b3 of 3\b|\b5 of 5\b|mask\.v\d|v1:|Nov 24|24 to 26|Provisional/,
+    );
   });
 
   it('never says "Unavailable" on the landing page', async () => {

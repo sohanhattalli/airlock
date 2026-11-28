@@ -1,4 +1,5 @@
-// "/lab/eval" (development builds only): the deep review evaluation, driven by
+// "/lab/eval" (development builds only). mode=mask, offline or speed: the on-device evaluations
+// (DeviceEvalPage.tsx), run by hand in Chrome. Otherwise the deep review evaluation, driven by
 // scripts/eval-cloud.mjs. mode=dry uses a scripted stand-in for the cloud and calls no AI;
 // mode=cloud calls the real models through Firebase AI Logic, one model at a time, paced.
 import { InferenceSource } from 'firebase/ai';
@@ -14,6 +15,7 @@ import {
   runDeepEval,
   type DeepEvalResult,
 } from './deepEval';
+import DeviceEvalPage, { type DeviceMode } from './DeviceEvalPage';
 
 /** Marker text, also checked by scripts/check-build.mjs: this page never ships. */
 const TITLE = 'Airlock evaluation harness';
@@ -51,8 +53,20 @@ declare global {
 const STARTED = 'airlock-eval-started';
 const sleep = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
 
-/** The deep review evaluation page. */
+const DEVICE_MODES: readonly string[] = ['mask', 'offline', 'speed'];
+
+/** /lab/eval: the on-device evaluations (mask, offline, speed) or the deep review evaluation. */
 export default function EvalPage() {
+  const mode = new URLSearchParams(window.location.search).get('mode') ?? '';
+  return DEVICE_MODES.includes(mode) ? (
+    <DeviceEvalPage mode={mode as DeviceMode} />
+  ) : (
+    <CloudEvalPage />
+  );
+}
+
+/** The deep review evaluation (mode=dry or mode=cloud). */
+function CloudEvalPage() {
   const params = new URLSearchParams(window.location.search);
   const mode: 'dry' | 'cloud' = params.get('mode') === 'cloud' ? 'cloud' : 'dry';
   const simulate429 = params.get('simulate429') === '1';

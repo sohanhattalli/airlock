@@ -17,7 +17,8 @@
     "design:contrast": "node scripts/design-contrast.mjs",
     "e2e:app": "node scripts/app-flow.mjs",
     "test:rules": "firebase emulators:exec --only firestore --project demo-airlock \"vitest run -c vitest.rules.config.ts\"",
-    "eval:offline": "vitest run -c vitest.eval.config.ts",
+    "eval:offline": "vitest run -c vitest.eval.config.ts eval/offline.eval.ts",
+    "eval:doc": "vitest run -c vitest.eval.config.ts eval/doc.eval.ts",
     "eval:cloud": "node scripts/eval-cloud.mjs",
     "eval:cloud:dry": "node scripts/eval-cloud.mjs --dry-run"
   },

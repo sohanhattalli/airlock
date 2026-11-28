@@ -125,6 +125,8 @@ try {
     const proof = existsSync(file) ? JSON.parse(readFileSync(file, 'utf8')) : { sections: {} };
     writeFileSync(file, `${JSON.stringify(withSection(proof, 'deepReview', section), null, 2)}\n`);
     console.log(`\nWrote the deepReview section of ${file}.`);
+    // No model call: regenerates the tables in docs/EVAL.md (and so the landing page numbers).
+    execSync('npm run eval:doc', { cwd: web, stdio: 'inherit' });
   }
 } catch (e) {
   console.error(`\nEvaluation failed: ${e instanceof Error ? e.message : String(e)}`);

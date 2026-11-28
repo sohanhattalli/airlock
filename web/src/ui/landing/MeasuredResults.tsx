@@ -3,18 +3,23 @@ import { measured } from '../../content/measured';
 import { REPO_URL } from '../shell/Footer';
 import { Section } from './Section';
 
-/** Measured results in place of testimonials: four user-facing results and the one limit. */
+// Static class names, so Tailwind sees each one.
+const COLUMNS = ['', 'lg:grid-cols-1', 'lg:grid-cols-2', 'lg:grid-cols-3', 'lg:grid-cols-4'];
+
+/**
+ * Measured results in place of testimonials: up to four user-facing results from docs/proof.json
+ * and the one limit. A result whose run has not happened yet is not shown.
+ */
 export function MeasuredResults() {
+  if (measured.results.length === 0) return null;
   return (
     <Section
       id="results"
       eyebrow="Measured results"
       title="Measured, not promised."
-      lead={`${measured.label} on a ${measured.machine}, with fictional contracts written for testing. ${
-        measured.provisional ? 'Provisional until the full evaluation is published.' : ''
-      }`}
+      lead={`${measured.label}${measured.machine ? ` on a ${measured.machine}` : ''}, with fictional contracts written for testing.`}
     >
-      <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+      <ul className={`grid gap-4 sm:grid-cols-2 ${COLUMNS[measured.results.length] ?? ''}`}>
         {measured.results.map((r) => (
           <li key={r.id} className="surface flex flex-col rounded-card p-5">
             <span className="text-heading font-semibold text-fg tabular-nums">{r.value}</span>

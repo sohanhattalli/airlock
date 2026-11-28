@@ -3,7 +3,10 @@ import react from '@vitejs/plugin-react';
 import tailwindcss from '@tailwindcss/vite';
 import { defineConfig } from 'vitest/config';
 import type { Plugin } from 'vite';
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { execSync } from 'node:child_process';
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { updatedEvalDoc } from './src/lab/evalDoc';
+import { withSection, type Proof } from './src/lab/proof';
 import { recordingFileName, recordingProblem } from './src/lab/recordingCheck';
 
 /**
@@ -64,11 +67,91 @@ function airlockRecordings(): Plugin {
   };
 }
 
+/** proof.json sections written by the on-device runs in Chrome (/lab/eval?mode=...). */
+const DEVICE_SECTIONS: Record<string, string> = {
+  fullShieldMasking: 'mask',
+  offlineRun: 'offline',
+  speed: 'speed',
+};
+
+/**
+ * Development only (apply: 'serve'): POST /__airlock/proof writes one on-device evaluation section
+ * of docs/proof.json. The server, not the page, stamps the time, commit and command, and
+ * withSection refuses a section without a model and fixture list.
+ */
+function airlockProof(): Plugin {
+  const repo = fileURLToPath(new URL('..', import.meta.url));
+  const git = (cmd: string) => execSync(`git ${cmd}`, { cwd: repo, encoding: 'utf8' }).trim();
+  return {
+    name: 'airlock-proof',
+    apply: 'serve',
+    configureServer(server) {
+      server.middlewares.use('/__airlock/proof', (req, res) => {
+        const send = (status: number, body: Record<string, string>) => {
+          res.statusCode = status;
+          res.setHeader('content-type', 'application/json');
+          res.end(JSON.stringify(body));
+        };
+        if (req.method !== 'POST') return send(405, { error: 'POST only' });
+        let raw = '';
+        req.on('data', (chunk: Buffer) => {
+          raw += chunk.toString('utf8');
+          if (raw.length > 5_000_000) req.destroy();
+        });
+        req.on('end', () => {
+          try {
+            const body = JSON.parse(raw) as {
+              key?: string;
+              model?: string;
+              fixtures?: string[];
+              results?: unknown;
+            };
+            const mode = DEVICE_SECTIONS[body.key ?? ''];
+            if (!mode || !body.results) return send(400, { error: 'Unknown section.' });
+            const dirty = git(`status --porcelain -- . ':!docs/proof.json' ':!web/.eval'`) !== '';
+            const file = `${repo}docs/proof.json`;
+            const proof = (
+              existsSync(file) ? JSON.parse(readFileSync(file, 'utf8')) : { sections: {} }
+            ) as Proof;
+            const fixtures = body.fixtures ?? [];
+            const next = withSection(proof, body.key ?? '', {
+              meta: {
+                ranAt: new Date().toISOString(),
+                gitCommit: `${git('rev-parse --short HEAD')}${dirty ? '+dirty' : ''}`,
+                command: `npm run dev, then /lab/eval?mode=${mode} in Chrome (Run clicked by hand)`,
+                model: body.model ?? '',
+                fixtureCount: fixtures.length,
+                fixtures,
+              },
+              results: body.results,
+            });
+            writeFileSync(file, `${JSON.stringify(next, null, 2)}\n`);
+            const doc = `${repo}docs/EVAL.md`;
+            void updatedEvalDoc(readFileSync(doc, 'utf8'), next)
+              .then((md) => writeFileSync(doc, md))
+              .then(() =>
+                send(200, { path: `docs/proof.json (section ${body.key}) and docs/EVAL.md` }),
+              )
+              .catch((e: unknown) =>
+                send(500, {
+                  error: `proof.json written, EVAL.md not: ${e instanceof Error ? e.message : String(e)}`,
+                }),
+              );
+            return;
+          } catch (e) {
+            return send(422, { error: e instanceof Error ? e.message : String(e) });
+          }
+        });
+      });
+    },
+  };
+}
+
 const sharedDir = fileURLToPath(new URL('../shared', import.meta.url));
 const srcDir = fileURLToPath(new URL('./src', import.meta.url));
 
 export default defineConfig({
-  plugins: [react(), tailwindcss(), airlockRecordings()],
+  plugins: [react(), tailwindcss(), airlockRecordings(), airlockProof()],
   resolve: {
     alias: { '@shared': sharedDir, '@': srcDir },
   },

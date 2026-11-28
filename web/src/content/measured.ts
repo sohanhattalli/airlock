@@ -1,42 +1,38 @@
-// Typed access to measured.json: the only source of numbers on the landing page.
-import raw from './measured.json';
+// The landing page's numbers: derived from docs/proof.json at build time (headlines.ts), so every
+// number shown matches the generated tables in docs/EVAL.md. Nothing here is typed in by hand.
+import proof from '../../../docs/proof.json';
+import {
+  headlines,
+  measuredLabel,
+  type ProofLike,
+  type ProofNumber,
+  type ResultCard,
+} from './headlines';
 
-export interface ProofNumber {
-  id: string;
-  value: number;
-  decimals: number;
-  suffix: string;
-  label: string;
-  detail: string;
-}
+export type { ProofNumber, ResultCard };
 
 export interface Measured {
-  provisional: boolean;
+  /** "Measured on 28 Nov 2026"; empty when no number is shown. */
   label: string;
-  machine: string;
-  source: string;
+  /** The machine of the on-device runs, or null when none is shown. */
+  machine: string | null;
   proof: ProofNumber[];
-  /** The four user-facing results on the landing page. The detailed table is in docs/EVAL.md. */
-  results: { id: string; value: string; label: string; detail: string }[];
+  /** Up to four user-facing results. The detailed tables are in docs/EVAL.md. */
+  results: ResultCard[];
   limits: string;
 }
 
-/** Throws if the file is missing a field, so a bad regeneration fails the build, not the page. */
-export function parseMeasured(input: unknown): Measured {
-  const m = input as Partial<Measured>;
-  const ok =
-    typeof m.provisional === 'boolean' &&
-    typeof m.label === 'string' &&
-    typeof m.machine === 'string' &&
-    Array.isArray(m.proof) &&
-    m.proof.every((p) => typeof p.value === 'number' && Number.isFinite(p.value) && !!p.label) &&
-    Array.isArray(m.results) &&
-    m.results.length === 4 &&
-    m.results.every((r) => !!r.value && !!r.label && !!r.detail) &&
-    typeof m.limits === 'string';
-  if (!ok) throw new Error('measured.json is malformed');
-  return m as Measured;
+/** Builds the landing page numbers from a proof file; a run that is absent gives no number. */
+export function measuredFrom(input: ProofLike): Measured {
+  const h = headlines(input);
+  return {
+    label: measuredLabel(h.dates),
+    machine: h.machine,
+    proof: h.proof,
+    results: h.results,
+    limits: "Masking isn't perfect, so you review every detail before anything is sent.",
+  };
 }
 
-/** The measured numbers, validated once at import. */
-export const measured: Measured = parseMeasured(raw);
+/** The measured numbers from docs/proof.json, derived once at import. */
+export const measured: Measured = measuredFrom(proof as unknown as ProofLike);
