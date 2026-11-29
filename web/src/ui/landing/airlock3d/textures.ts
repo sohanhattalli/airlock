@@ -20,7 +20,12 @@ import {
   type Rect,
 } from './paper';
 
-function texture(w: number, h: number, draw: (ctx: CanvasRenderingContext2D) => void, colour = true) {
+function texture(
+  w: number,
+  h: number,
+  draw: (ctx: CanvasRenderingContext2D) => void,
+  colour = true,
+) {
   const canvas = document.createElement('canvas');
   canvas.width = w;
   canvas.height = h;
@@ -69,7 +74,8 @@ export function makeSceneTextures(theme: ThemeName): SceneTextures {
   const measure = document.createElement('canvas').getContext('2d');
   const entities = SHEET_ENTITIES.map((e, i) => {
     const size = measure ? entityMarkSize(measure, e) : { w: 900, h: 64 };
-    const mark = (state: EntityState) => texture(size.w, size.h, (ctx) => drawEntityMark(ctx, e, state));
+    const mark = (state: EntityState) =>
+      texture(size.w, size.h, (ctx) => drawEntityMark(ctx, e, state));
     return {
       rect: layout.entities[i] ?? { x: 0, y: 0, w: 1, h: 1 },
       size,

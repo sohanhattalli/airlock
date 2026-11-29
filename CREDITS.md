@@ -22,6 +22,11 @@ Airlock is released under the Apache License 2.0 (see [LICENSE](LICENSE)). It in
 | [motion](https://motion.dev) | MIT | All app animation |
 | [Radix Primitives](https://www.radix-ui.com) (`radix-ui`), styled in the manner of [shadcn/ui](https://ui.shadcn.com) | MIT | Accessible popover, tooltip, accordion, dialog, switch and toast |
 | [Lucide](https://lucide.dev) (`lucide-react`) | ISC | Icons |
+| [three.js](https://threejs.org) (`three`) | MIT | The landing page's 3D airlock story (lazy chunk) |
+| [React Three Fiber](https://r3f.docs.pmnd.rs) (`@react-three/fiber`) | MIT | React renderer for the 3D story |
+| [drei](https://drei.docs.pmnd.rs) (`@react-three/drei`) | MIT | `MeshTransmissionMaterial`, `Lightformer`, `RoundedBox`, `PerformanceMonitor`, `useFBO` in the 3D story |
+| [postprocessing](https://github.com/pmndrs/postprocessing) and [`@react-three/postprocessing`](https://github.com/pmndrs/react-postprocessing) | Zlib (postprocessing), MIT (`@react-three/postprocessing`) | Bloom, vignette and tone mapping in the 3D story |
+| [sharp](https://sharp.pixelplumbing.com) (development only) | Apache 2.0 | Encodes the 3D story's stills as AVIF and WebP |
 | [clsx](https://github.com/lukeed/clsx), [tailwind-merge](https://github.com/dcastil/tailwind-merge) | MIT | Class names |
 | [Playwright](https://playwright.dev) (development only) | Apache 2.0 | Screenshots and the frame-rate check |
 

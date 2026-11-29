@@ -27,7 +27,12 @@ export interface SheetEntity {
 
 /** The parties block, in reading order. Each becomes one chip. */
 export const SHEET_ENTITIES: readonly SheetEntity[] = [
-  { label: 'LANDLORD', value: 'Khalid Rashid Al Mansoori', kind: 'person', placeholder: 'PERSON_1' },
+  {
+    label: 'LANDLORD',
+    value: 'Khalid Rashid Al Mansoori',
+    kind: 'person',
+    placeholder: 'PERSON_1',
+  },
   { label: 'TENANT', value: 'Priya Venkataraman', kind: 'person', placeholder: 'PERSON_2' },
   { label: 'PASSPORT NO.', value: 'Z0000417', kind: 'id', placeholder: 'ID_1' },
   {
@@ -182,7 +187,10 @@ export function drawSheetBase(ctx: CanvasRenderingContext2D): SheetLayout {
 export type EntityState = 'raw' | 'masked' | 'restored';
 
 /** Size of an entity mark canvas: wide enough for the value or the chip, whichever is longer. */
-export function entityMarkSize(ctx: CanvasRenderingContext2D, e: SheetEntity): { w: number; h: number } {
+export function entityMarkSize(
+  ctx: CanvasRenderingContext2D,
+  e: SheetEntity,
+): { w: number; h: number } {
   ctx.font = VALUE_FONT;
   const value = ctx.measureText(e.value).width;
   ctx.font = CHIP_FONT;
@@ -294,7 +302,11 @@ export function drawReviewCard(ctx: CanvasRenderingContext2D, theme: ThemeName):
   ctx.font = `600 56px ${SANS}`;
   ctx.fillText('3 high-risk clauses', 102, 180);
 
-  const rows = ['3.2  Renews unless 180 days’ notice', '4.2  AED 750 a day, no maximum', '10.1  14 days’ notice to end it'];
+  const rows = [
+    '3.2  Renews unless 180 days’ notice',
+    '4.2  AED 750 a day, no maximum',
+    '10.1  14 days’ notice to end it',
+  ];
   ctx.font = `400 34px ${SANS}`;
   rows.forEach((row, i) => {
     const y = 290 + i * 92;

@@ -94,7 +94,8 @@ export const doorsT = (p: number) =>
   easeInOut(seg(p, 0.475, 0.53)) * (1 - easeInOut(seg(p, 0.822, 0.862)));
 
 /** The masked copy: 0 on the sheet, 1 at the scanner, 2 inside the cloud. */
-export const copyT = (p: number) => easeInOut(seg(p, 0.505, 0.585)) + easeInOut(seg(p, 0.655, 0.725));
+export const copyT = (p: number) =>
+  easeInOut(seg(p, 0.505, 0.585)) + easeInOut(seg(p, 0.655, 0.725));
 
 /** The scan line over the copy, 0 to 1 top to bottom. */
 export const scanT = (p: number) => seg(p, SCAN.from, SCAN.to - 0.01);
@@ -124,10 +125,13 @@ export const CAMERA_PATH: readonly CameraKey[] = [
   { p: 0.7, pos: [3.7, 0.7, 6.0], look: [5.2, -0.12, -2.1] },
   { p: 0.82, pos: [1.0, 0.6, 8.2], look: [1.3, -0.1, -0.6] },
   { p: 1.0, pos: [-0.55, 0.5, 8.6], look: [-0.35, -0.1, 0] },
-]
+];
 
 /** The camera position and target at progress p, eased between keys. */
-export function cameraAt(p: number): { pos: [number, number, number]; look: [number, number, number] } {
+export function cameraAt(p: number): {
+  pos: [number, number, number];
+  look: [number, number, number];
+} {
   const keys = CAMERA_PATH;
   let i = 0;
   while (i < keys.length - 2 && p > nth(keys, i + 1).p) i += 1;

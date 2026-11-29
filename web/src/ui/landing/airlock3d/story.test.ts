@@ -1,8 +1,10 @@
 import fixture from '@shared/fixtures/tenancy-dubai.txt?raw';
 import { describe, expect, it } from 'vitest';
 import { SHEET_ENTITIES } from './paper';
+import { bandOpacityCss } from './scrollProgress';
 import {
   BEATS,
+  CAPTION_FADE,
   CAMERA_PATH,
   CHIP_COUNT,
   SHOTS,
@@ -44,6 +46,24 @@ describe('airlock story timeline', () => {
     });
   });
 
+  it('fades captions in CSS exactly as the timeline says', () => {
+    // Evaluate the CSS expression the captions use, with --story-p set to p.
+    const evaluate = (css: string, p: number) =>
+      new Function(
+        'clamp',
+        'min',
+        `return ${css.replaceAll('var(--story-p, 0)', String(p)).replaceAll('calc(', '(')};`,
+      )(
+        (lo: number, v: number, hi: number) => Math.min(hi, Math.max(lo, v)),
+        Math.min,
+      ) as number;
+    BEATS.forEach((b, i) => {
+      const css = bandOpacityCss(b.from, b.to, CAPTION_FADE, i === 0, i === BEATS.length - 1);
+      for (let p = 0; p <= 1; p += 0.0025)
+        expect(evaluate(css, p)).toBeCloseTo(captionOpacity(i, p), 6);
+    });
+  });
+
   it('tells the story in order', () => {
     const first = (f: (p: number) => number, v = 0.999) => {
       for (let p = 0; p <= 1; p += 0.001) if (f(p) >= v) return p;
@@ -60,7 +80,8 @@ describe('airlock story timeline', () => {
     expect(first(cardT)).toBeLessThan(first((p) => (p > 0.6 ? 1 - doorsT(p) : 0)));
     // The chips go home only once the doors have shut: nothing original crosses.
     const doorsShut = first((p) => (p > 0.6 ? 1 - doorsT(p) : 0));
-    for (let i = 0; i < CHIP_COUNT; i++) expect(first((p) => backT(p, i), 0.001)).toBeGreaterThanOrEqual(doorsShut);
+    for (let i = 0; i < CHIP_COUNT; i++)
+      expect(first((p) => backT(p, i), 0.001)).toBeGreaterThanOrEqual(doorsShut);
   });
 
   it('moves the camera without jumps', () => {

@@ -3,7 +3,15 @@
 // and gone idle, and only on wide screens with a capable GPU and motion allowed. Everyone else gets
 // pre-rendered stills of the same scene with the same captions.
 import { Check } from 'lucide-react';
-import { lazy, Suspense, useEffect, useRef, useState, useSyncExternalStore, type CSSProperties } from 'react';
+import {
+  lazy,
+  Suspense,
+  useEffect,
+  useRef,
+  useState,
+  useSyncExternalStore,
+  type CSSProperties,
+} from 'react';
 import { cn } from '../../lib/cn';
 import { useCalm, useInferenceBusy, usePageVisible } from '../../motion/hooks';
 import { useTheme } from '../../shell/theme';
@@ -166,12 +174,7 @@ export function AirlockStory() {
           >
             {BEAT_STILLS.map((name, i) => (
               <StillLayer key={name} index={i}>
-                <Still
-                  name={name}
-                  theme={theme}
-                  sizes="100vw"
-                  className="size-full object-cover"
-                />
+                <Still name={name} theme={theme} sizes="100vw" className="size-full object-cover" />
               </StillLayer>
             ))}
           </div>
@@ -259,7 +262,10 @@ function Caption({ index, text }: { index: number; text: string }) {
       </p>
       <p className="mt-2 text-heading font-semibold text-fg">{text}</p>
       {nth(BEATS, index).id === 'cross' && (
-        <p style={scan} className="mt-3 inline-flex items-center gap-2 font-mono text-caption text-accent-ink">
+        <p
+          style={scan}
+          className="mt-3 inline-flex items-center gap-2 font-mono text-caption text-accent-ink"
+        >
           <Check className="size-4" aria-hidden="true" />0 original values found
         </p>
       )}

@@ -7,6 +7,7 @@
 //   --fps     frame rate and long frames while scrolling through the story, and layout shift
 //   --pauses  rendering stops off screen, in a hidden tab and while the busy signal is forced on
 //             (needs the dev server: the busy simulation exists in development builds only)
+//   --query   appended to the page URL, e.g. ?airlock-tier=2 (development builds only)
 //   --csp     reports Content-Security-Policy violations and console errors (use the hosting
 //             emulator, which sends firebase.json's headers)
 // Works on main too: without the story, --fps scrolls the same distance over the same time.
@@ -27,7 +28,11 @@ const browser = await chromium.launch({ channel: 'chrome', headless: false });
 const report = { base, theme };
 
 async function open(extra = {}) {
-  const context = await browser.newContext({ viewport: { width: W, height: H }, deviceScaleFactor: 2, ...extra });
+  const context = await browser.newContext({
+    viewport: { width: W, height: H },
+    deviceScaleFactor: 2,
+    ...extra,
+  });
   await context.addInitScript((t) => {
     localStorage.setItem('airlock-theme', t);
     window.__cspViolations = [];
@@ -43,7 +48,7 @@ async function open(extra = {}) {
   const errors = [];
   page.on('console', (m) => m.type() === 'error' && errors.push(m.text().slice(0, 200)));
   page.on('pageerror', (e) => errors.push(e.message));
-  await page.goto(base + '/', { waitUntil: 'load' });
+  await page.goto(base + '/' + opt('--query', ''), { waitUntil: 'load' });
   await page.evaluate(() => document.fonts.ready);
   return { context, page, errors };
 }
@@ -63,7 +68,9 @@ async function waitForScene(page) {
   if (!range) return null;
   await page.evaluate((y) => window.scrollTo(0, y - 200), range.top);
   try {
-    await page.waitForFunction(() => (window.__airlockFx?.frames3dDrawn() ?? 0) > 3, null, { timeout: 20_000 });
+    await page.waitForFunction(() => (window.__airlockFx?.frames3dDrawn() ?? 0) > 3, null, {
+      timeout: 20_000,
+    });
   } catch {
     /* stills */
   }
@@ -87,7 +94,10 @@ const scrollMeasured = (page, y0, y1, ms) =>
           window.scrollTo(0, a + (b - a) * e);
           if (k < 1) requestAnimationFrame(tick);
           else {
-            const gaps = times.slice(1).map((x, i) => x - times[i]).sort((x, y) => x - y);
+            const gaps = times
+              .slice(1)
+              .map((x, i) => x - times[i])
+              .sort((x, y) => x - y);
             resolve({
               fps: Math.round(((times.length - 1) / (times.at(-1) - times[0])) * 1000 * 10) / 10,
               p95ms: Math.round(gaps[Math.floor(gaps.length * 0.95)] * 10) / 10,
@@ -128,7 +138,10 @@ if (flag('--shots')) {
 
 if (flag('--video')) {
   const dir = `${out}/.video`;
-  const { context, page } = await open({ recordVideo: { dir, size: { width: W, height: H } }, deviceScaleFactor: 1 });
+  const { context, page } = await open({
+    recordVideo: { dir, size: { width: W, height: H } },
+    deviceScaleFactor: 1,
+  });
   const range = await waitForScene(page);
   await page.evaluate((y) => window.scrollTo(0, y), range.top - 300);
   await page.waitForTimeout(1200);
@@ -147,7 +160,7 @@ if (flag('--fps')) {
   report.renderer = await renderer(page);
   report.mode = range.mode ?? 'none (main)';
   const runs = [];
-  for (let i = 0; i < 3; i++) {
+  for (let i = 0; i < Number(opt('--runs', '3')); i++) {
     runs.push(await scrollMeasured(page, range.top - 200, range.top + range.length + 100, 8000));
     runs.push(await scrollMeasured(page, range.top + range.length + 100, range.top - 200, 8000));
   }
@@ -229,7 +242,11 @@ if (flag('--csp')) {
   report.mode = range?.mode;
   report.cspViolations = await page.evaluate(() => window.__cspViolations);
   report.consoleErrors = errors;
-  report.csp = (await page.evaluate(async () => (await fetch('/')).headers.get('content-security-policy'))) ? 'sent' : 'missing';
+  report.csp = (await page.evaluate(async () =>
+    (await fetch('/')).headers.get('content-security-policy'),
+  ))
+    ? 'sent'
+    : 'missing';
   await context.close();
 }
 

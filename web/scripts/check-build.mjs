@@ -89,7 +89,8 @@ const sceneChunks = all.filter(([path]) => SCENE.test(path)).map(([path]) => pat
 for (const [path, text] of all) {
   if (!path.endsWith('.js') || SCENE.test(path)) continue;
   for (const m of THREE_MARKERS)
-    if (text.includes(m)) problems.push(`${path}: three.js or @react-three code ("${m}") outside the lazy 3D chunk`);
+    if (text.includes(m))
+      problems.push(`${path}: three.js or @react-three code ("${m}") outside the lazy 3D chunk`);
 }
 for (const scene of sceneChunks) {
   const name = scene.slice('assets/'.length);
@@ -99,7 +100,9 @@ for (const scene of sceneChunks) {
     if (!/^assets\/index-[\w-]+\.js$/.test(path))
       problems.push(`${path}: refers to the 3D chunk ${name}; only the landing page may load it`);
     else if (!new RegExp(`import\\(\\s*["'\`][^"'\`]*${name.replace(/[.-]/g, '\\$&')}`).test(text))
-      problems.push(`${path}: imports the 3D chunk ${name} statically; it must be a dynamic import`);
+      problems.push(
+        `${path}: imports the 3D chunk ${name} statically; it must be a dynamic import`,
+      );
   }
 }
 

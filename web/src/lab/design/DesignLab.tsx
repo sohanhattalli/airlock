@@ -11,7 +11,9 @@ import { MaskedValue, type MaskState } from '../../ui/components/MaskedValue';
 import { Wordmark } from '../../ui/components/Wordmark';
 import { useFirebase } from '../../ui/firebaseContext';
 import { AmbientRays } from '../../ui/landing/AmbientRays';
-import { framesDrawn } from '../../ui/landing/frameProbe';
+import { SHOW_3D_AIRLOCK } from '../../ui/landing/airlock3d/flag';
+import { ScenePreview } from '../../ui/landing/airlock3d/ScenePreview';
+import { frames3dDrawn, framesDrawn } from '../../ui/landing/frameProbe';
 import { cn } from '../../ui/lib/cn';
 import { useCalm, useEntrance, useInferenceBusy } from '../../ui/motion/hooks';
 import { setSimulatedInference } from '../../ui/motion/inferenceBusy';
@@ -517,10 +519,14 @@ function Busy() {
   const firebase = useFirebase();
   const [simulated, setSimulated] = useState(false);
   const [frames, setFrames] = useState(0);
+  const [frames3d, setFrames3d] = useState(0);
   const [result, setResult] = useState<string | null>(null);
 
   useEffect(() => {
-    const id = window.setInterval(() => setFrames(framesDrawn()), 250);
+    const id = window.setInterval(() => {
+      setFrames(framesDrawn());
+      setFrames3d(frames3dDrawn());
+    }, 250);
     return () => window.clearInterval(id);
   }, []);
   useEffect(() => () => setSimulatedInference(false), []);
@@ -542,7 +548,7 @@ function Busy() {
   return (
     <Block
       title="Inference busy signal"
-      note="Heavy effects subscribe to this signal. The preview below is the landing page's WebGL effect: its frame counter must stop while the signal is up."
+      note="Heavy effects subscribe to this signal. The previews below are the landing page's WebGL effects (the light rays and the 3D airlock story): both frame counters must stop while the signal is up."
     >
       <div className="flex flex-wrap items-center gap-4">
         <p className="font-mono text-caption" data-testid="busy-state">
@@ -551,6 +557,11 @@ function Busy() {
         <p className="font-mono text-caption" data-testid="frames">
           frames drawn: {frames}
         </p>
+        {SHOW_3D_AIRLOCK && (
+          <p className="font-mono text-caption" data-testid="frames-3d">
+            3D frames drawn: {frames3d}
+          </p>
+        )}
         <label className="flex items-center gap-2 text-caption text-fg-2">
           <Switch
             checked={simulated}
@@ -569,6 +580,14 @@ function Busy() {
       <div className="relative mt-5 h-64 overflow-hidden rounded-card border border-line bg-base">
         <AmbientRays />
       </div>
+      {SHOW_3D_AIRLOCK && (
+        <div
+          aria-hidden="true"
+          className="relative mt-5 h-80 overflow-hidden rounded-card border border-line bg-base"
+        >
+          <ScenePreview />
+        </div>
+      )}
     </Block>
   );
 }

@@ -29,7 +29,10 @@ for (const theme of ['dark', 'light']) {
   for (const [name, [w, h]] of Object.entries(SHOTS)) {
     // Rendered at twice the size (the scene uses a device pixel ratio of 2 for shots), then
     // downscaled: supersampled edges and text.
-    const context = await browser.newContext({ viewport: { width: w / 2, height: h / 2 }, deviceScaleFactor: 2 });
+    const context = await browser.newContext({
+      viewport: { width: w / 2, height: h / 2 },
+      deviceScaleFactor: 2,
+    });
     await context.addInitScript((t) => localStorage.setItem('airlock-theme', t), theme);
     const page = await context.newPage();
     await page.goto(`${base}/?airlock-shot=${name}`, { waitUntil: 'load' });
@@ -39,12 +42,17 @@ for (const theme of ['dark', 'light']) {
     await context.close();
     for (const width of [w, w / 2]) {
       const img = sharp(png).resize(width, Math.round((h * width) / w), { kernel: 'lanczos3' });
-      const avif = await img.clone().avif({ quality: 58, effort: 7, chromaSubsampling: '4:4:4' }).toBuffer();
+      const avif = await img
+        .clone()
+        .avif({ quality: 58, effort: 7, chromaSubsampling: '4:4:4' })
+        .toBuffer();
       const webp = await img.clone().webp({ quality: 80, effort: 6 }).toBuffer();
       writeFileSync(`${out}${name}-${theme}-${width}.avif`, avif);
       writeFileSync(`${out}${name}-${theme}-${width}.webp`, webp);
       total += avif.length + webp.length;
-      console.log(`${name}-${theme}-${width}: avif ${(avif.length / 1024).toFixed(0)} kB, webp ${(webp.length / 1024).toFixed(0)} kB`);
+      console.log(
+        `${name}-${theme}-${width}: avif ${(avif.length / 1024).toFixed(0)} kB, webp ${(webp.length / 1024).toFixed(0)} kB`,
+      );
     }
   }
 }

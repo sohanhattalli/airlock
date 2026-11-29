@@ -217,9 +217,14 @@ export function Rig({ textures, theme, tier, progress, shot, paused, onFrame }: 
   // ---------- Geometry and fixed placements ----------
   const geo = useMemo(
     () => ({
-      bulkhead: frameGeometry({ w: 3.1, h: 2.95, r: 0.22 }, { w: 1.56, h: 2.12, r: 0.12 }, 0.34, 0.03),
+      bulkhead: frameGeometry(
+        { w: 3.1, h: 2.95, r: 0.22 },
+        { w: 1.56, h: 2.12, r: 0.12 },
+        0.34,
+        0.03,
+      ),
       rib: frameGeometry({ w: 1.84, h: 2.42, r: 0.16 }, { w: 1.64, h: 2.22, r: 0.1 }, 0.07, 0.012),
-      cloud: cloudGeometry(tier === 2 ? 2600 : tier === 1 ? 1400 : 800, [2.5, 1.45, 2.0]),
+      cloud: cloudGeometry(tier === 2 ? 1800 : tier === 1 ? 1400 : 800, [2.5, 1.45, 2.0]),
     }),
     [tier],
   );
@@ -252,9 +257,13 @@ export function Rig({ textures, theme, tier, progress, shot, paused, onFrame }: 
 
   // One shared transmission buffer for the tunnel and every chip: one extra scene render a
   // frame instead of one per glass object.
-  const buffer = useFBO(Math.round(size.width * viewport.dpr), Math.round(size.height * viewport.dpr), {
-    samples: 0,
-  });
+  const buffer = useFBO(
+    Math.round(size.width * viewport.dpr * 0.5),
+    Math.round(size.height * viewport.dpr * 0.5),
+    {
+      samples: 0,
+    },
+  );
 
   useFrame((state) => {
     if (!glass) return;
@@ -292,7 +301,8 @@ export function Rig({ textures, theme, tier, progress, shot, paused, onFrame }: 
     const room = easeInOut(seg(p, 0.12, 0.3));
     state.scene.environmentIntensity = look.env * (look.roomMin + (1 - look.roomMin) * room);
     if (rimLight.current) rimLight.current.intensity = look.rim * room;
-    if (cloudLight.current) cloudLight.current.intensity = look.cloudLight * easeInOut(seg(p, 0.2, 0.5));
+    if (cloudLight.current)
+      cloudLight.current.intensity = look.cloudLight * easeInOut(seg(p, 0.2, 0.5));
     if (deviceSign.current) deviceSign.current.opacity = room;
     if (cloudSign.current) cloudSign.current.opacity = easeInOut(seg(p, 0.3, 0.5));
     if (lineMat.current) lineMat.current.opacity = 0.9 * room;
@@ -306,7 +316,10 @@ export function Rig({ textures, theme, tier, progress, shot, paused, onFrame }: 
     const idle = shot ? 0 : s.idle.x;
 
     // Camera: eased path plus a little parallax, pulled back on narrow screens.
-    const key = shot && 'camera' in SHOTS[shot] ? (SHOTS[shot] as { camera: { pos: readonly number[]; look: readonly number[] } }).camera : cameraAt(p);
+    const key =
+      shot && 'camera' in SHOTS[shot]
+        ? (SHOTS[shot] as { camera: { pos: readonly number[]; look: readonly number[] } }).camera
+        : cameraAt(p);
     const aspect = size.width / Math.max(1, size.height);
     const pull = Math.max(1, 1.6 / aspect);
     const { a, b, c, q, q2 } = s.tmp;
@@ -356,7 +369,10 @@ export function Rig({ textures, theme, tier, progress, shot, paused, onFrame }: 
       const place = nth(entityPlaces, i);
       const page = V(place.chipX, place.y, 0.004);
       if (sheet) page.applyMatrix4(sheet.matrixWorld);
-      const lifted = page.clone().addScaledVector(sheetNormal, 0.42 + 0.05 * i).add(V(-0.12, 0, 0));
+      const lifted = page
+        .clone()
+        .addScaledVector(sheetNormal, 0.42 + 0.05 * i)
+        .add(V(-0.12, 0, 0));
       const slot = nth(SLOTS, i);
       const ref = nth(chips.current, i);
       const g = ref.group;
@@ -369,7 +385,10 @@ export function Rig({ textures, theme, tier, progress, shot, paused, onFrame }: 
       if (back.x > 0.001) {
         if (bk < 0.82) {
           const t = bk / 0.82;
-          const ctrl = slot.clone().lerp(lifted, 0.5).add(V(0, 0.7, 1.0));
+          const ctrl = slot
+            .clone()
+            .lerp(lifted, 0.5)
+            .add(V(0, 0.7, 1.0));
           bezier(slot, ctrl, lifted, easeInOut(t), pos);
           q.copy(VAULT_Q).slerp(sheetQ, easeInOut(t));
           scale = 1 - 0.2 * t;
@@ -381,7 +400,10 @@ export function Rig({ textures, theme, tier, progress, shot, paused, onFrame }: 
           glow = 1 - t;
         }
       } else if (fly.x > 0.001) {
-        const ctrl = lifted.clone().lerp(slot, 0.5).add(V(0, 0.85, 0.9));
+        const ctrl = lifted
+          .clone()
+          .lerp(slot, 0.5)
+          .add(V(0, 0.85, 0.9));
         bezier(lifted, ctrl, slot, f, pos);
         // Past the slot, the spring's overshoot pushes the chip in, then it settles: it locks.
         if (fly.x > 1) pos.addScaledVector(VAULT_FWD, -(fly.x - 1) * 0.8);
@@ -461,7 +483,9 @@ export function Rig({ textures, theme, tier, progress, shot, paused, onFrame }: 
     if (scannerRing.current)
       scannerRing.current.emissiveIntensity =
         (scanning ? 0.45 : 0.1) +
-        seg(p, SCAN.resultFrom, SCAN.resultFrom + 0.02) * (1 - seg(p, SCAN.resultTo, SCAN.resultTo + 0.03)) * 0.5;
+        seg(p, SCAN.resultFrom, SCAN.resultFrom + 0.02) *
+          (1 - seg(p, SCAN.resultTo, SCAN.resultTo + 0.03)) *
+          0.5;
     if (tunnelMat.current) {
       const tint = seg(p, SCAN.resultFrom, SCAN.resultFrom + 0.03) * (1 - seg(p, 0.74, 0.78));
       tunnelMat.current.color.set('#ffffff').lerp(new Color(look.accent), tint * 0.22);
@@ -515,7 +539,7 @@ export function Rig({ textures, theme, tier, progress, shot, paused, onFrame }: 
       <MeshTransmissionMaterial
         buffer={buffer.texture}
         resolution={16}
-        samples={4}
+        samples={3}
         transmission={1}
         thickness={thickness}
         roughness={0}
@@ -559,7 +583,14 @@ export function Rig({ textures, theme, tier, progress, shot, paused, onFrame }: 
         color={look.paper}
         target-position={[0, 0, 0]}
       />
-      <pointLight ref={rimLight} position={[-4.4, 1.3, -1.8]} color={look.accent} intensity={look.rim} distance={7} decay={2} />
+      <pointLight
+        ref={rimLight}
+        position={[-4.4, 1.3, -1.8]}
+        color={look.accent}
+        intensity={look.rim}
+        distance={7}
+        decay={2}
+      />
       <pointLight
         ref={cloudLight}
         position={inChamber(6.4, 1.2, 0.8).toArray()}
@@ -568,7 +599,11 @@ export function Rig({ textures, theme, tier, progress, shot, paused, onFrame }: 
         distance={11}
         decay={2}
       />
-      <directionalLight position={[3, 2, 6]} intensity={theme === 'dark' ? 0.25 : 0.35} color={THEMES[theme]['text-primary']} />
+      <directionalLight
+        position={[3, 2, 6]}
+        intensity={theme === 'dark' ? 0.25 : 0.35}
+        color={THEMES[theme]['text-primary']}
+      />
 
       {/* Floor: the page's own background, a pool of lamp light and soft contact shadows. */}
       <mesh rotation-x={-Math.PI / 2} position={[0, FLOOR_Y, 0]}>
@@ -588,11 +623,27 @@ export function Rig({ textures, theme, tier, progress, shot, paused, onFrame }: 
       </mesh>
       <mesh ref={shadowRef} rotation-x={-Math.PI / 2} position={[0, FLOOR_Y + 0.004, 0.05]}>
         <planeGeometry />
-        <meshBasicMaterial map={textures.blob} color={look.shadowColour} transparent opacity={look.shadow} depthWrite={false} />
+        <meshBasicMaterial
+          map={textures.blob}
+          color={look.shadowColour}
+          transparent
+          opacity={look.shadow}
+          depthWrite={false}
+        />
       </mesh>
-      <mesh rotation-x={-Math.PI / 2} position={[VAULT.pos.x, FLOOR_Y + 0.003, VAULT.pos.z]} scale={[2.4, 1.4, 1]}>
+      <mesh
+        rotation-x={-Math.PI / 2}
+        position={[VAULT.pos.x, FLOOR_Y + 0.003, VAULT.pos.z]}
+        scale={[2.4, 1.4, 1]}
+      >
         <planeGeometry />
-        <meshBasicMaterial map={textures.blob} color={look.shadowColour} transparent opacity={look.shadow * 0.8} depthWrite={false} />
+        <meshBasicMaterial
+          map={textures.blob}
+          color={look.shadowColour}
+          transparent
+          opacity={look.shadow * 0.8}
+          depthWrite={false}
+        />
       </mesh>
 
       {/* The contract sheet. */}
@@ -641,7 +692,12 @@ export function Rig({ textures, theme, tier, progress, shot, paused, onFrame }: 
       {/* The vault on the device side. */}
       <group position={VAULT.pos.toArray()} rotation-y={VAULT.rotY}>
         <RoundedBox args={[1.3, 2.2, 0.66]} radius={0.08} smoothness={4} position={[0, 0, 0]}>
-          <meshStandardMaterial color={look.vault} metalness={look.metal} roughness={0.34} envMapIntensity={1.3} />
+          <meshStandardMaterial
+            color={look.vault}
+            metalness={look.metal}
+            roughness={0.34}
+            envMapIntensity={1.3}
+          />
         </RoundedBox>
         <RoundedBox args={[1.08, 1.86, 0.06]} radius={0.04} smoothness={3} position={[0, 0, 0.32]}>
           <meshStandardMaterial color={look.panel} metalness={0.6} roughness={0.5} />
@@ -665,7 +721,12 @@ export function Rig({ textures, theme, tier, progress, shot, paused, onFrame }: 
         ))}
         <mesh position={[0, 1.32, 0.12]}>
           <planeGeometry args={[1.4, 0.21]} />
-          <meshBasicMaterial ref={deviceSign} map={textures.deviceSign} transparent depthWrite={false} />
+          <meshBasicMaterial
+            ref={deviceSign}
+            map={textures.deviceSign}
+            transparent
+            depthWrite={false}
+          />
         </mesh>
       </group>
 
@@ -706,11 +767,21 @@ export function Rig({ textures, theme, tier, progress, shot, paused, onFrame }: 
       {/* The chamber: bulkhead, doors, glass tunnel, ribs, the scanner and the cloud. */}
       <group position={CHAMBER.pos.toArray()} rotation-y={CHAMBER.rotY}>
         <mesh geometry={geo.bulkhead} rotation-y={Math.PI / 2}>
-          <meshStandardMaterial color={look.frame} metalness={look.metal} roughness={0.36} envMapIntensity={1.3} />
+          <meshStandardMaterial
+            color={look.frame}
+            metalness={look.metal}
+            roughness={0.36}
+            envMapIntensity={1.3}
+          />
         </mesh>
         <group ref={doorA} position={[0, 0, 0.39]}>
           <RoundedBox args={[0.14, 2.1, 0.8]} radius={0.035} smoothness={3}>
-            <meshStandardMaterial color={look.door} metalness={1} roughness={0.3} envMapIntensity={1.4} />
+            <meshStandardMaterial
+              color={look.door}
+              metalness={1}
+              roughness={0.3}
+              envMapIntensity={1.4}
+            />
           </RoundedBox>
           <mesh position={[-0.075, 0, -0.37]} rotation-y={-Math.PI / 2}>
             <planeGeometry args={[0.018, 1.9]} />
@@ -719,7 +790,12 @@ export function Rig({ textures, theme, tier, progress, shot, paused, onFrame }: 
         </group>
         <group ref={doorB} position={[0, 0, -0.39]}>
           <RoundedBox args={[0.14, 2.1, 0.8]} radius={0.035} smoothness={3}>
-            <meshStandardMaterial color={look.door} metalness={1} roughness={0.3} envMapIntensity={1.4} />
+            <meshStandardMaterial
+              color={look.door}
+              metalness={1}
+              roughness={0.3}
+              envMapIntensity={1.4}
+            />
           </RoundedBox>
           <mesh position={[-0.075, 0, 0.37]} rotation-y={-Math.PI / 2}>
             <planeGeometry args={[0.018, 1.9]} />
@@ -728,7 +804,12 @@ export function Rig({ textures, theme, tier, progress, shot, paused, onFrame }: 
         </group>
         <mesh position={[-0.08, 0, 0]} rotation-y={-Math.PI / 2}>
           <planeGeometry args={[0.02, 2.0]} />
-          <meshBasicMaterial ref={seam} color={new Color(look.accent).multiplyScalar(1.2)} transparent toneMapped={false} />
+          <meshBasicMaterial
+            ref={seam}
+            color={new Color(look.accent).multiplyScalar(1.2)}
+            transparent
+            toneMapped={false}
+          />
         </mesh>
 
         <RoundedBox
@@ -760,11 +841,22 @@ export function Rig({ textures, theme, tier, progress, shot, paused, onFrame }: 
         </mesh>
         <mesh position={[2.6, -1.02, 0]} rotation-x={-Math.PI / 2}>
           <planeGeometry args={[6.0, 0.035]} />
-          <meshBasicMaterial ref={lineMat} map={textures.line} transparent toneMapped={false} depthWrite={false} />
+          <meshBasicMaterial
+            ref={lineMat}
+            map={textures.line}
+            transparent
+            toneMapped={false}
+            depthWrite={false}
+          />
         </mesh>
         <mesh position={[5.3, 1.45, 0]} rotation-y={-CHAMBER.rotY}>
           <planeGeometry args={[1.1, 0.165]} />
-          <meshBasicMaterial ref={cloudSign} map={textures.cloudSign} transparent depthWrite={false} />
+          <meshBasicMaterial
+            ref={cloudSign}
+            map={textures.cloudSign}
+            transparent
+            depthWrite={false}
+          />
         </mesh>
         <points geometry={geo.cloud} position={[7.5, 0.55, 0]} frustumCulled={false}>
           <shaderMaterial

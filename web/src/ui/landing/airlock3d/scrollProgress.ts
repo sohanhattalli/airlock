@@ -61,7 +61,13 @@ export function fixedProgress(p: number): Progress {
  * CSS for an opacity that is 0 before `from`, rises to 1 over `fade`, holds, and falls back to 0
  * over `fade` before `to`, driven by --story-p. first/last skip the fade in or out.
  */
-export function bandOpacityCss(from: number, to: number, fade: number, first = false, last = false): string {
+export function bandOpacityCss(
+  from: number,
+  to: number,
+  fade: number,
+  first = false,
+  last = false,
+): string {
   const p = 'var(--story-p, 0)';
   const rise = first ? '1' : `calc((${p} - ${from}) / ${fade})`;
   const fall = last ? '1' : `calc((${to} - ${p}) / ${fade})`;

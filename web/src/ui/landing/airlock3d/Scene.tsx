@@ -35,7 +35,12 @@ export interface AirlockSceneProps {
 }
 
 /** Renders the Lightformer scene once into a prefiltered environment map and applies it. */
-function bakeEnvironment(gl: WebGLRenderer, from: ThreeScene, to: ThreeScene, intensity: number): Texture {
+function bakeEnvironment(
+  gl: WebGLRenderer,
+  from: ThreeScene,
+  to: ThreeScene,
+  intensity: number,
+): Texture {
   const pmrem = new PMREMGenerator(gl);
   const texture = pmrem.fromScene(from, 0.03).texture;
   pmrem.dispose();
@@ -63,13 +68,55 @@ function Reflections({ theme }: { theme: ThemeName }) {
   return createPortal(
     <>
       <color attach="background" args={[look.bg]} />
-      <Lightformer form="rect" intensity={2.4} color={look.paper} scale={[10, 4]} position={[0, 6, 1]} />
-      <Lightformer form="rect" intensity={0.35} color={look.accent} scale={[1, 4]} position={[-6, 1, -7]} />
-      <Lightformer form="rect" intensity={1.2} color={look.cloud} scale={[1.6, 6]} position={[8, 0.5, -2]} />
-      <Lightformer form="rect" intensity={0.9} color={look.paper} scale={[14, 1.4]} position={[0, 2.2, 10]} />
-      <Lightformer form="rect" intensity={0.35} color={look.paper} scale={[3, 8]} position={[-8, 2, 6]} />
-      <Lightformer form="rect" intensity={0.35} color={look.paper} scale={[3, 8]} position={[9, 2, 6]} />
-      <Lightformer form="ring" intensity={0.8} color={look.paper} scale={2.5} position={[0, 3, -9]} />
+      <Lightformer
+        form="rect"
+        intensity={2.4}
+        color={look.paper}
+        scale={[10, 4]}
+        position={[0, 6, 1]}
+      />
+      <Lightformer
+        form="rect"
+        intensity={0.35}
+        color={look.accent}
+        scale={[1, 4]}
+        position={[-6, 1, -7]}
+      />
+      <Lightformer
+        form="rect"
+        intensity={1.2}
+        color={look.cloud}
+        scale={[1.6, 6]}
+        position={[8, 0.5, -2]}
+      />
+      <Lightformer
+        form="rect"
+        intensity={0.9}
+        color={look.paper}
+        scale={[14, 1.4]}
+        position={[0, 2.2, 10]}
+      />
+      <Lightformer
+        form="rect"
+        intensity={0.35}
+        color={look.paper}
+        scale={[3, 8]}
+        position={[-8, 2, 6]}
+      />
+      <Lightformer
+        form="rect"
+        intensity={0.35}
+        color={look.paper}
+        scale={[3, 8]}
+        position={[9, 2, 6]}
+      />
+      <Lightformer
+        form="ring"
+        intensity={0.8}
+        color={look.paper}
+        scale={2.5}
+        position={[0, 3, -9]}
+      />
     </>,
     envScene,
   );
@@ -91,7 +138,9 @@ function Warmup({ textures, onDone }: { textures: SceneTextures; onDone: () => v
     ];
     const idle = () =>
       new Promise<void>((r) =>
-        'requestIdleCallback' in window ? window.requestIdleCallback(() => r(), { timeout: 200 }) : setTimeout(r, 16),
+        'requestIdleCallback' in window
+          ? window.requestIdleCallback(() => r(), { timeout: 200 })
+          : setTimeout(r, 16),
       );
     void (async () => {
       for (const t of all) {
@@ -129,11 +178,30 @@ function FirstFrame({ onReady }: { onReady: () => void }) {
   return null;
 }
 
+/** Development only: the tier forced by ?airlock-tier, or null. */
+function pinnedTier(): Tier | null {
+  const v = new URLSearchParams(window.location.search).get('airlock-tier');
+  return v === '0' || v === '1' || v === '2' ? (Number(v) as Tier) : null;
+}
+
 /** The lazy 3D airlock story. */
-export default function AirlockScene({ progress, theme, paused, shot = null, onReady }: AirlockSceneProps) {
+export default function AirlockScene({
+  progress,
+  theme,
+  paused,
+  shot = null,
+  onReady,
+}: AirlockSceneProps) {
   const [textures, setTextures] = useState<SceneTextures | null>(null);
-  const [warm, setWarm] = useState(false);
-  const [tier, setTier] = useState<Tier>(2);
+  // A quality tier pinned with ?airlock-tier=0|1|2, development builds only (for profiling).
+  const pinned = import.meta.env.DEV ? pinnedTier() : null;
+  const [tier, setTier] = useState<Tier>(pinned ?? 2);
+  // Shaders are compiled in parallel before a tier or theme is shown; until then the canvas keeps
+  // its last frame instead of freezing the page on a synchronous compile.
+  const key = `${tier}|${theme}`;
+  const [warmKey, setWarmKey] = useState('');
+  const warm = warmKey === key;
+  const [shown, setShown] = useState(false);
   const look = lookFor(theme);
 
   useEffect(() => {
@@ -150,7 +218,16 @@ export default function AirlockScene({ progress, theme, paused, shot = null, onR
     };
   }, [theme]);
 
-  const onWarm = useMemo(() => () => setWarm(true), []);
+  const onWarm = useMemo(
+    () => () => {
+      setWarmKey(key);
+      setShown(true);
+    },
+    [key],
+  );
+  const step = (next: (t: Tier) => Tier) => {
+    if (pinned === null) setTier(next);
+  };
   const ready = useMemo(() => () => onReady?.(), [onReady]);
   const dpr: number | [number, number] = shot ? 2 : tier === 0 ? 1 : [1, 1.5];
 
@@ -169,8 +246,8 @@ export default function AirlockScene({ progress, theme, paused, shot = null, onR
     >
       <PerformanceMonitor
         flipflops={3}
-        onDecline={() => setTier((t) => (t > 0 ? ((t - 1) as Tier) : 0))}
-        onFallback={() => setTier(0)}
+        onDecline={() => step((t) => (t > 0 ? ((t - 1) as Tier) : 0))}
+        onFallback={() => step(() => 0)}
       >
         <Reflections theme={theme} />
         <Rig
@@ -182,8 +259,11 @@ export default function AirlockScene({ progress, theme, paused, shot = null, onR
           paused={paused}
           onFrame={count3dFrame}
         />
+        {/* No MSAA: 4x MSAA on the half-float targets cost about 20 fps on the M3 at DPR 1.5. FXAA was
+            tried and dropped: merged into this pass it samples the HDR input and clipped the lamp
+            pool to white. At DPR 1.5 on a 2x display the edges hold up without it. */}
         {tier > 0 && (
-          <EffectComposer multisampling={tier === 2 ? 4 : 0} enableNormalPass={false}>
+          <EffectComposer multisampling={0} enableNormalPass={false}>
             <Bloom
               mipmapBlur
               luminanceThreshold={look.bloomThreshold}
@@ -196,8 +276,8 @@ export default function AirlockScene({ progress, theme, paused, shot = null, onR
           </EffectComposer>
         )}
       </PerformanceMonitor>
-      {!warm && <Warmup textures={textures} onDone={onWarm} />}
-      {warm && <FirstFrame onReady={ready} />}
+      {!warm && <Warmup key={key} textures={textures} onDone={onWarm} />}
+      {shown && <FirstFrame onReady={ready} />}
       <Kick on={warm && !paused} />
     </Canvas>
   );
