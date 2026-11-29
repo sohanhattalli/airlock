@@ -159,6 +159,13 @@ export default defineConfig({
   },
   build: {
     rolldownOptions: {
+      // The landing page's 3D chunk: @react-three/postprocessing's single-file build imports n8ao
+      // (an ambient-occlusion pass Airlock does not use) and drei imports maath; neither package
+      // declares itself free of side effects, so without this both would be bundled unused.
+      treeshake: {
+        moduleSideEffects: (id) =>
+          /node_modules[\\/](n8ao|maath)[\\/]/.test(id) ? false : undefined,
+      },
       output: {
         // Firebase arrives in one lazily loaded boot chunk; split it by product so no single chunk
         // is over 500 kB and the parts cache separately.

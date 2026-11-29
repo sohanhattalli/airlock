@@ -3,6 +3,8 @@ import { Button } from '../primitives/Button';
 import { AppShell } from '../shell/AppShell';
 import { NavLink } from '../shell/TopBar';
 import { AirlockSection } from './AirlockSection';
+import { AirlockStory } from './airlock3d/AirlockStory';
+import { SHOW_3D_AIRLOCK } from './airlock3d/flag';
 import { Hero } from './Hero';
 import { HowItWorks } from './HowItWorks';
 import { HybridDiagram } from './HybridDiagram';
@@ -29,6 +31,7 @@ export default function LandingPage() {
       }
     >
       <Hero />
+      {SHOW_3D_AIRLOCK && <AirlockStory />}
       <ProofStrip />
       <HowItWorks />
       <AirlockSection />

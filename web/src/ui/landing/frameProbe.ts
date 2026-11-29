@@ -17,13 +17,29 @@ export function framesDrawn(): number {
 
 declare global {
   interface Window {
-    __airlockFx?: { framesDrawn: () => number; simulateBusy?: (on: boolean) => void };
+    __airlockFx?: {
+      framesDrawn: () => number;
+      frames3dDrawn: () => number;
+      simulateBusy?: (on: boolean) => void;
+    };
   }
+}
+
+let frames3d = 0;
+
+/** Adds one frame drawn by the 3D airlock story. */
+export function count3dFrame(): void {
+  frames3d += 1;
+}
+
+/** Frames the 3D airlock story has drawn since the page loaded. */
+export function frames3dDrawn(): number {
+  return frames3d;
 }
 
 if (typeof window !== 'undefined') {
   // simulateBusy exists in development builds only, for the Playwright pause check.
   window.__airlockFx = import.meta.env.DEV
-    ? { framesDrawn, simulateBusy: setSimulatedInference }
-    : { framesDrawn };
+    ? { framesDrawn, frames3dDrawn, simulateBusy: setSimulatedInference }
+    : { framesDrawn, frames3dDrawn };
 }

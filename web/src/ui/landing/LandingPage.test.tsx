@@ -4,6 +4,8 @@ import { describe, expect, it } from 'vitest';
 import { App } from '../../App';
 import { measured } from '../../content/measured';
 import { LEGAL_LINE } from '../shell/Footer';
+import { SHOW_3D_AIRLOCK } from './airlock3d/flag';
+import { BEATS } from './airlock3d/story';
 import { PASTE_PATH, SAMPLE_PATH } from './paths';
 
 const renderAt = (path: string) =>
@@ -12,6 +14,40 @@ const renderAt = (path: string) =>
       <App />
     </MemoryRouter>,
   );
+
+describe.runIf(SHOW_3D_AIRLOCK)('Landing page: the 3D airlock story', () => {
+  it('tells the story in real captions, in order, with a skip link past it', () => {
+    renderAt('/');
+    const story = screen.getByRole('region', { name: /in four steps/ });
+    const items = within(story).getAllByRole('listitem');
+    expect(items.map((li) => li.textContent)).toEqual(
+      BEATS.map((b, i) => expect.stringContaining(`${i + 1} of 4${b.caption}`)),
+    );
+    const skip = within(story).getByRole('link', { name: 'Skip the animation' });
+    expect(skip).toHaveAttribute('href', '#after-story');
+    expect(document.getElementById('after-story')).not.toBeNull();
+    // The scene is decorative: nothing in the story but the captions and the link is exposed.
+    for (const el of story.querySelectorAll('picture, canvas'))
+      expect(el.closest('[aria-hidden="true"]')).not.toBeNull();
+  });
+
+  it('sits directly under the hero', () => {
+    renderAt('/');
+    const hero = screen.getByRole('region', { name: 'Introduction' });
+    expect(hero.nextElementSibling).toBe(screen.getByRole('region', { name: /in four steps/ }));
+  });
+
+  it('uses stills of the same scene as the "How it works" artwork', () => {
+    renderAt('/');
+    const how = document.getElementById('how')!;
+    const imgs = how.querySelectorAll('img');
+    expect(imgs).toHaveLength(4);
+    for (const img of imgs) {
+      expect(img).toHaveAttribute('alt', '');
+      expect(img.closest('[aria-hidden="true"]')).not.toBeNull();
+    }
+  });
+});
 
 describe('Landing page', () => {
   it('leads with the headline and both actions', () => {

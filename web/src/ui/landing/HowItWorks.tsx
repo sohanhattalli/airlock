@@ -7,6 +7,8 @@ import { MaskedValue } from '../components/MaskedValue';
 import { cn } from '../lib/cn';
 import { fade } from '../motion/presets';
 import { useLoop } from '../motion/useLoop';
+import { CardArt } from './airlock3d/CardArt';
+import { SHOW_3D_AIRLOCK } from './airlock3d/flag';
 import { BENTO_SENTENCE } from './demoData';
 import { Section } from './Section';
 
@@ -26,7 +28,7 @@ export function HowItWorks() {
           title="Masked on this device"
           body="The on-device model finds names, ID numbers, addresses and account details and swaps each for a placeholder. You check every one before anything moves."
         >
-          <MaskingDemo />
+          {SHOW_3D_AIRLOCK ? <CardArt name="card-vault" wide /> : <MaskingDemo />}
         </Card>
         <Card
           className="md:col-span-2"
@@ -34,7 +36,7 @@ export function HowItWorks() {
           title="Reviewed without your identity"
           body="The cloud model reads the clauses, not the people. Payment terms, dates and notice periods stay visible because the review needs them."
         >
-          <CrossingStill />
+          {SHOW_3D_AIRLOCK ? <CardArt name="card-doors" wide={false} /> : <CrossingStill />}
         </Card>
         <Card
           className="md:col-span-2"
@@ -42,7 +44,7 @@ export function HowItWorks() {
           title="A receipt of what was sent"
           body="Every model call is logged: where it ran and the exact text that left, character for character."
         >
-          <ReceiptDemo />
+          {SHOW_3D_AIRLOCK ? <CardArt name="card-tunnel" wide={false} /> : <ReceiptDemo />}
         </Card>
         <Card
           className="md:col-span-4"
@@ -50,7 +52,7 @@ export function HowItWorks() {
           title="Works offline"
           body="Masking and the quick read run on the device, so they keep working with the network off. The deep review waits for a connection, or runs as a labelled lite review on the device."
         >
-          <OfflineDemo />
+          {SHOW_3D_AIRLOCK ? <CardArt name="card-return" wide /> : <OfflineDemo />}
         </Card>
       </div>
     </Section>
