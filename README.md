@@ -249,6 +249,8 @@ Requirements: Node.js 26 (the version CI uses), desktop Chrome with Gemini Nano 
 
 Airlock was built for the #BuildHybridAI 2026 hackathon. The first commit is dated 22 Nov 2026; the full history is in this repository.
 
+Built by Sohan Hattalli, with Claude Code as a coding assistant. All design decisions, testing and evaluation runs were directed and verified by the author.
+
 ## Credits
 
 Third-party components, fonts and libraries are listed in [CREDITS.md](CREDITS.md).
