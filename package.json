@@ -8,7 +8,7 @@
     "test": "npm --prefix web test",
     "test:rules": "npm --prefix web run test:rules",
     "build": "npm --prefix web run build",
-    "deploy": "npm run typecheck && npm test && npm run test:rules && npm run build && firebase deploy --only hosting,firestore:rules,firestore:indexes",
+    "deploy": "npm run typecheck && npm test && npm run test:rules && npm run build && node web/scripts/check-deploy-config.mjs && firebase deploy --only hosting,firestore:rules,firestore:indexes",
     "deploy:rules": "npm run test:rules && firebase deploy --only firestore:rules,firestore:indexes"
   }
 }
