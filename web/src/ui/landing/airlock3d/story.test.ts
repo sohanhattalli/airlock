@@ -53,10 +53,7 @@ describe('airlock story timeline', () => {
         'clamp',
         'min',
         `return ${css.replaceAll('var(--story-p, 0)', String(p)).replaceAll('calc(', '(')};`,
-      )(
-        (lo: number, v: number, hi: number) => Math.min(hi, Math.max(lo, v)),
-        Math.min,
-      ) as number;
+      )((lo: number, v: number, hi: number) => Math.min(hi, Math.max(lo, v)), Math.min) as number;
     BEATS.forEach((b, i) => {
       const css = bandOpacityCss(b.from, b.to, CAPTION_FADE, i === 0, i === BEATS.length - 1);
       for (let p = 0; p <= 1; p += 0.0025)

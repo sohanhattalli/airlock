@@ -1,10 +1,11 @@
 // The pinned, scroll-driven airlock story under the hero. This file is in the landing bundle and
-// never imports three.js: the 3D scene is a lazy chunk requested only after the page has loaded
-// and gone idle, and only on wide screens with a capable GPU and motion allowed. Everyone else gets
+// never imports three.js: the 3D scene is a lazy chunk requested only once the visitor starts
+// scrolling, and only on wide screens with a capable GPU and motion allowed. Everyone else gets
 // pre-rendered stills of the same scene with the same captions.
 import { Check } from 'lucide-react';
 import {
   lazy,
+  startTransition,
   Suspense,
   useEffect,
   useRef,
@@ -59,21 +60,28 @@ function usePhone(): boolean {
 }
 
 /**
- * After the page has loaded and the main thread is idle, reports whether this device should get the
- * 3D scene (false on a software or weak GPU). null until then, and always null when not enabled.
+ * Whether this device should get the 3D scene, decided only once the visitor starts scrolling (or
+ * the page opens already scrolled), then in an idle callback: false on a software or weak GPU.
+ * null until then, and always null when not enabled. Nothing 3D runs during the page load: no
+ * WebGL probe, no chunk, no shader compile.
  */
-function useCapableAfterIdle(enabled: boolean): boolean | null {
+function useCapableOnScroll(enabled: boolean): boolean | null {
   const [capable, setCapable] = useState<boolean | null>(null);
   useEffect(() => {
     if (!enabled) return;
     let id = 0;
-    const ric = window.requestIdleCallback ?? ((cb: () => void) => window.setTimeout(cb, 1200));
+    const ric = window.requestIdleCallback ?? ((cb: () => void) => window.setTimeout(cb, 50));
     const cancel = window.cancelIdleCallback ?? window.clearTimeout;
-    const go = () => (id = ric(() => setCapable(!weakDevice()), { timeout: 4000 }));
-    if (document.readyState === 'complete') go();
-    else window.addEventListener('load', go, { once: true });
+    const go = () => {
+      stop();
+      id = ric(() => startTransition(() => setCapable(!weakDevice())), { timeout: 500 });
+    };
+    const events = ['scroll', 'wheel', 'touchmove', 'keydown'] as const;
+    const stop = () => events.forEach((e) => window.removeEventListener(e, go));
+    if (window.scrollY > 0) go();
+    else events.forEach((e) => window.addEventListener(e, go, { passive: true }));
     return () => {
-      window.removeEventListener('load', go);
+      stop();
       cancel(id);
     };
   }, [enabled]);
@@ -127,7 +135,9 @@ export function AirlockStory() {
   useEffect(() => (track.current ? progress.attach(track.current) : undefined), [progress]);
 
   // Probe the GPU only on wide screens with motion allowed, after the page has gone idle.
-  const scene = useCapableAfterIdle(!phone && !calm) === true;
+  const scene = useCapableOnScroll(!phone && !calm) === true;
+  // Stills load only when the section is close; the browser's own lazy loading starts far earlier.
+  const nearStills = useNear(track, '50% 0px 50% 0px');
   const paused = !inView || !visible || busy;
 
   // Development stills only; import.meta.env.DEV is false in production, so this branch and its
@@ -172,11 +182,17 @@ export function AirlockStory() {
               phone && 'bottom-auto top-0 aspect-[16/10]',
             )}
           >
-            {BEAT_STILLS.map((name, i) => (
-              <StillLayer key={name} index={i}>
-                <Still name={name} theme={theme} sizes="100vw" className="size-full object-cover" />
-              </StillLayer>
-            ))}
+            {nearStills &&
+              BEAT_STILLS.map((name, i) => (
+                <StillLayer key={name} index={i}>
+                  <Still
+                    name={name}
+                    theme={theme}
+                    sizes="100vw"
+                    className="size-full object-cover"
+                  />
+                </StillLayer>
+              ))}
           </div>
 
           {scene && near && (
@@ -256,7 +272,14 @@ function Caption({ index, text }: { index: number; text: string }) {
     opacity: bandOpacityCss(SCAN.resultFrom, SCAN.resultTo, 0.015),
   } as CSSProperties;
   return (
-    <li className="max-w-[34rem] self-end [grid-area:1/1]" style={style}>
+    <li
+      className={cn(
+        'max-w-[34rem] self-end [grid-area:1/1]',
+        // The crossing fills the left of the frame while the camera turns; its caption sits right.
+        nth(BEATS, index).id === 'cross' && 'md:justify-self-end md:text-right',
+      )}
+      style={style}
+    >
       <p className="font-mono text-caption tracking-[0.08em] text-fg-3 uppercase">
         {index + 1} of {BEATS.length}
       </p>

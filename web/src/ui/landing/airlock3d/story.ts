@@ -124,7 +124,8 @@ export const CAMERA_PATH: readonly CameraKey[] = [
   { p: 0.54, pos: [2.5, 0.75, 7.0], look: [3.8, -0.15, -1.4] },
   { p: 0.7, pos: [3.7, 0.7, 6.0], look: [5.2, -0.12, -2.1] },
   { p: 0.82, pos: [1.0, 0.6, 8.2], look: [1.3, -0.1, -0.6] },
-  { p: 1.0, pos: [-0.55, 0.5, 8.6], look: [-0.35, -0.1, 0] },
+  { p: 0.87, pos: [-0.55, 0.5, 8.9], look: [-0.4, -0.1, 0] },
+  { p: 1.0, pos: [-0.45, 0.45, 8.5], look: [-0.3, -0.1, 0] },
 ];
 
 /** The camera position and target at progress p, eased between keys. */

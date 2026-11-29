@@ -2,12 +2,15 @@
 // software, so its frame rates mean nothing). Usage:
 //   node scripts/airlock-story.mjs <baseUrl> [--theme dark|light] [--shots] [--video] [--fps]
 //                                  [--pauses] [--csp] [--out dir]
-//   --shots   one viewport screenshot per beat at 1440 x 900
+//   --shots   one viewport screenshot per beat at 1440 x 900 (--at 0.3,0.5 for other points,
+//             --settle ms to wait at each)
 //   --video   a recording of the whole scroll story at 1440 x 900 (webm)
 //   --fps     frame rate and long frames while scrolling through the story, and layout shift
 //   --pauses  rendering stops off screen, in a hidden tab and while the busy signal is forced on
 //             (needs the dev server: the busy simulation exists in development builds only)
 //   --query   appended to the page URL, e.g. ?airlock-tier=2 (development builds only)
+//   --startup the cost Lighthouse cannot see: long tasks from the visitor's first scroll until
+//             the 3D scene has drawn, and how long that takes
 //   --csp     reports Content-Security-Policy violations and console errors (use the hosting
 //             emulator, which sends firebase.json's headers)
 // Works on main too: without the story, --fps scrolls the same distance over the same time.
@@ -48,6 +51,8 @@ async function open(extra = {}) {
   const errors = [];
   page.on('console', (m) => m.type() === 'error' && errors.push(m.text().slice(0, 200)));
   page.on('pageerror', (e) => errors.push(e.message));
+  page.on('crash', () => errors.push('renderer crashed'));
+  page.on('close', () => flag('--verbose') && console.error('page closed'));
   await page.goto(base + '/' + opt('--query', ''), { waitUntil: 'load' });
   await page.evaluate(() => document.fonts.ready);
   return { context, page, errors };
@@ -68,7 +73,7 @@ async function waitForScene(page) {
   if (!range) return null;
   await page.evaluate((y) => window.scrollTo(0, y - 200), range.top);
   try {
-    await page.waitForFunction(() => (window.__airlockFx?.frames3dDrawn() ?? 0) > 3, null, {
+    await page.waitForFunction(() => (window.__airlockFx?.frames3dDrawn?.() ?? 0) > 3, null, {
       timeout: 20_000,
     });
   } catch {
@@ -84,7 +89,7 @@ const scrollMeasured = (page, y0, y1, ms) =>
     ([a, b, d]) =>
       new Promise((resolve) => {
         const times = [];
-        const f0 = window.__airlockFx?.frames3dDrawn() ?? 0;
+        const f0 = window.__airlockFx?.frames3dDrawn?.() ?? 0;
         window.scrollTo(0, a);
         const start = performance.now();
         const tick = (t) => {
@@ -104,7 +109,7 @@ const scrollMeasured = (page, y0, y1, ms) =>
               maxMs: Math.round(gaps.at(-1) * 10) / 10,
               over25ms: gaps.filter((g) => g > 25).length,
               frames: gaps.length,
-              sceneFrames: (window.__airlockFx?.frames3dDrawn() ?? 0) - f0,
+              sceneFrames: (window.__airlockFx?.frames3dDrawn?.() ?? 0) - f0,
             });
           }
         };
@@ -125,11 +130,12 @@ if (flag('--shots')) {
   const range = await waitForScene(page);
   report.renderer = await renderer(page);
   report.mode = range?.mode;
-  const beats = [0.1, 0.44, 0.665, 0.97];
+  const at = opt('--at', '');
+  const beats = at ? at.split(',').map(Number) : [0.1, 0.44, 0.665, 0.97];
   for (const [i, p] of beats.entries()) {
     await page.evaluate((y) => window.scrollTo(0, y), range.top + p * range.length);
-    await page.waitForTimeout(2200);
-    const file = `${out}/beat-${i + 1}-${W}-${theme}.jpg`;
+    await page.waitForTimeout(Number(opt('--settle', '2200')));
+    const file = at ? `${out}/at-${p}-${theme}.jpg` : `${out}/beat-${i + 1}-${W}-${theme}.jpg`;
     await page.screenshot({ path: file, type: 'jpeg', quality: 86 });
     console.log(file);
   }
@@ -166,6 +172,9 @@ if (flag('--fps')) {
   }
   report.scroll = runs;
   report.cls = await page.evaluate(() => window.__cls);
+  report.qualityTierAfter = await page.evaluate(
+    () => document.querySelector('[data-quality]')?.getAttribute('data-quality') ?? null,
+  );
   report.consoleErrors = errors;
   await context.close();
 }
@@ -230,6 +239,45 @@ if (flag('--pauses')) {
   a = await drawn();
   await page.waitForTimeout(2000);
   report.framesWhenIdle2s = (await drawn()) - a;
+  await context.close();
+}
+
+if (flag('--startup')) {
+  const { context, page } = await open();
+  await page.evaluate(() => {
+    window.__long = [];
+    new PerformanceObserver((l) => {
+      for (const e of l.getEntries()) window.__long.push({ start: e.startTime, ms: e.duration });
+    }).observe({ type: 'longtask', buffered: true });
+  });
+  await page.waitForTimeout(4000);
+  const t0 = await page.evaluate(() => performance.now());
+  // Scroll like a person reading: about 900 px per second toward the story.
+  const range = await storyRange(page);
+  await page.evaluate(
+    (top) =>
+      new Promise((resolve) => {
+        const start = performance.now();
+        const tick = (t) => {
+          const y = Math.min(top, ((t - start) / 1000) * 900);
+          window.scrollTo(0, y);
+          if (y < top) requestAnimationFrame(tick);
+          else resolve();
+        };
+        requestAnimationFrame(tick);
+      }),
+    range.top,
+  );
+  await page.waitForFunction(() => (window.__airlockFx?.frames3dDrawn?.() ?? 0) > 0, null, {
+    timeout: 20_000,
+  });
+  const t1 = await page.evaluate(() => performance.now());
+  const tasks = await page.evaluate((from) => window.__long.filter((e) => e.start >= from), t0);
+  report.startup = {
+    msFromFirstScrollToFirstFrame: Math.round(t1 - t0),
+    longTasks: tasks.map((e) => Math.round(e.ms)),
+    blockingMs: Math.round(tasks.reduce((a, e) => a + Math.max(0, e.ms - 50), 0)),
+  };
   await context.close();
 }
 

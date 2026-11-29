@@ -39,8 +39,9 @@ export function createScrollProgress(): ScrollProgress {
       const schedule = () => {
         if (!frame) frame = requestAnimationFrame(read);
       };
-      read();
+      // The first read waits for a frame, so attaching never forces a layout during page load.
       el.style.setProperty('--story-p', value.toFixed(4));
+      schedule();
       window.addEventListener('scroll', schedule, { passive: true });
       window.addEventListener('resize', schedule, { passive: true });
       return () => {

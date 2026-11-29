@@ -242,6 +242,7 @@ export default function AirlockScene({
         gl.toneMapping = NeutralToneMapping;
       }}
       style={{ position: 'absolute', inset: 0, pointerEvents: 'none' }}
+      data-quality={tier}
       aria-hidden="true"
     >
       <PerformanceMonitor
