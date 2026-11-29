@@ -78,8 +78,8 @@ Shot 8 reuses the receipt from shots 5 and 6; it makes no new call. Every other 
 ### Shot 10. The mode table and measured results (2:35 to 2:55)
 
 - **Screen:** the README section "How Airlock uses Firebase AI Logic hybrid inference" (the mode table), then "Measured results" (the Full shield table), then the disclaimer line.
-- **Spoken:** "Masking stays on the device. The quick read prefers the device. The deep review and chat run only in the cloud, with our own on-device fallback. On twenty fictional contracts, the on-device shield masked ninety-nine point three percent of names, IDs and addresses. Airlock helps you understand a document. It is not legal advice."
-- **Captions:** "Full shield: 810 of 816 values masked, 20 fictional contracts, 3 runs each". Final card: "Airlock helps you understand a document. It is not legal advice." and the live demo URL.
+- **Spoken:** "Masking stays on the device. The quick read prefers the device. The deep review and chat run only in the cloud, with our own on-device fallback. On twenty fictional contracts, the on-device shield masked ninety-nine point three percent of personal details. Airlock helps you understand a document. It is not legal advice."
+- **Captions:** "Full shield: 810 of 816 personal details masked, 20 fictional contracts, 3 runs each". Final card: "Airlock helps you understand a document. It is not legal advice." and the live demo URL.
 
 ---
 

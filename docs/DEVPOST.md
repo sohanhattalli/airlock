@@ -39,7 +39,7 @@ App Check protects Firebase AI Logic and Firestore. Remote Config holds the mode
 
 ### Value and who benefits
 
-People asked to sign a contract quickly rarely have a lawyer to hand, and pasting the contract into a chatbot sends their passport number and home address with it. Airlock gives them a strong cloud review of what the contract says while their identity stays on their computer, and shows them proof of what was sent. On 20 fictional contracts, the on-device Full shield masked 99.3% of names, IDs and addresses (810 of 816, 3 runs each) before anything was sent, and the cloud review found 19 of 19 planted risky clauses. Masking is not perfect, so the person always checks it before anything leaves.
+People asked to sign a contract quickly rarely have a lawyer to hand, and pasting the contract into a chatbot sends their passport number and home address with it. Airlock gives them a strong cloud review of what the contract says while their identity stays on their computer, and shows them proof of what was sent. On 20 fictional contracts, the on-device Full shield masked 99.3% of personal details (names, IDs, addresses, contacts and account numbers; 810 of 816, 3 runs each) before anything was sent, and on 7 test contracts the cloud review found 19 of 19 planted risky clauses. Masking is not perfect, so the person always checks it before anything leaves.
 
 ## Inspiration
 
@@ -52,7 +52,7 @@ A React and TypeScript web app on Vite, with all pipeline logic in plain TypeScr
 ## Challenges we ran into
 
 - **The SDK privacy gap.** In Firebase AI Logic JS SDK 13.4.0 we observed that `ONLY_ON_DEVICE` requests were sent to the cloud in browsers without the on-device API, including raw text for masking. Airlock blocks these calls in its own gateway before anything is sent. Verified live on Safari: the on-device steps show "blocked, nothing sent".
-- **The silent `PREFER_IN_CLOUD` fallback.** The SDK falls back to the device on any fetch error, including quota errors. Our deep review once ran its heavy prompt on Gemini Nano after a 429, with the failure hidden. We moved to `ONLY_IN_CLOUD` and wrote our own labelled fallback.
+- **The silent `PREFER_IN_CLOUD` fallback.** The SDK falls back to the device on any fetch error, including quota errors. A quota error would silently run the heavy deep review prompt on Gemini Nano instead, hiding the failure. We moved to `ONLY_IN_CLOUD` and wrote our own labelled fallback.
 - **Free-tier quota and slow models.** gemini-3.8-flash at LOW thinking did not complete within 35 s in any of 7 attempts on 28 Nov 2026. We built a model chain (retry 500 and 503 once, move on after a 429 or a timeout, skip a model for the day after a per-day quota) and use gemini-3.5-flash-lite, which answered with a median of 4.3 s.
 - **The debug token.** Passing `import.meta.env` whole into the config made Vite ship the App Check debug token in production builds. We now read keys one at a time, and the build fails if the token ever appears. Nothing was deployed with it.
 - **Honest waits.** Gemini Nano takes a median of 26.7 s per section of up to 2,500 characters on a MacBook Air M3. We start the quick read during the masking review and show progress per section instead of hiding the time.
