@@ -7,3 +7,5 @@ coverage
 .DS_Store
 *.log
 web/.eval
+# The root package.json has no dependencies; npm may still write an empty lockfile here.
+/package-lock.json

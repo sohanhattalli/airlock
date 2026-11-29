@@ -178,7 +178,9 @@ The concept is a lit document in a dark, quiet room: the contract is the brighte
 
 ![The airlock dialog during the deep review: the device zone keeps 19 details, the chamber shows "0 original values found", and the cloud zone sees placeholders only. Captured in the end-to-end test run with the scripted test model.](docs/screenshots/app/6-airlock-crossing-1440-dark.jpg)
 
-Gemini Nano shares the GPU with the page, so heavy effects pause while it runs: every gateway call that may use the device model raises a busy signal ([`inferenceBusy.ts`](web/src/ui/motion/inferenceBusy.ts), [`busyGateway.ts`](web/src/ui/motion/busyGateway.ts)), and the landing page's only WebGL effect stops drawing while it is up. Details in [`docs/DESIGN.md`](docs/DESIGN.md).
+**The 3D airlock story.** Under the landing hero, a pinned, scroll-driven three.js scene ([`web/src/ui/landing/airlock3d/`](web/src/ui/landing/airlock3d/)) tells the same story in four beats: "Your contract.", "Your identity stays on this device.", "Only placeholders cross the line.", "The answer comes home." It is a lazy chunk that loads on the visitor's first scroll, only on screens at least 768 px wide with a hardware GPU and motion allowed. Phones and reduced motion get still images rendered from the same scene, with the same captions. Measured on a MacBook Air M3 with the production build: Lighthouse desktop performance 99, mobile 81, and 60 fps while scrolling the story ([DESIGN.md, section 10](docs/DESIGN.md#10-the-3d-airlock-story)).
+
+Gemini Nano shares the GPU with the page, so heavy effects pause while it runs: every gateway call that may use the device model raises a busy signal ([`inferenceBusy.ts`](web/src/ui/motion/inferenceBusy.ts), [`busyGateway.ts`](web/src/ui/motion/busyGateway.ts)), and both landing page WebGL effects (the hero light rays and the 3D story) stop drawing while it is up. Details in [`docs/DESIGN.md`](docs/DESIGN.md).
 
 ## Limits designed around
 
@@ -221,7 +223,7 @@ Requirements: Node.js 26 (the version CI uses), desktop Chrome with Gemini Nano 
    npm run e2e:app      # with npm run dev running: the screens end to end, scripted test model
    ```
 
-7. **Deploy** (from the repository root, Firebase CLI signed in): `npm run deploy` runs the type check, tests, rules tests and build, then deploys Hosting and Firestore rules.
+7. **Deploy** (from the repository root, Firebase CLI signed in, with `web/.env.local` filled in): `npm run deploy` runs the type check, tests, rules tests and build, checks that the build carries the Firebase settings ([`check-deploy-config.mjs`](web/scripts/check-deploy-config.mjs); Vite inlines them at build time, so a build without `web/.env.local` would deploy a site whose screens cannot start Firebase), then deploys Hosting and Firestore rules.
 8. **Evaluation** (in `web/`):
 
    | Run                                                  | Command                                                                                                  |
@@ -261,4 +263,4 @@ Third-party components, fonts and libraries are listed in [CREDITS.md](CREDITS.m
 
 Airlock helps you understand a document. It is not legal advice. It does not say whether a clause is lawful or what you should do. Every contract, name, ID and account number in this repository is fictional.
 
-Licensed under the [Apache License 2.0](LICENSE).
+Licensed under the [Apache License 2.0](LICENSE), except the adapted React Bits components in `web/src/ui/vendor/reactbits/`, which stay under their own MIT + Commons Clause licence ([`LICENSE.md`](web/src/ui/vendor/reactbits/LICENSE.md)). See [CREDITS.md](CREDITS.md).

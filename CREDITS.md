@@ -1,36 +1,43 @@
 # Credits
 
-Airlock is released under the Apache License 2.0 (see [LICENSE](LICENSE)). It includes or builds on the third-party work below.
+Airlock is released under the Apache License 2.0 (see [LICENSE](LICENSE)), except the React Bits components in `web/src/ui/vendor/reactbits/`, which keep their own licence (below). It includes or builds on the third-party work below.
 
 ## Components copied into the repository
 
-| Work | Where | Licence | Changes |
-| --- | --- | --- | --- |
-| [React Bits](https://reactbits.dev) by David Haz: `BlurText`, `CountUp`, `SpotlightCard`, `Magnet`, `LightRays` (TypeScript + Tailwind variants, installed with the shadcn CLI) | `web/src/ui/vendor/reactbits/` | MIT + Commons Clause | Strict TypeScript fixes, settings synced in layout effects, palettes read Airlock's CSS tokens, `BlurText` gained an `as` prop, `LightRays` gained `paused` and `onFrame`. Each file's header lists its changes. |
+| Work                                                                                                                                                                            | Where                                                                                                   | Licence                                                                                                                                                                                                           | Changes                                                                                                                                                                                                          |
+| ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| [React Bits](https://reactbits.dev) by David Haz: `BlurText`, `CountUp`, `SpotlightCard`, `Magnet`, `LightRays` (TypeScript + Tailwind variants, installed with the shadcn CLI) | `web/src/ui/vendor/reactbits/` (licence text in [`LICENSE.md`](web/src/ui/vendor/reactbits/LICENSE.md)) | MIT + Commons Clause v1.0 (Copyright (c) 2026 David Haz). Not relicensed under Apache 2.0. Used only inside this free app, never sold, sublicensed or redistributed on their own, as the Commons Clause requires. | Strict TypeScript fixes, settings synced in layout effects, palettes read Airlock's CSS tokens, `BlurText` gained an `as` prop, `LightRays` gained `paused` and `onFrame`. Each file's header lists its changes. |
 
 ## Fonts (self-hosted in `web/public/fonts/`)
 
-| Font | Licence | Source |
-| --- | --- | --- |
-| Geist Sans and Geist Mono, by Vercel and the Geist Project Authors | SIL Open Font License 1.1 (`OFL-Geist.txt`) | Latin variable subsets from Fontsource 5.3.0 |
-| Source Serif 4, by Adobe | SIL Open Font License 1.1 (`OFL-SourceSerif4.txt`) | Latin variable subsets from Fontsource 5.3.1 |
+| Font                                                               | Licence                                            | Source                                       |
+| ------------------------------------------------------------------ | -------------------------------------------------- | -------------------------------------------- |
+| Geist Sans and Geist Mono, by Vercel and the Geist Project Authors | SIL Open Font License 1.1 (`OFL-Geist.txt`)        | Latin variable subsets from Fontsource 5.3.0 |
+| Source Serif 4, by Adobe                                           | SIL Open Font License 1.1 (`OFL-SourceSerif4.txt`) | Latin variable subsets from Fontsource 5.3.1 |
 
 ## Libraries
 
-| Library | Licence | Use |
-| --- | --- | --- |
-| [motion](https://motion.dev) | MIT | All app animation |
-| [Radix Primitives](https://www.radix-ui.com) (`radix-ui`), styled in the manner of [shadcn/ui](https://ui.shadcn.com) | MIT | Accessible popover, tooltip, accordion, dialog, switch and toast |
-| [Lucide](https://lucide.dev) (`lucide-react`) | ISC | Icons |
-| [three.js](https://threejs.org) (`three`) | MIT | The landing page's 3D airlock story (lazy chunk) |
-| [React Three Fiber](https://r3f.docs.pmnd.rs) (`@react-three/fiber`) | MIT | React renderer for the 3D story |
-| [drei](https://drei.docs.pmnd.rs) (`@react-three/drei`) | MIT | `MeshTransmissionMaterial`, `Lightformer`, `RoundedBox`, `PerformanceMonitor`, `useFBO` in the 3D story |
-| [postprocessing](https://github.com/pmndrs/postprocessing) and [`@react-three/postprocessing`](https://github.com/pmndrs/react-postprocessing) | Zlib (postprocessing), MIT (`@react-three/postprocessing`) | Bloom, vignette and tone mapping in the 3D story |
-| [sharp](https://sharp.pixelplumbing.com) (development only) | Apache 2.0 | Encodes the 3D story's stills as AVIF and WebP |
-| [clsx](https://github.com/lukeed/clsx), [tailwind-merge](https://github.com/dcastil/tailwind-merge) | MIT | Class names |
-| [Playwright](https://playwright.dev) (development only) | Apache 2.0 | Screenshots and the frame-rate check |
+| Library                                                                                                                                        | Licence                                                    | Use                                                                                                     |
+| ---------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------- | ------------------------------------------------------------------------------------------------------- |
+| [motion](https://motion.dev)                                                                                                                   | MIT                                                        | All app animation                                                                                       |
+| [Radix Primitives](https://www.radix-ui.com) (`radix-ui`), styled in the manner of [shadcn/ui](https://ui.shadcn.com)                          | MIT                                                        | Accessible popover, tooltip, accordion, dialog, switch and toast                                        |
+| [Lucide](https://lucide.dev) (`lucide-react`)                                                                                                  | ISC                                                        | Icons                                                                                                   |
+| [three.js](https://threejs.org) (`three`)                                                                                                      | MIT                                                        | The landing page's 3D airlock story (lazy chunk)                                                        |
+| [React Three Fiber](https://r3f.docs.pmnd.rs) (`@react-three/fiber`)                                                                           | MIT                                                        | React renderer for the 3D story                                                                         |
+| [drei](https://drei.docs.pmnd.rs) (`@react-three/drei`)                                                                                        | MIT                                                        | `MeshTransmissionMaterial`, `Lightformer`, `RoundedBox`, `PerformanceMonitor`, `useFBO` in the 3D story |
+| [postprocessing](https://github.com/pmndrs/postprocessing) and [`@react-three/postprocessing`](https://github.com/pmndrs/react-postprocessing) | Zlib (postprocessing), MIT (`@react-three/postprocessing`) | Bloom, vignette and tone mapping in the 3D story                                                        |
+| [sharp](https://sharp.pixelplumbing.com) (development only)                                                                                    | Apache 2.0                                                 | Encodes the 3D story's stills as AVIF and WebP                                                          |
+| [clsx](https://github.com/lukeed/clsx), [tailwind-merge](https://github.com/dcastil/tailwind-merge)                                            | MIT                                                        | Class names                                                                                             |
+| [Playwright](https://playwright.dev) (development only)                                                                                        | Apache 2.0                                                 | Screenshots and the frame-rate check                                                                    |
+| [Firebase JS SDK](https://github.com/firebase/firebase-js-sdk) (`firebase`)                                                                    | Apache 2.0                                                 | Firebase AI Logic, App Check, Auth, Firestore, Remote Config                                            |
+| [React](https://react.dev) and React DOM                                                                                                       | MIT                                                        | UI                                                                                                      |
+| [React Router](https://reactrouter.com) (`react-router`)                                                                                       | MIT                                                        | Routes                                                                                                  |
+| [PDF.js](https://mozilla.github.io/pdf.js/) (`pdfjs-dist`)                                                                                     | Apache 2.0                                                 | Reads text from a dropped .pdf, in the browser (lazy chunk)                                             |
+| [idb](https://github.com/jakearchibald/idb)                                                                                                    | ISC                                                        | IndexedDB wrapper for the on-device store and ledger                                                    |
+| [Tailwind CSS](https://tailwindcss.com) (development only, compiled to CSS)                                                                    | MIT                                                        | Styles                                                                                                  |
+| [Vite](https://vite.dev), [TypeScript](https://www.typescriptlang.org), [Vitest](https://vitest.dev), ESLint, Prettier (development only)      | MIT; TypeScript Apache 2.0                                 | Build, type check and tests                                                                             |
 
-Firebase, React, React Router, Tailwind CSS, Vite and the other dependencies are listed in `web/package.json` with their own licences.
+Every runtime dependency is listed above; versions are pinned in `web/package-lock.json`. Each package's own licence file ships in its npm package.
 
 ## Design references
 

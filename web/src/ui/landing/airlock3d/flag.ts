@@ -1,4 +1,4 @@
-// The one switch for the scroll-driven 3D airlock story (branch feat/3d-airlock).
+// The one switch for the scroll-driven 3D airlock story (built on feat/3d-airlock, merged 29 Nov 2026).
 // false brings back the landing page exactly as it was before the story: no pinned section, the
 // original "How it works" mini-animations, and the 3D chunk is never requested.
 

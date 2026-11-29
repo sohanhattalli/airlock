@@ -117,7 +117,7 @@ Chrome's on-device model shares the GPU with WebGL, so these are non-negotiable.
 1. **WebGL only on the landing page.** Two effects: React Bits `LightRays` behind the hero (`AmbientRays`), and the 3D airlock story under it (section 10, its own rules). `LightRays` is lazy-loaded after `load` plus idle, only on viewports at least 1024px wide, in the dark theme, without reduced motion. It caps device pixel ratio at 1.5 and pauses when the tab is hidden, when it is off screen, and whenever the inference busy signal is up. The hidden `/lab/design` page also mounts it, as a test fixture for that pause.
 2. **App screens use CSS and motion only**: transform and opacity, no animated blur or filter on large areas, no layout thrash. The decrypt swaps inside one grid cell, so nothing moves.
 3. **Inference busy signal.** `web/src/ui/motion/inferenceBusy.ts` is a tiny store with no React or Firebase imports. `withBusySignal` (`busyGateway.ts`) wraps the one gateway in `firebase/boot.ts`, so every call that may use the device model holds the signal for its whole duration: mask, quick read, lite review, on-device and prefer-on-device diagnostics, and the model download. Cloud-only steps (deep review, chat) do not. `useInferenceBusy()` subscribes any effect to it. `web/src/core` is unchanged.
-4. **Firebase starts on demand.** `useFirebase()` starts the SDK the first time a component needs it, so the landing page never loads Firebase, App Check or reCAPTCHA unless someone opens the model download.
+4. **Firebase starts on demand.** `useFirebase()` starts the SDK the first time a component needs it, so the landing page never starts Firebase, App Check or reCAPTCHA (and makes no request outside its own origin) unless someone opens the model download. The Firebase AI and Firestore chunks are `modulepreload`ed by `index.html`, so their code is downloaded but not run.
 5. **Targets:** 60 fps during masking, zero layout shift.
 
 ### Measured on 26 Nov 2026 (MacBook Air M3, Chrome, production build via `vite preview`)
@@ -380,7 +380,9 @@ Fixed after hands-on testing on real Gemini Nano (27 Nov 2026):
 15. Error messages say exactly what happened and, from the ledger, whether anything was sent (`cloudActivity`), with a short status/code line. "Nothing about your document was sent" appears only when the ledger shows the request never left the browser.
 16. The details-kept number has one definition, `detailsKeptOnDevice`, used by the Shield panel, the airlock dialog and the receipt.
 
-## 10. The 3D airlock story (branch `feat/3d-airlock`)
+## 10. The 3D airlock story
+
+Built on the branch `feat/3d-airlock` and merged into `main` on 29 Nov 2026; it is live on the landing page.
 
 A pinned, scroll-driven three.js scene directly under the hero tells the product's story in four beats, with real HTML captions: "Your contract.", "Your identity stays on this device.", "Only placeholders cross the line.", "The answer comes home." Code: `web/src/ui/landing/airlock3d/`. The whole feature, including the "How it works" artwork, sits behind `SHOW_3D_AIRLOCK` in `flag.ts`; `false` brings back the previous landing page pixel for pixel (checked by full-page screenshots at 1440 and 390 px in both themes).
 
@@ -393,7 +395,9 @@ A pinned, scroll-driven three.js scene directly under the hero tells the product
 
 ### Measured on 29 Nov 2026 (MacBook Air M3, Chrome, production build on the Firebase hosting emulator with firebase.json's headers)
 
-| Check                                                                         | main                                | Branch                                                                             |
+"Before" is the landing page without the story (`SHOW_3D_AIRLOCK = false`, as `main` was before the merge); "With the story" is the page as it is now.
+
+| Check                                                                         | Before                              | With the story                                                                     |
 | ----------------------------------------------------------------------------- | ----------------------------------- | ---------------------------------------------------------------------------------- |
 | Lighthouse 13.6 desktop (3 runs)                                              | Performance 99; CLS 0.0009          | Performance 99; CLS 0                                                              |
 | Lighthouse 13.6 mobile (5 runs)                                               | Performance 81 every run; LCP 3.9 s | Performance 81 every run; LCP 3.9 s                                                |

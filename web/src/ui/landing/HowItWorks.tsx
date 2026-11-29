@@ -12,7 +12,7 @@ import { SHOW_3D_AIRLOCK } from './airlock3d/flag';
 import { BENTO_SENTENCE } from './demoData';
 import { Section } from './Section';
 
-/** "How it works": four cards, each with a small live illustration of one guarantee. */
+/** "How it works": four cards, each with a small live illustration of one step. */
 export function HowItWorks() {
   return (
     <Section

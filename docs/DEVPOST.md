@@ -76,7 +76,7 @@ The route actually used is the fact that matters, and it has to be read from eve
 
 ## Built with
 
-Firebase AI Logic (JS SDK 13.4.0, hybrid inference), Gemini Nano in Chrome, gemini-3.5-flash-lite, Firebase App Check (reCAPTCHA Enterprise), Firebase Remote Config, Firebase Anonymous Authentication, Cloud Firestore, Firebase Hosting, React, TypeScript, Vite, Tailwind CSS, Motion, Radix Primitives, pdf.js, idb, Vitest, Playwright.
+Firebase AI Logic (JS SDK 13.4.0, hybrid inference), Gemini Nano in Chrome, gemini-3.5-flash-lite, Firebase App Check (reCAPTCHA Enterprise), Firebase Remote Config, Firebase Anonymous Authentication, Cloud Firestore, Firebase Hosting, React, TypeScript, Vite, Tailwind CSS, Motion, Radix Primitives, three.js and React Three Fiber (the landing page's 3D story), pdf.js, idb, Vitest, Playwright.
 
 ## Built during the submission period
 
