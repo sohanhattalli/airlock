@@ -77,8 +77,8 @@ function Reflections({ theme }: { theme: ThemeName }) {
       />
       <Lightformer
         form="rect"
-        intensity={0.35}
-        color={look.accent}
+        intensity={0.5}
+        color={look.paper}
         scale={[1, 4]}
         position={[-6, 1, -7]}
       />
@@ -134,6 +134,7 @@ function Warmup({ textures, onDone }: { textures: SceneTextures; onDone: () => v
       textures.deviceSign,
       textures.cloudSign,
       textures.blob,
+      textures.brushed,
       ...textures.entities.flatMap((e) => [e.chip, e.marks.raw, e.marks.masked, e.marks.restored]),
     ];
     const idle = () =>

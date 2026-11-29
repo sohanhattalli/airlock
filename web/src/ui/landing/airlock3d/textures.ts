@@ -1,5 +1,11 @@
 // three.js textures for the airlock scene, drawn once with the 2D canvas (paper.ts). Lazy chunk only.
-import { CanvasTexture, LinearFilter, LinearMipmapLinearFilter, SRGBColorSpace } from 'three';
+import {
+  CanvasTexture,
+  LinearFilter,
+  LinearMipmapLinearFilter,
+  RepeatWrapping,
+  SRGBColorSpace,
+} from 'three';
 import { THEMES, type ThemeName } from '../../theme/palette';
 import {
   CARD_PX,
@@ -9,7 +15,7 @@ import {
   drawBlob,
   drawChipLabel,
   drawEntityMark,
-  drawLine,
+  drawBrushed,
   drawHighMark,
   drawReviewCard,
   drawSheetBase,
@@ -40,6 +46,14 @@ function texture(
   return t;
 }
 
+function brushedTexture() {
+  const t = texture(256, 256, drawBrushed, false);
+  t.wrapS = RepeatWrapping;
+  t.wrapT = RepeatWrapping;
+  t.repeat.set(2, 2);
+  return t;
+}
+
 /** One entity's three marks and where it sits on the sheet. */
 export interface EntityTextures {
   rect: Rect;
@@ -61,8 +75,8 @@ export interface SceneTextures {
   deviceSign: CanvasTexture;
   cloudSign: CanvasTexture;
   blob: CanvasTexture;
-  /** The line along the tunnel floor: teal on the device side, slate blue toward the cloud. */
-  line: CanvasTexture;
+  /** Brushed-metal roughness for the doors, frame and vault. */
+  brushed: CanvasTexture;
 }
 
 /** Draws every texture for the theme. Call after loadCanvasFonts() so the type is right. */
@@ -94,7 +108,7 @@ export function makeSceneTextures(theme: ThemeName): SceneTextures {
     deviceSign: texture(640, 96, (ctx) => drawSign(ctx, 'THIS DEVICE', t['accent-ink'])),
     cloudSign: texture(640, 96, (ctx) => drawSign(ctx, 'CLOUD', t['cloud-ink'])),
     blob: texture(256, 256, (ctx) => drawBlob(ctx), false),
-    line: texture(512, 4, (ctx) => drawLine(ctx, t.accent, t.cloud)),
+    brushed: brushedTexture(),
   };
 }
 
@@ -106,7 +120,7 @@ export function disposeSceneTextures(t: SceneTextures): void {
   t.deviceSign.dispose();
   t.cloudSign.dispose();
   t.blob.dispose();
-  t.line.dispose();
+  t.brushed.dispose();
   for (const e of t.entities) {
     e.chip.dispose();
     for (const m of Object.values(e.marks)) m.dispose();

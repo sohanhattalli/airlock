@@ -27,7 +27,8 @@ const W = Number(opt('--width', '1440'));
 const H = Number(opt('--height', '900'));
 mkdirSync(out, { recursive: true });
 
-const browser = await chromium.launch({ channel: 'chrome', headless: false });
+// --headless: no window (screenshots only; headless frame rates are not meaningful).
+const browser = await chromium.launch({ channel: 'chrome', headless: flag('--headless') });
 const report = { base, theme };
 
 async function open(extra = {}) {

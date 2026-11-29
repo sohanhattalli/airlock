@@ -354,16 +354,23 @@ export function rectToSheet(r: Rect): { x: number; y: number; w: number; h: numb
   };
 }
 
-/** Draws a horizontal gradient line from one colour to another, fading out at the far end. */
-export function drawLine(ctx: CanvasRenderingContext2D, from: string, to: string): void {
+/**
+ * Draws a brushed-metal roughness map: fine horizontal streaks around mid grey. Seeded, so every
+ * load and every still looks the same. Used as a roughness map, never as colour.
+ */
+export function drawBrushed(ctx: CanvasRenderingContext2D): void {
   const { width: w, height: h } = ctx.canvas;
-  const g = ctx.createLinearGradient(0, 0, w, 0);
-  g.addColorStop(0, `${from}00`);
-  g.addColorStop(0.08, from);
-  g.addColorStop(0.3, from);
-  g.addColorStop(0.55, to);
-  g.addColorStop(1, `${to}00`);
-  ctx.clearRect(0, 0, w, h);
-  ctx.fillStyle = g;
+  let seed = 11;
+  const rand = () => {
+    seed = (seed * 16807) % 2147483647;
+    return seed / 2147483647;
+  };
+  ctx.fillStyle = 'rgb(150,150,150)';
   ctx.fillRect(0, 0, w, h);
+  for (let i = 0; i < h * 3; i++) {
+    const y = rand() * h;
+    const v = Math.round(110 + rand() * 90);
+    ctx.fillStyle = `rgba(${v},${v},${v},0.5)`;
+    ctx.fillRect(rand() * w * 0.3 - w * 0.2, y, w * (0.5 + rand()), 1);
+  }
 }

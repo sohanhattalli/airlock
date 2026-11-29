@@ -7,7 +7,7 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import { chromium } from 'playwright';
 import sharp from 'sharp';
 
-const base = process.argv[2] ?? 'http://localhost:5173';
+const base = process.argv.slice(2).find((a) => !a.startsWith('--')) ?? 'http://localhost:5173';
 const out = new URL('../src/ui/landing/airlock3d/stills/', import.meta.url).pathname;
 mkdirSync(out, { recursive: true });
 
@@ -23,7 +23,11 @@ const SHOTS = {
   'card-return': [1600, 400],
 };
 
-const browser = await chromium.launch({ channel: 'chrome', headless: false });
+// --headless renders without a window; on this Mac headless Chrome still uses the GPU.
+const browser = await chromium.launch({
+  channel: 'chrome',
+  headless: process.argv.includes('--headless'),
+});
 let total = 0;
 for (const theme of ['dark', 'light']) {
   for (const [name, [w, h]] of Object.entries(SHOTS)) {

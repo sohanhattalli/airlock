@@ -273,14 +273,7 @@ function Caption({ index, text }: { index: number; text: string }) {
     opacity: bandOpacityCss(SCAN.resultFrom, SCAN.resultTo, 0.015),
   } as CSSProperties;
   return (
-    <li
-      className={cn(
-        'max-w-[34rem] self-end [grid-area:1/1] max-md:self-start',
-        // The crossing fills the left of the frame while the camera turns; its caption sits right.
-        nth(BEATS, index).id === 'cross' && 'md:justify-self-end md:text-right',
-      )}
-      style={style}
-    >
+    <li className={cn('max-w-[34rem] self-end [grid-area:1/1] max-md:self-start')} style={style}>
       <p className="font-mono text-caption tracking-[0.08em] text-fg-3 uppercase">
         {index + 1} of {BEATS.length}
       </p>

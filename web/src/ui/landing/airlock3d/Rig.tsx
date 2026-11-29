@@ -2,9 +2,10 @@
 // Lazy chunk only (loaded by Scene.tsx).
 import { MeshTransmissionMaterial, RoundedBox, useFBO } from '@react-three/drei';
 import { useFrame, useThree } from '@react-three/fiber';
-import { useEffect, useMemo, useRef } from 'react';
+import { useEffect, useMemo, useRef, type ReactNode, type Ref } from 'react';
 import {
   AdditiveBlending,
+  DoubleSide,
   Color,
   CustomBlending,
   DstColorFactor,
@@ -19,7 +20,6 @@ import {
   type Mesh,
   type MeshBasicMaterial,
   type MeshLambertMaterial,
-  type MeshStandardMaterial,
   type PointLight,
   type ShaderMaterial,
 } from 'three';
@@ -31,7 +31,6 @@ import {
   CHIP_COUNT,
   CHIP_SPRING,
   DOOR_SPRING,
-  SCAN,
   SHOTS,
   backT,
   cameraAt,
@@ -58,35 +57,46 @@ const qY = (y: number) => new Quaternion().setFromEuler(new Euler(0, y, 0));
 
 const SHEET_HOME = V(0, 0.1, 0);
 const FLOOR_Y = -1.42;
-const VAULT = { pos: V(-2.85, -0.32, -0.3), rotY: 0.38 };
-const CHAMBER = { pos: V(3.0, -0.32, -0.45), rotY: 0.62 };
+// Left to right, as the story reads: the vault (this device), the sheet, the boundary, the cloud.
+const VAULT = { pos: V(-2.75, -0.32, -0.25), rotY: 0.22 };
+const CHAMBER = { pos: V(3.5, -0.32, -0.55), rotY: 0.45 };
 const vaultM = new Matrix4().compose(VAULT.pos, qY(VAULT.rotY), V(1, 1, 1));
 const chamberM = new Matrix4().compose(CHAMBER.pos, qY(CHAMBER.rotY), V(1, 1, 1));
 const inVault = (x: number, y: number, z: number) => V(x, y, z).applyMatrix4(vaultM);
 const inChamber = (x: number, y: number, z: number) => V(x, y, z).applyMatrix4(chamberM);
-const slotY = (i: number) => 0.62 - i * 0.31;
-const SLOTS = Array.from({ length: CHIP_COUNT }, (_, i) => inVault(0, slotY(i), 0.4));
+/** Shelf heights in the vault cabinet, top to bottom; each chip stands on its own shelf. */
+const slotY = (i: number) => 0.7 - i * 0.35;
+const SLOTS = Array.from({ length: CHIP_COUNT }, (_, i) => inVault(0, slotY(i), 0.1));
 const VAULT_Q = qY(VAULT.rotY);
 const VAULT_FWD = V(0, 0, 1).applyQuaternion(VAULT_Q);
 
+// The masked copy is scanned just before the boundary, in the open (no glass in front of it), then
+// glides through the doorway and the tunnel into the cloud.
 const COPY = {
   start: V(0.06, 0.1, 0.14),
-  ctrl: inChamber(-0.5, 0.05, 0),
-  scan: inChamber(3.0, 0.05, 0),
-  cloud: inChamber(7.0, 0.35, 0),
+  ctrl: inChamber(-1.6, 0.1, 0.45),
+  scan: inChamber(-1.6, 0.1, 0.5),
+  door: inChamber(0.7, 0.1, 0),
+  cloud: inChamber(5.2, 0.35, 0),
 };
 const CARD = {
-  cloud: inChamber(6.6, 0.3, 0),
-  exit: inChamber(-0.8, 0.0, 0),
-  ctrl: inChamber(-1.6, -0.1, 0.6),
-  land: V(1.4, -0.62, 0.95),
+  cloud: inChamber(5.4, 0.3, 0),
+  exit: inChamber(-0.9, 0.0, 0.15),
+  ctrl: inChamber(-1.8, -0.1, 0.6),
+  land: V(1.45, -0.62, 0.95),
 };
+/** The gateway's opening (local z by y), the doors in front of it, and the tunnel behind it. */
+const GATE = { holeW: 2.0, holeH: 2.5, doorW: 1.02, doorX: -0.17, doorTravel: 1.0 };
 
 const CHIP = { w: 0.74, h: 0.185, d: 0.06 };
 const SX = SHEET_SIZE.w / SHEET_PX.w;
 const SY = SHEET_SIZE.h / SHEET_PX.h;
 /** Scale at which a 3D chip matches the placeholder chip printed on the page (48 px tall). */
 const PAGE_SCALE = (48 * SY) / CHIP.h;
+/** Chip scale once lifted off the page: small enough that neighbouring rows never touch. */
+const LIFT_SCALE = 0.62;
+/** The masked copy's size at the boundary: large enough to read its placeholders. */
+const COPY_SCALE = 0.8;
 
 function bezier(a: Vector3, b: Vector3, c: Vector3, t: number, out: Vector3): Vector3 {
   const u = 1 - t;
@@ -144,11 +154,10 @@ export function Rig({ textures, theme, tier, progress, shot, paused, onFrame }: 
   const cardRef = useRef<Group>(null);
   const doorA = useRef<Group>(null);
   const doorB = useRef<Group>(null);
-  const seam = useRef<MeshBasicMaterial>(null);
+  const boundaryLine = useRef<MeshBasicMaterial>(null);
+  const membrane = useRef<MeshBasicMaterial>(null);
   const shadowRef = useRef<Mesh>(null);
   const scanLine = useRef<Mesh>(null);
-  const scannerRing = useRef<MeshStandardMaterial>(null);
-  const tunnelMat = useRef<Material & { color: Color }>(null);
   const cloudMat = useRef<ShaderMaterial>(null);
   const markMats = useRef<Record<'raw' | 'masked' | 'restored', MeshLambertMaterial | null>[]>(
     SHEET_ENTITIES.map(() => ({ raw: null, masked: null, restored: null })),
@@ -159,13 +168,13 @@ export function Rig({ textures, theme, tier, progress, shot, paused, onFrame }: 
   const chips = useRef<ChipRefs[]>(
     SHEET_ENTITIES.map(() => ({ group: null, label: null, body: null })),
   );
-  const slotLights = useRef<(MeshBasicMaterial | null)[]>([]);
+  /** A soft light behind each chip in its shelf: a short pulse when it locks in. */
+  const lockGlows = useRef<(MeshBasicMaterial | null)[]>([]);
   const glassMeshes = useRef<(Mesh | null)[]>([]);
   const rimLight = useRef<PointLight>(null);
   const cloudLight = useRef<PointLight>(null);
   const deviceSign = useRef<MeshBasicMaterial>(null);
   const cloudSign = useRef<MeshBasicMaterial>(null);
-  const lineMat = useRef<MeshBasicMaterial>(null);
 
   // Spring states, the wake timer, the pointer and the lock flashes. Mutable, never rendered.
   const sim = useRef({
@@ -217,14 +226,13 @@ export function Rig({ textures, theme, tier, progress, shot, paused, onFrame }: 
   // ---------- Geometry and fixed placements ----------
   const geo = useMemo(
     () => ({
-      bulkhead: frameGeometry(
-        { w: 3.1, h: 2.95, r: 0.22 },
-        { w: 1.56, h: 2.12, r: 0.12 },
-        0.34,
-        0.03,
+      gate: frameGeometry(
+        { w: GATE.holeW + 0.5, h: GATE.holeH + 0.5, r: 0.14 },
+        { w: GATE.holeW, h: GATE.holeH, r: 0.06 },
+        0.2,
+        0.025,
       ),
-      rib: frameGeometry({ w: 1.84, h: 2.42, r: 0.16 }, { w: 1.64, h: 2.22, r: 0.1 }, 0.07, 0.012),
-      cloud: cloudGeometry(tier === 2 ? 1800 : tier === 1 ? 1400 : 800, [2.5, 1.45, 2.0]),
+      cloud: cloudGeometry(tier === 2 ? 1800 : tier === 1 ? 1400 : 800, [2.3, 1.4, 1.9]),
     }),
     [tier],
   );
@@ -305,7 +313,7 @@ export function Rig({ textures, theme, tier, progress, shot, paused, onFrame }: 
       cloudLight.current.intensity = look.cloudLight * easeInOut(seg(p, 0.2, 0.5));
     if (deviceSign.current) deviceSign.current.opacity = room;
     if (cloudSign.current) cloudSign.current.opacity = easeInOut(seg(p, 0.3, 0.5));
-    if (lineMat.current) lineMat.current.opacity = 0.9 * room;
+    if (membrane.current) membrane.current.opacity = look.membrane * room;
 
     // Idle float and the tilt toward the cursor, only while awake.
     const awake = !shot && now < s.awakeUntil;
@@ -371,15 +379,15 @@ export function Rig({ textures, theme, tier, progress, shot, paused, onFrame }: 
       if (sheet) page.applyMatrix4(sheet.matrixWorld);
       const lifted = page
         .clone()
-        .addScaledVector(sheetNormal, 0.42 + 0.05 * i)
-        .add(V(-0.12, 0, 0));
+        .addScaledVector(sheetNormal, 0.42)
+        .add(V(-0.16, 0, 0));
       const slot = nth(SLOTS, i);
       const ref = nth(chips.current, i);
       const g = ref.group;
       const l = clampT(lift.x);
       const f = clampT(fly.x);
       const bk = clampT(back.x);
-      let scale = PAGE_SCALE + (0.8 - PAGE_SCALE) * l;
+      let scale = PAGE_SCALE + (LIFT_SCALE - PAGE_SCALE) * l;
       let glow = l;
       const pos = V(0, 0, 0);
       if (back.x > 0.001) {
@@ -387,28 +395,29 @@ export function Rig({ textures, theme, tier, progress, shot, paused, onFrame }: 
           const t = bk / 0.82;
           const ctrl = slot
             .clone()
-            .lerp(lifted, 0.5)
-            .add(V(0, 0.7, 1.0));
+            .addScaledVector(VAULT_FWD, 1.1)
+            .add(V(0.25, 0.12, 0));
           bezier(slot, ctrl, lifted, easeInOut(t), pos);
           q.copy(VAULT_Q).slerp(sheetQ, easeInOut(t));
-          scale = 1 - 0.2 * t;
+          scale = 1 - (1 - LIFT_SCALE) * t;
         } else {
           const t = (bk - 0.82) / 0.18;
           pos.copy(lifted).lerp(page, easeInOut(t));
           q.copy(sheetQ);
-          scale = 0.8 + (PAGE_SCALE - 0.8) * easeInOut(t);
+          scale = LIFT_SCALE + (PAGE_SCALE - LIFT_SCALE) * easeInOut(t);
           glow = 1 - t;
         }
       } else if (fly.x > 0.001) {
-        const ctrl = lifted
+        // Into the shelf from the front: a late chip never sweeps across an earlier chip's shelf.
+        const ctrl = slot
           .clone()
-          .lerp(slot, 0.5)
-          .add(V(0, 0.85, 0.9));
+          .addScaledVector(VAULT_FWD, 1.1)
+          .add(V(0.25, 0.12, 0));
         bezier(lifted, ctrl, slot, f, pos);
         // Past the slot, the spring's overshoot pushes the chip in, then it settles: it locks.
         if (fly.x > 1) pos.addScaledVector(VAULT_FWD, -(fly.x - 1) * 0.8);
         q.copy(sheetQ).slerp(VAULT_Q, easeInOut(f));
-        scale = 0.8 + 0.2 * f;
+        scale = LIFT_SCALE + (1 - LIFT_SCALE) * f;
       } else {
         pos.copy(page).lerp(lifted, easeOut(l));
         q.copy(sheetQ);
@@ -419,11 +428,8 @@ export function Rig({ textures, theme, tier, progress, shot, paused, onFrame }: 
       s.locked[i] = isLocked;
       const flash = Math.exp(-(time - nth(s.flash, i)) * 5);
       if (flash > 0.01) moving = true;
-      const slotLight = slotLights.current[i];
-      if (slotLight) {
-        const base = isLocked ? 1 : 0.12;
-        slotLight.color.set(look.accent).multiplyScalar((base * 1.05 + flash * 2.4) * room);
-      }
+      const glowMat = lockGlows.current[i];
+      if (glowMat) glowMat.opacity = (flash * 0.55 + (isLocked ? 0.06 : 0)) * room;
       if (g) {
         g.visible = l > 0.01 && bk < 0.995;
         g.position.copy(pos);
@@ -431,7 +437,7 @@ export function Rig({ textures, theme, tier, progress, shot, paused, onFrame }: 
         g.scale.setScalar(scale);
       }
       if (ref.body && 'emissiveIntensity' in ref.body)
-        ref.body.emissiveIntensity = 0.25 + glow * 0.9 + flash * 1.5;
+        ref.body.emissiveIntensity = 0.12 + glow * 0.35 + flash * 0.6;
       // The page marks: raw value, then its placeholder chip, then the restored value.
       const masked = seg(l, 0.1, 0.45);
       const restored = seg(bk, 0.9, 1);
@@ -448,9 +454,10 @@ export function Rig({ textures, theme, tier, progress, shot, paused, onFrame }: 
     // Doors: heavy springs.
     go(s.doors, doorsT(p), DOOR_SPRING);
     const d = s.doors.x;
-    if (doorA.current) doorA.current.position.z = 0.39 + d * 0.62;
-    if (doorB.current) doorB.current.position.z = -0.39 - d * 0.62;
-    if (seam.current) seam.current.opacity = clampT(1 - d * 12) * room;
+    const half = GATE.doorW / 2;
+    if (doorA.current) doorA.current.position.z = half + d * GATE.doorTravel;
+    if (doorB.current) doorB.current.position.z = -half - d * GATE.doorTravel;
+    if (boundaryLine.current) boundaryLine.current.opacity = room;
 
     // The masked copy crosses: peel off, into the tunnel, scan, on into the cloud.
     go(s.copy, copyT(p), BODY_SPRING);
@@ -462,14 +469,17 @@ export function Rig({ textures, theme, tier, progress, shot, paused, onFrame }: 
       let scale: number;
       if (cp <= 1) {
         bezier(COPY.start, COPY.ctrl, COPY.scan, clampT(cp), pos);
-        scale = 1 - 0.3 * clampT(cp);
+        scale = 1 - (1 - COPY_SCALE) * clampT(cp);
       } else {
-        pos.copy(COPY.scan).lerp(COPY.cloud, clampT(cp - 1));
-        scale = 0.7 - 0.36 * clampT(cp - 1);
+        const t = clampT(cp - 1);
+        // Through the doorway at full size, then smaller as it travels into the cloud.
+        if (t < 0.3) pos.copy(COPY.scan).lerp(COPY.door, t / 0.3);
+        else pos.copy(COPY.door).lerp(COPY.cloud, (t - 0.3) / 0.7);
+        scale = COPY_SCALE - (COPY_SCALE - 0.45) * seg(t, 0.3, 1);
       }
       copy.position.copy(pos);
       copy.scale.setScalar(scale);
-      copy.rotation.set(-0.03, -0.18 * clampT(cp), 0);
+      copy.rotation.set(-0.02, -0.12 * clampT(cp), 0);
       const fade = Math.min(seg(cp, 0.01, 0.08), 1 - seg(cp, 1.65, 1.97));
       for (const mat of copyMats.current) if (mat) mat.opacity = fade;
     }
@@ -479,16 +489,6 @@ export function Rig({ textures, theme, tier, progress, shot, paused, onFrame }: 
     if (scanLine.current) {
       scanLine.current.visible = scanning;
       scanLine.current.position.y = SHEET_SIZE.h / 2 - sc * SHEET_SIZE.h;
-    }
-    if (scannerRing.current)
-      scannerRing.current.emissiveIntensity =
-        (scanning ? 0.45 : 0.1) +
-        seg(p, SCAN.resultFrom, SCAN.resultFrom + 0.02) *
-          (1 - seg(p, SCAN.resultTo, SCAN.resultTo + 0.03)) *
-          0.5;
-    if (tunnelMat.current) {
-      const tint = seg(p, SCAN.resultFrom, SCAN.resultFrom + 0.03) * (1 - seg(p, 0.74, 0.78));
-      tunnelMat.current.color.set('#ffffff').lerp(new Color(look.accent), tint * 0.22);
     }
 
     // The cloud: a slow drift, brighter while it reviews.
@@ -512,7 +512,7 @@ export function Rig({ textures, theme, tier, progress, shot, paused, onFrame }: 
       card.position.copy(pos);
       const home = seg(kk, 0.72, 1);
       card.scale.setScalar(0.5 + 0.5 * easeInOut(home));
-      card.rotation.set(-0.04 * home, -0.18 * (1 - home) - 0.12 * home, -0.035 * home);
+      card.rotation.set(-0.04 * home, -0.12 * (1 - home) - 0.12 * home, -0.035 * home);
       const fade = seg(kk, 0.005, 0.08);
       for (const mat of cardMats.current) if (mat) mat.opacity = fade;
     }
@@ -533,6 +533,17 @@ export function Rig({ textures, theme, tier, progress, shot, paused, onFrame }: 
     emissive: look.paper,
     emissiveIntensity: look.paperGlow,
   } as const;
+
+  /** Brushed metal: soft streaked highlights from the Lightformers, never an emissive edge. */
+  const brushedMetal = (colour: string, roughness = 0.42) => (
+    <meshStandardMaterial
+      color={colour}
+      metalness={look.metal}
+      roughness={roughness}
+      roughnessMap={textures.brushed}
+      envMapIntensity={1.25}
+    />
+  );
 
   const glassBody = (tint: string, thickness: number) =>
     glass ? (
@@ -585,10 +596,10 @@ export function Rig({ textures, theme, tier, progress, shot, paused, onFrame }: 
       />
       <pointLight
         ref={rimLight}
-        position={[-4.4, 1.3, -1.8]}
-        color={look.accent}
+        position={[-3.9, 1.2, -1.6]}
+        color={look.rimColour}
         intensity={look.rim}
-        distance={7}
+        distance={3.6}
         decay={2}
       />
       <pointLight
@@ -598,6 +609,15 @@ export function Rig({ textures, theme, tier, progress, shot, paused, onFrame }: 
         intensity={look.cloudLight}
         distance={11}
         decay={2}
+      />
+      <spotLight
+        position={[2.4, 3.5, 5.0]}
+        angle={0.33}
+        penumbra={1}
+        decay={2}
+        intensity={look.gateLight}
+        color={look.paper}
+        target-position={CHAMBER.pos.toArray()}
       />
       <directionalLight
         position={[3, 2, 6]}
@@ -685,41 +705,67 @@ export function Rig({ textures, theme, tier, progress, shot, paused, onFrame }: 
         />
         <mesh ref={scanLine} position={[0, 0, 0.02]} visible={false}>
           <planeGeometry args={[SHEET_SIZE.w * 1.04, 0.014]} />
-          <meshBasicMaterial color={new Color(look.accent).multiplyScalar(4)} toneMapped={false} />
+          <meshBasicMaterial color={new Color(look.paper).multiplyScalar(2.2)} toneMapped={false} />
         </mesh>
       </group>
 
-      {/* The vault on the device side. */}
+      {/* The vault on the device side: a calm, lit cabinet with one shelf per detail. */}
       <group position={VAULT.pos.toArray()} rotation-y={VAULT.rotY}>
-        <RoundedBox args={[1.3, 2.2, 0.66]} radius={0.08} smoothness={4} position={[0, 0, 0]}>
+        <mesh position={[0, 0, -0.3]}>
+          <boxGeometry args={[1.26, 2.24, 0.04]} />
           <meshStandardMaterial
-            color={look.vault}
-            metalness={look.metal}
-            roughness={0.34}
-            envMapIntensity={1.3}
+            color={look.interior}
+            emissive={look.paper}
+            emissiveIntensity={look.interiorGlow}
+            roughness={0.85}
+            metalness={0}
           />
-        </RoundedBox>
-        <RoundedBox args={[1.08, 1.86, 0.06]} radius={0.04} smoothness={3} position={[0, 0, 0.32]}>
-          <meshStandardMaterial color={look.panel} metalness={0.6} roughness={0.5} />
-        </RoundedBox>
+        </mesh>
+        {[-0.65, 0.65].map((x) => (
+          <RoundedBox
+            key={x}
+            args={[0.06, 2.36, 0.72]}
+            radius={0.02}
+            smoothness={2}
+            position={[x, 0, 0]}
+          >
+            {brushedMetal(look.vault)}
+          </RoundedBox>
+        ))}
+        {[-1.15, 1.15].map((y) => (
+          <RoundedBox
+            key={y}
+            args={[1.36, 0.06, 0.72]}
+            radius={0.02}
+            smoothness={2}
+            position={[0, y, 0]}
+          >
+            {brushedMetal(look.vault)}
+          </RoundedBox>
+        ))}
         {SLOTS.map((_, i) => (
-          <group key={i} position={[0, slotY(i), 0.36]}>
-            <RoundedBox args={[0.9, 0.235, 0.05]} radius={0.03} smoothness={3}>
-              <meshStandardMaterial color={look.slot} metalness={0.4} roughness={0.6} />
-            </RoundedBox>
-            <mesh position={[0, -0.104, 0.03]}>
-              <planeGeometry args={[0.82, 0.012]} />
+          <group key={i} position={[0, slotY(i), 0]}>
+            <mesh position={[0, -0.112, 0.02]}>
+              <boxGeometry args={[1.24, 0.024, 0.6]} />
+              {brushedMetal(look.vault)}
+            </mesh>
+            <mesh position={[0, 0, 0.04]}>
+              <planeGeometry args={[1.05, 0.42]} />
               <meshBasicMaterial
                 ref={(m) => {
-                  slotLights.current[i] = m;
+                  lockGlows.current[i] = m;
                 }}
-                color={look.accent}
-                toneMapped={false}
+                map={textures.blob}
+                color={CHIPS[nth(SHEET_ENTITIES, i).kind].line}
+                transparent
+                opacity={0}
+                blending={look.additive ? AdditiveBlending : NormalBlending}
+                depthWrite={false}
               />
             </mesh>
           </group>
         ))}
-        <mesh position={[0, 1.32, 0.12]}>
+        <mesh position={[0, 1.42, 0.12]}>
           <planeGeometry args={[1.4, 0.21]} />
           <meshBasicMaterial
             ref={deviceSign}
@@ -764,92 +810,73 @@ export function Rig({ textures, theme, tier, progress, shot, paused, onFrame }: 
         </group>
       ))}
 
-      {/* The chamber: bulkhead, doors, glass tunnel, ribs, the scanner and the cloud. */}
+      {/* The boundary: a brushed gateway, two light doors sliding along its device side, one thin
+          lit line where this device ends, clear glass beyond it, and the cloud. */}
       <group position={CHAMBER.pos.toArray()} rotation-y={CHAMBER.rotY}>
-        <mesh geometry={geo.bulkhead} rotation-y={Math.PI / 2}>
-          <meshStandardMaterial
-            color={look.frame}
-            metalness={look.metal}
-            roughness={0.36}
-            envMapIntensity={1.3}
-          />
+        <mesh geometry={geo.gate} rotation-y={Math.PI / 2}>
+          {brushedMetal(look.frame)}
         </mesh>
-        <group ref={doorA} position={[0, 0, 0.39]}>
-          <RoundedBox args={[0.14, 2.1, 0.8]} radius={0.035} smoothness={3}>
-            <meshStandardMaterial
-              color={look.door}
-              metalness={1}
-              roughness={0.3}
-              envMapIntensity={1.4}
-            />
-          </RoundedBox>
-          <mesh position={[-0.075, 0, -0.37]} rotation-y={-Math.PI / 2}>
-            <planeGeometry args={[0.018, 1.9]} />
-            <meshBasicMaterial color={new Color(look.accent).multiplyScalar(0.55)} />
-          </mesh>
-        </group>
-        <group ref={doorB} position={[0, 0, -0.39]}>
-          <RoundedBox args={[0.14, 2.1, 0.8]} radius={0.035} smoothness={3}>
-            <meshStandardMaterial
-              color={look.door}
-              metalness={1}
-              roughness={0.3}
-              envMapIntensity={1.4}
-            />
-          </RoundedBox>
-          <mesh position={[-0.075, 0, 0.37]} rotation-y={-Math.PI / 2}>
-            <planeGeometry args={[0.018, 1.9]} />
-            <meshBasicMaterial color={new Color(look.accent).multiplyScalar(0.55)} />
-          </mesh>
-        </group>
-        <mesh position={[-0.08, 0, 0]} rotation-y={-Math.PI / 2}>
-          <planeGeometry args={[0.02, 2.0]} />
+        <RoundedBox
+          args={[0.05, 0.05, GATE.holeW + 2 * GATE.doorTravel + 0.6]}
+          radius={0.02}
+          smoothness={2}
+          position={[GATE.doorX - 0.06, GATE.holeH / 2 + 0.06, 0]}
+        >
+          {brushedMetal(look.frame)}
+        </RoundedBox>
+        <Door
+          ref={doorA}
+          side={1}
+          body={brushedMetal(look.door, 0.32)}
+          inset={brushedMetal(look.door, 0.4)}
+        />
+        <Door
+          ref={doorB}
+          side={-1}
+          body={brushedMetal(look.door, 0.32)}
+          inset={brushedMetal(look.door, 0.4)}
+        />
+        <mesh position={[GATE.doorX - 0.045, 0, 0]} rotation-y={-Math.PI / 2}>
+          <planeGeometry args={[0.018, GATE.holeH + 0.4]} />
           <meshBasicMaterial
-            ref={seam}
-            color={new Color(look.accent).multiplyScalar(1.2)}
+            ref={boundaryLine}
+            color={new Color(look.boundary).multiplyScalar(1.6)}
             transparent
             toneMapped={false}
+          />
+        </mesh>
+        <mesh position={[0.02, 0, 0]} rotation-y={-Math.PI / 2}>
+          <planeGeometry args={[GATE.holeW, GATE.holeH]} />
+          <meshBasicMaterial
+            ref={membrane}
+            color={look.boundary}
+            transparent
+            opacity={0}
+            blending={look.additive ? AdditiveBlending : NormalBlending}
+            depthWrite={false}
+            side={DoubleSide}
           />
         </mesh>
 
         <RoundedBox
-          args={[4.7, 2.2, 1.62]}
-          radius={0.1}
+          args={[4.5, GATE.holeH + 0.1, GATE.holeW + 0.1]}
+          radius={0.08}
           smoothness={4}
-          position={[2.55, 0, 0]}
-          ref={(m: Mesh | null) => {
-            glassMeshes.current[CHIP_COUNT] = m;
-            tunnelMat.current = (m?.material as Material & { color: Color }) ?? null;
-          }}
+          position={[2.4, 0, 0]}
         >
-          {glassBody('#ffffff', 0.25)}
-        </RoundedBox>
-        {[0.75, 4.95].map((x) => (
-          <mesh key={x} geometry={geo.rib} position={[x, 0, 0]} rotation-y={Math.PI / 2}>
-            <meshStandardMaterial color={look.frame} metalness={look.metal} roughness={0.35} />
-          </mesh>
-        ))}
-        <mesh geometry={geo.rib} position={[4.15, 0, 0]} rotation-y={Math.PI / 2}>
-          <meshStandardMaterial
-            ref={scannerRing}
-            color={look.frame}
-            metalness={look.metal}
-            roughness={0.4}
-            emissive={look.accent}
-            emissiveIntensity={0.12}
-          />
-        </mesh>
-        <mesh position={[2.6, -1.02, 0]} rotation-x={-Math.PI / 2}>
-          <planeGeometry args={[6.0, 0.035]} />
-          <meshBasicMaterial
-            ref={lineMat}
-            map={textures.line}
+          <meshPhysicalMaterial
+            color="#ffffff"
             transparent
-            toneMapped={false}
+            opacity={look.glass}
+            roughness={0.05}
+            metalness={0}
+            clearcoat={1}
+            clearcoatRoughness={0.05}
+            envMapIntensity={1.6}
             depthWrite={false}
           />
-        </mesh>
-        <mesh position={[5.3, 1.45, 0]} rotation-y={-CHAMBER.rotY}>
+        </RoundedBox>
+        <mesh position={[4.4, 1.6, 0]} rotation-y={-CHAMBER.rotY}>
           <planeGeometry args={[1.1, 0.165]} />
           <meshBasicMaterial
             ref={cloudSign}
@@ -858,7 +885,7 @@ export function Rig({ textures, theme, tier, progress, shot, paused, onFrame }: 
             depthWrite={false}
           />
         </mesh>
-        <points geometry={geo.cloud} position={[7.5, 0.55, 0]} frustumCulled={false}>
+        <points geometry={geo.cloud} position={[5.4, 0.45, 0]} frustumCulled={false}>
           <shaderMaterial
             ref={cloudMat}
             vertexShader={CLOUD_VERTEX}
@@ -897,6 +924,35 @@ export function Rig({ textures, theme, tier, progress, shot, paused, onFrame }: 
         </mesh>
       </group>
     </>
+  );
+}
+
+/** One door leaf: a brushed panel with an inset, on the device side of the gateway. */
+function Door({
+  ref,
+  side,
+  body,
+  inset,
+}: {
+  ref: Ref<Group>;
+  side: 1 | -1;
+  body: ReactNode;
+  inset: ReactNode;
+}) {
+  return (
+    <group ref={ref} position={[GATE.doorX, 0, (side * GATE.doorW) / 2]}>
+      <RoundedBox args={[0.07, GATE.holeH, GATE.doorW]} radius={0.025} smoothness={3}>
+        {body}
+      </RoundedBox>
+      <RoundedBox
+        args={[0.02, GATE.holeH * 0.86, GATE.doorW * 0.78]}
+        radius={0.01}
+        smoothness={2}
+        position={[-0.04, 0, 0]}
+      >
+        {inset}
+      </RoundedBox>
+    </group>
   );
 }
 

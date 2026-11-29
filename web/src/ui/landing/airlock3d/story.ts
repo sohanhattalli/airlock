@@ -83,9 +83,10 @@ export const SCAN = { from: 0.58, to: 0.66, resultFrom: 0.63, resultTo: 0.72 };
 export const CHIP_COUNT = 5;
 
 /** Lift off the page: chip i rises from its place on the sheet. */
-export const liftT = (p: number, i: number) => seg(p, 0.245 + i * 0.01, 0.285 + i * 0.01);
+export const liftT = (p: number, i: number) => seg(p, 0.245 + i * 0.012, 0.285 + i * 0.012);
 /** Flight from the sheet to the vault slot. */
-export const flyT = (p: number, i: number) => seg(p, 0.29 + i * 0.014, 0.375 + i * 0.014);
+// Departures 0.026 apart: each chip is about halfway to its shelf before the next one leaves.
+export const flyT = (p: number, i: number) => seg(p, 0.29 + i * 0.026, 0.34 + i * 0.026);
 /** Flight back from the vault to the sheet. */
 export const backT = (p: number, i: number) => seg(p, 0.865 + i * 0.012, 0.925 + i * 0.012);
 
@@ -117,15 +118,16 @@ export interface CameraKey {
 
 /** The camera path. It drifts and dollies between beats; it never orbits or spins. */
 export const CAMERA_PATH: readonly CameraKey[] = [
-  { p: 0.0, pos: [0.1, 0.28, 5.4], look: [0.03, 0.05, 0] },
-  { p: 0.16, pos: [0.0, 0.32, 5.9], look: [0.0, 0.05, 0] },
-  { p: 0.3, pos: [-1.2, 0.5, 7.3], look: [-1.25, -0.05, 0] },
-  { p: 0.44, pos: [-1.0, 0.55, 7.7], look: [-1.0, -0.05, 0] },
-  { p: 0.54, pos: [2.5, 0.75, 7.0], look: [3.8, -0.15, -1.4] },
-  { p: 0.7, pos: [3.7, 0.7, 6.0], look: [5.2, -0.12, -2.1] },
-  { p: 0.82, pos: [1.0, 0.6, 8.2], look: [1.3, -0.1, -0.6] },
-  { p: 0.87, pos: [-0.55, 0.5, 8.9], look: [-0.4, -0.1, 0] },
-  { p: 1.0, pos: [-0.45, 0.45, 8.5], look: [-0.3, -0.1, 0] },
+  { p: 0.0, pos: [0.1, 0.28, 5.6], look: [0.03, -0.25, 0] },
+  { p: 0.16, pos: [0.0, 0.32, 6.1], look: [0, -0.25, 0] },
+  { p: 0.3, pos: [-1.35, 0.45, 7.2], look: [-1.35, -0.35, 0] },
+  { p: 0.44, pos: [-1.2, 0.5, 7.5], look: [-1.2, -0.35, 0] },
+  { p: 0.54, pos: [1.8, 0.6, 9.2], look: [2.2, -0.35, -0.3] },
+  { p: 0.66, pos: [2.0, 0.6, 9.1], look: [2.4, -0.35, -0.4] },
+  { p: 0.73, pos: [3.4, 0.6, 8.0], look: [4.6, -0.3, -1.2] },
+  { p: 0.82, pos: [1.2, 0.55, 7.8], look: [1.6, -0.4, -0.4] },
+  { p: 0.87, pos: [-0.55, 0.5, 8.6], look: [-0.4, -0.4, 0] },
+  { p: 1.0, pos: [-0.45, 0.45, 8.3], look: [-0.3, -0.4, 0] },
 ];
 
 /** The camera position and target at progress p, eased between keys. */
@@ -172,19 +174,19 @@ export const SHOTS = {
   },
   'card-doors': {
     p: 0.505,
-    camera: { pos: [1.0, 0.15, 3.4], look: [3.1, -0.25, -0.5] },
+    camera: { pos: [1.8, 0.2, 4.4], look: [3.4, -0.25, -0.5] },
     width: 1000,
     height: 500,
   },
   'card-tunnel': {
     p: 0.625,
-    camera: { pos: [3.5, 0.4, 3.1], look: [5.2, -0.1, -2.0] },
+    camera: { pos: [2.5, 0.2, 5.0], look: [2.85, -0.2, 0.05] },
     width: 1000,
     height: 500,
   },
   'card-return': {
     p: 0.83,
-    camera: { pos: [0.9, -0.05, 4.6], look: [2.1, -0.35, -0.4] },
+    camera: { pos: [1.4, -0.05, 4.8], look: [2.6, -0.35, -0.3] },
     width: 1600,
     height: 400,
   },
