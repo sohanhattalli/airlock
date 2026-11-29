@@ -179,7 +179,8 @@ export function AirlockStory() {
             className={cn(
               'absolute inset-0 transition-opacity duration-700',
               ready && 'opacity-0',
-              phone && 'bottom-auto top-0 aspect-[16/10]',
+              // Phones: a 4:3 crop of the still, centred, with the caption right under it.
+              phone && 'top-[8%] bottom-auto aspect-[4/3]',
             )}
           >
             {nearStills &&
@@ -232,7 +233,7 @@ export function AirlockStory() {
           <ol
             className={cn(
               'pointer-events-none absolute inset-x-0 bottom-0 z-10 mx-auto grid max-w-[1200px] px-4 pb-10 sm:px-6 lg:pb-14',
-              phone && 'top-[calc(100vw*10/16)] bottom-auto pt-8',
+              phone && 'top-[calc(8%+75vw)] bottom-auto items-start pt-8 pb-0',
             )}
           >
             {BEATS.map((beat, i) => (
@@ -274,7 +275,7 @@ function Caption({ index, text }: { index: number; text: string }) {
   return (
     <li
       className={cn(
-        'max-w-[34rem] self-end [grid-area:1/1]',
+        'max-w-[34rem] self-end [grid-area:1/1] max-md:self-start',
         // The crossing fills the left of the frame while the camera turns; its caption sits right.
         nth(BEATS, index).id === 'cross' && 'md:justify-self-end md:text-right',
       )}

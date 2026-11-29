@@ -245,11 +245,9 @@ export default function AirlockScene({
       data-quality={tier}
       aria-hidden="true"
     >
-      <PerformanceMonitor
-        flipflops={3}
-        onDecline={() => step((t) => (t > 0 ? ((t - 1) as Tier) : 0))}
-        onFallback={() => step(() => 0)}
-      >
+      {/* Declines only. drei counts inclines as flips too, so at a steady 60 fps flipflops and
+          onFallback would fire after a few seconds and drop the quality of a scene running well. */}
+      <PerformanceMonitor onDecline={() => step((t) => (t > 0 ? ((t - 1) as Tier) : 0))}>
         <Reflections theme={theme} />
         <Rig
           textures={textures}

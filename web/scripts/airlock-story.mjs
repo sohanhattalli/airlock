@@ -23,8 +23,8 @@ const flag = (f) => args.includes(f);
 const opt = (f, d) => (args.includes(f) ? args[args.indexOf(f) + 1] : d);
 const theme = opt('--theme', 'dark');
 const out = opt('--out', '../docs/screenshots/3d');
-const W = 1440;
-const H = 900;
+const W = Number(opt('--width', '1440'));
+const H = Number(opt('--height', '900'));
 mkdirSync(out, { recursive: true });
 
 const browser = await chromium.launch({ channel: 'chrome', headless: false });
