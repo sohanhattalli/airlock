@@ -75,7 +75,7 @@ const VAULT_FWD = V(0, 0, 1).applyQuaternion(VAULT_Q);
 const COPY = {
   start: V(0.06, 0.1, 0.14),
   ctrl: inChamber(-1.6, 0.1, 0.45),
-  scan: inChamber(-1.6, 0.1, 0.5),
+  scan: inChamber(-1.95, 0.1, 0.6),
   door: inChamber(0.7, 0.1, 0),
   cloud: inChamber(5.2, 0.35, 0),
 };
