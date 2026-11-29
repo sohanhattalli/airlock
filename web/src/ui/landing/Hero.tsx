@@ -46,7 +46,8 @@ export function Hero() {
           )}
 
           <motion.p variants={item} className="mt-6 max-w-[34ch] text-title text-fg-2">
-            Airlock explains your contract. Your name, ID and address never leave this device.
+            Airlock explains your contract. Your name, ID and address are masked on this device
+            before anything is sent. You check every one.
           </motion.p>
 
           <motion.div variants={item} className="mt-9 flex flex-wrap items-center gap-3">

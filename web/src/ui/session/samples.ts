@@ -16,8 +16,17 @@ export interface Sample {
   load(): Promise<string>;
 }
 
-/** The five sample contracts, plus the hidden-instruction test contract. */
+/**
+ * The five sample contracts, plus the hidden-instruction test contract. The job offer is first:
+ * its measured masking time was 39.9 s, against 68.4 s for the Dubai tenancy (docs/EVAL.md offline run).
+ */
 export const SAMPLES: readonly Sample[] = [
+  {
+    name: 'employment-offer',
+    title: 'Job offer letter',
+    description: 'A full-time offer with a signing bonus, an IP clause and a non-compete.',
+    load: () => Promise.resolve(employmentOffer),
+  },
   {
     name: 'tenancy-dubai',
     title: 'Dubai tenancy agreement',
@@ -30,12 +39,6 @@ export const SAMPLES: readonly Sample[] = [
     title: 'Washington tenancy agreement',
     description: 'A US apartment lease covering repairs, the landlord’s entry and liability.',
     load: () => Promise.resolve(tenancyWashington),
-  },
-  {
-    name: 'employment-offer',
-    title: 'Job offer letter',
-    description: 'A full-time offer with a signing bonus, an IP clause and a non-compete.',
-    load: () => Promise.resolve(employmentOffer),
   },
   {
     name: 'employment-fixed-term',

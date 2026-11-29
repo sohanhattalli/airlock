@@ -18,7 +18,7 @@ const STEPS: { step: string; mode: string; lane: Lane; why: string }[] = [
     step: 'Quick read',
     mode: 'PREFER_ON_DEVICE',
     lane: 'prefer',
-    why: 'Instant and free on the device. Where the model is missing, the cloud receives masked text only.',
+    why: 'Free and works offline on the device. Where the model is missing, the cloud receives masked text only.',
   },
   {
     step: 'Deep review',

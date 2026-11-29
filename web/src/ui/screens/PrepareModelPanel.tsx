@@ -58,7 +58,7 @@ export function PrepareModelPanel({ gateway }: { gateway: Gateway | null }) {
         <p className="mt-1 text-caption text-fg-2">
           {phase === 'unavailable'
             ? 'Airlock will use the Basic shield: emails, phone numbers, ID and account numbers, addresses and possible names are masked by pattern, and you check the possible names before anything is sent. The Full shield needs Chrome on a supported desktop.'
-            : 'Chrome downloads Gemini Nano once and keeps it. It finds names, addresses and ID numbers on this computer, so they never leave it.'}
+            : 'Chrome downloads Gemini Nano once and keeps it. Your name, ID and address are masked on this device before anything is sent. You check every one.'}
         </p>
         {phase === 'downloading' && (
           <div className="mt-3">
