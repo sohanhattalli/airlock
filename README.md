@@ -2,7 +2,7 @@
 
 **Airlock: understand a contract before you sign it, without it leaving your device.**
 
-[Live demo](https://airlock-54a73.web.app) · [Demo video](VIDEO_URL) · [![Licence: Apache-2.0](https://img.shields.io/badge/licence-Apache--2.0-blue.svg)](LICENSE)
+[Live demo](https://airlock-54a73.web.app) · [Demo video](https://youtu.be/Oek5wS42AFw) · [![Licence: Apache-2.0](https://img.shields.io/badge/licence-Apache--2.0-blue.svg)](LICENSE)
 
 > Airlock helps you understand a document. It is not legal advice.
 
